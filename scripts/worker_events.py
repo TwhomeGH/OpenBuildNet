@@ -1,4 +1,4 @@
-"""Linux pressure and cgroup event subscriptions for worker resource monitoring."""
+"""訂閱 Linux PSI 與 cgroup 事件，供 worker 的資源監看排程使用。"""
 import ctypes
 import os
 from pathlib import Path
@@ -8,13 +8,12 @@ import threading
 
 
 class LinuxResourceEvents:
-    """Own PSI and optional cgroup memory subscriptions.
+    """管理 PSI 與可選的 cgroup 記憶體事件訂閱。
 
-    Args:
-        enabled: Disable subscriptions to use the polling fallback explicitly.
+        Args:
+            enabled: 是否啟用事件；False 時使用週期量測保底。
 
-    Call close() to release descriptors. Subscription errors are exposed in errors.
-    """
+        訂閱錯誤記錄於 errors。使用完成後呼叫 close 釋放描述符。"""
 
     def __init__(self, enabled=True):
         self.poller = select.poll() if sys.platform == "linux" else None
@@ -48,7 +47,7 @@ class LinuxResourceEvents:
                 self.errors[name] = str(error)
 
     def watch_memory(self, path, baseline=None):
-        """Attach to a container memory.events file and collect its existing counts."""
+        """訂閱容器的 memory.events，沿用既有計數基準以避免重複累計。"""
         if self.memory_path == path:
             return
         descriptor = None
@@ -57,7 +56,7 @@ class LinuxResourceEvents:
             descriptor = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
             if descriptor < 0:
                 raise OSError(ctypes.get_errno(), "inotify_init1 failed")
-            # IN_MODIFY | IN_DELETE_SELF. The kernel also delivers IN_IGNORED.
+            # 訂閱 IN_MODIFY 與 IN_DELETE_SELF；核心也會回報 IN_IGNORED。
             if libc.inotify_add_watch(descriptor, os.fsencode(path), 0x2 | 0x400) < 0:
                 raise OSError(ctypes.get_errno(), "inotify_add_watch failed")
             self.poller.register(descriptor, select.POLLIN | select.POLLERR)
@@ -72,7 +71,7 @@ class LinuxResourceEvents:
             self.errors["memory_events"] = str(error)
 
     def _read_memory_counts(self):
-        """Accumulate counter deltas, including events before the watch was attached."""
+        """累計計數器增量，涵蓋訂閱建立前已發生且尚未記錄的事件。"""
         counters = dict(line.split() for line in self.memory_path.read_text(encoding="ascii").splitlines())
         for name, value in counters.items():
             value = int(value)
@@ -83,7 +82,7 @@ class LinuxResourceEvents:
             self.memory_counts[name] = value
 
     def wait(self, seconds):
-        """Wait for events and return their sources, retaining cumulative counters."""
+        """等待事件並回傳來源，同時保留累積計數供診斷使用。"""
         if self.poller is None:
             self.wakeup.wait(seconds)
             self.wakeup.clear()
@@ -106,7 +105,7 @@ class LinuxResourceEvents:
                     self.counts[name] = self.counts.get(name, 0) + 1
                 triggered.add(name)
             except FileNotFoundError:
-                # A finished container can remove its cgroup before final inspection.
+                # 容器結束後可能先移除 cgroup，最後一次檢查需容許路徑消失。
                 self._close_descriptor(descriptor)
                 self.memory_path = None
             except OSError as error:
@@ -115,7 +114,7 @@ class LinuxResourceEvents:
         return triggered
 
     def wake(self):
-        """Interrupt a long idle wait so shutdown does not wait for the full interval."""
+        """中斷空閒等待，讓服務停止時能立即退出長間隔監看。"""
         self.wakeup.set()
         if self.wake_write is not None:
             try:
@@ -124,13 +123,14 @@ class LinuxResourceEvents:
                 pass
 
     def _close_descriptor(self, descriptor):
+        """先移除 poll 訂閱再關閉描述符，避免已關閉來源留在等待集合。"""
         if descriptor in self.sources:
             self.poller.unregister(descriptor)
             del self.sources[descriptor]
         os.close(descriptor)
 
     def close(self):
-        """Release every subscription, including partially initialized sources."""
+        """釋放所有訂閱描述符，包含初始化過程只建立一部分的事件來源。"""
         for descriptor in list(self.sources):
             self._close_descriptor(descriptor)
         if self.wake_write is not None:

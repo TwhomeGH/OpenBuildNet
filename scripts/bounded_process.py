@@ -1,4 +1,4 @@
-"""Run a subprocess with bounded streamed output and a cancellation deadline."""
+"""以串流上限與執行期限管理子程序，避免輸出無限占用磁碟。"""
 import subprocess
 import threading
 import time
@@ -6,25 +6,24 @@ import time
 
 def run_bounded(arguments, target, *, limit_bytes, timeout, limit_error,
                 merge_stderr=True, on_abort=None):
-    """Stream output to a file, enforcing a byte limit before each write.
+    """以有界串流保存輸出，每次寫入前檢查檔案額度。
 
-    Args:
-        arguments: Program and argument array.
-        target: Open binary output file, kept open by the caller.
-        limit_bytes: Maximum total file size, including existing contents.
-        timeout: Execution deadline in seconds.
-        limit_error: ValueError message returned on excess output.
-        merge_stderr: Capture stderr with stdout, or discard it.
-        on_abort: Optional callback to stop the workload behind the subprocess.
+        Args:
+            arguments: 程式及參數陣列。
+            target: 由呼叫者持有的二進位輸出檔案。
+            limit_bytes: 含既有內容的最大檔案大小。
+            timeout: 子程序的執行時限，單位為秒。
+            limit_error: 輸出超限時使用的 ValueError 原因。
+            merge_stderr: 是否合併 stderr；False 時捨棄該串流。
+            on_abort: 中止時用來停止背後工作負載的可選函式。
 
-    Returns:
-        The subprocess exit code.
+        Returns:
+            子程序退出碼。
 
-    Raises:
-        ValueError: Output exceeds the configured byte limit.
-        OSError: Starting the process or writing its output fails.
-        subprocess.TimeoutExpired: The execution deadline is exceeded.
-    """
+        Raises:
+            ValueError: 輸出超過上限。
+            OSError: 程式啟動或檔案寫入失敗。
+            subprocess.TimeoutExpired: 超過執行時限。"""
     stopped = threading.Event()
     overflow = threading.Event()
     errors = []
@@ -35,7 +34,7 @@ def run_bounded(arguments, target, *, limit_bytes, timeout, limit_error,
         stderr=subprocess.STDOUT if merge_stderr else subprocess.DEVNULL,
     ) as process:
         def copy_output():
-            """Drain the pipe while limiting writes to the remaining file budget."""
+            """持續排空子程序輸出，僅將剩餘額度內的內容寫入檔案。"""
             nonlocal remaining
             try:
                 while True:

@@ -1,3 +1,28 @@
+﻿#Requires -Version 5.1
+
+<#
+.SYNOPSIS
+驗證單節點 Docker 基線的成功、失敗、逾時或隔離案例。
+
+.DESCRIPTION
+使用本機開發映像建立獨立容器，核對日誌、退出碼與產物。
+此腳本保留可逐項執行的基線驗收；完整 Python 測試由 Testing/run_tests.py 管理。
+
+.PARAMETER Image
+已建置的本機 Docker 映像標籤。
+
+.PARAMETER TestFailure
+驗證命令以退出碼 7 結束。
+
+.PARAMETER TestTimeout
+驗證等待期限後能停止容器並保留日誌。
+
+.PARAMETER TestIsolation
+驗證主機測試檔、Docker socket 與外部網路介面的隔離。
+
+.EXAMPLE
+pwsh -File Testing/integration/Test-SingleNodeDocker.ps1 -TestIsolation
+#>
 param(
     [string]$Image = 'openbuildnet-dev:v0.1',
     [switch]$TestFailure,

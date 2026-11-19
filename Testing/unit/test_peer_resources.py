@@ -1,4 +1,4 @@
-"""Regression checks for resource pressure, admission and monitoring cleanup."""
+"""驗證資源壓力、接單判定、事件排程與監看清理的回歸行為。"""
 import json
 from pathlib import Path
 import tempfile
@@ -19,7 +19,7 @@ TEST_SETTINGS = {
 
 
 def resources(memory_mib=1024):
-    """Return synthetic readings without consuming host memory or disk."""
+    """提供模擬資源讀值，避免為測試實際耗盡主機 RAM 或磁碟。"""
     return {
         "memory": {"scope": "ram", "measurement_status": "ok",
                    "available_bytes": memory_mib * peer.MIB},
@@ -34,7 +34,7 @@ def resources(memory_mib=1024):
 
 class ResourceMonitoringTests(unittest.TestCase):
     def test_event_storm_keeps_full_checks_and_closes_subscriptions(self):
-        """Coalesced events cannot postpone full checks, and rebinds release handles."""
+        """確認事件合併不會延後完整核對，且重建訂閱會釋放舊描述符。"""
         instances = []
 
         class Subscriptions:
@@ -82,6 +82,7 @@ class ResourceMonitoringTests(unittest.TestCase):
                     time.sleep(0.005)
             self.assertGreaterEqual(full.call_count, 2)
             self.assertGreater(light.call_count, 1)
+            assert report is not None, "此案例應建立資源監看報告"
             self.assertEqual(len(report["events"]), 1)
             self.assertGreater(report["event_counts"]["psi_memory"], light.call_count)
             self.assertTrue(all(subscription.closed for subscription in instances))
@@ -94,11 +95,11 @@ class ResourceMonitoringTests(unittest.TestCase):
                 while full.call_count < 2 and time.monotonic() < deadline:
                     time.sleep(0.005)
             self.assertGreaterEqual(full.call_count, 2)
-            self.assertEqual(light.call_count, 1)  # Final shutdown reading only.
+            self.assertEqual(light.call_count, 1)  # 此次僅有停止時的最後量測。
             self.assertTrue(all(subscription.closed for subscription in instances))
 
     def test_idle_fallback_uses_short_polling(self):
-        """Unavailable subscriptions must not leave idle checks on the long interval."""
+        """確認事件不可用時改採短週期量測，避免空閒節點持續等待長間隔。"""
         settings = {**TEST_SETTINGS, "full_seconds": 60, "active_seconds": 0.02}
         with (
             tempfile.TemporaryDirectory() as temporary,
@@ -112,11 +113,12 @@ class ResourceMonitoringTests(unittest.TestCase):
                 while light.call_count < 2 and time.monotonic() < deadline:
                     time.sleep(0.005)
             self.assertGreaterEqual(light.call_count, 2)
+            assert report is not None, "此案例應建立降級監看報告"
             self.assertEqual(report["mode"], "polling_fallback")
             self.assertIn("events", report["subscription_errors"])
 
     def test_pressure_recovery_and_result_persistence(self):
-        """Observe transitions during a task, then verify a fresh request can enter."""
+        """觀察任務執行中的資源狀態轉換，並確認恢復後能接受新請求。"""
         current = {"readings": resources()}
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -131,7 +133,7 @@ class ResourceMonitoringTests(unittest.TestCase):
                     time.sleep(0.005)
                 self.fail(f"monitor did not publish {status}")
 
-            def run_task(task, *, task_id):
+            def run_task(task, *, task_id, execution_deadline=None):
                 directory = root / task_id
                 directory.mkdir()
                 log = directory / "build.log"
@@ -176,20 +178,21 @@ class ResourceMonitoringTests(unittest.TestCase):
                 self.assertTrue(peer._receive({**request, "task": {}})["accepted"])
 
     def test_disk_pressure_and_unavailable_measurement(self):
-        """Detect disk pressure separately from the capacity needed by a new task."""
+        """驗證磁碟保留線與新任務需求分別判定，避免僅有系統餘裕就誤接單。"""
         readings = resources()
         readings["state_disk"]["available_bytes"] = 1023 * peer.MIB
         health = peer._resource_health(readings, peer.DEFAULT_RESERVES)
         self.assertEqual(health["reason"], "insufficient_disk")
         readings["state_disk"]["available_bytes"] = 1024 * peer.MIB
         self.assertEqual(peer._resource_health(readings, peer.DEFAULT_RESERVES)["status"], "healthy")
-        self.assertEqual(peer._resource_rejection(readings, peer.DEFAULT_RESERVES)["reason"],
-                         "insufficient_disk")
+        rejection = peer._resource_rejection(readings, peer.DEFAULT_RESERVES)
+        assert rejection is not None, "剩餘空間不足時應回傳拒絕原因"
+        self.assertEqual(rejection["reason"], "insufficient_disk")
         readings["memory"].update(measurement_status="unknown", available_bytes=None)
         self.assertEqual(peer._resource_health(readings, peer.DEFAULT_RESERVES)["status"], "unknown")
 
     def test_monitor_failure_is_visible(self):
-        """Report a failed probe without leaving the last healthy reading as current."""
+        """確認量測失敗會回報 unknown，避免把先前健康讀值當成最新狀態。"""
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "active.json"
             with (
@@ -200,15 +203,17 @@ class ResourceMonitoringTests(unittest.TestCase):
                 peer._monitor_resources(path, {"task_id": "test"}, resources(),
                                         peer.DEFAULT_RESERVES) as report,
             ):
+                assert report is not None, "此案例應建立可記錄失敗的監看報告"
                 deadline = time.monotonic() + 2
                 while "error" not in report and time.monotonic() < deadline:
                     time.sleep(0.005)
+            assert report is not None, "監看結束後仍應保留報告"
             self.assertEqual(report["error"], "probe failed")
             self.assertEqual(report["latest"]["status"], "unknown")
             self.assertEqual(report["latest"]["reason"], "monitor_failed")
 
     def test_recovery_requires_margin_and_stable_time(self):
-        """A new SSH request must honor the persisted recovery window."""
+        """確認新的 SSH 請求仍遵守持久保存的資源恢復觀察期。"""
         settings = {**TEST_SETTINGS, "recovery_seconds": 30, "recovery_margin_bytes": 64 * peer.MIB}
         with tempfile.TemporaryDirectory() as temporary, patch.object(
             peer.openbuildnet, "STATE", Path(temporary)
@@ -223,9 +228,9 @@ class ResourceMonitoringTests(unittest.TestCase):
             with patch.object(peer.time, "time", return_value=140):
                 self.assertFalse(peer._admission_gate(resources(), peer.DEFAULT_RESERVES, settings)["paused"])
 
-    @unittest.skipUnless(peer.sys.platform == "linux", "requires Linux inotify")
+    @unittest.skipUnless(peer.sys.platform == "linux", "需要 Linux inotify")
     def test_memory_event_counts_survive_subscription_rebind(self):
-        """Rebinding must preserve counts without counting the same OOM twice."""
+        """確認重建訂閱後延續計數基準，同一個 OOM 事件只記錄一次。"""
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "memory.events"
             path.write_text("max 2\noom 1\noom_kill 1\n", encoding="ascii")

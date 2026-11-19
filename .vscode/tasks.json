@@ -23,8 +23,24 @@
       "args": [
         "-NoProfile",
         "-File",
-        "scripts/Test-SingleNodeDocker.ps1"
+        "Testing/integration/Test-SingleNodeDocker.ps1"
       ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenBuildNet: Run all tests",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "linux": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "osx": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "args": ["-B", "Testing/run_tests.py", "--suite", "all"],
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -35,7 +51,7 @@
       "dependsOrder": "sequence",
       "dependsOn": [
         "OpenBuildNet: Build dev image",
-        "OpenBuildNet: Run single-node smoke test"
+        "OpenBuildNet: Run all tests"
       ],
       "group": {
         "kind": "test",

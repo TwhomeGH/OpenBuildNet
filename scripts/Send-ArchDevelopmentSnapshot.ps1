@@ -5,7 +5,7 @@
 從 Windows 將目前的 OpenBuildNet 開發檔案傳送至 Arch 節點。
 
 .DESCRIPTION
-封裝 scripts、docker 和 examples，透過 SCP 傳送到 SSH 帳號的家目錄。
+封裝程式、Testing、Schema、範例及契約依賴清單，透過 SCP 傳送到 SSH 帳號的家目錄。
 每次使用獨立的遠端目錄。預設會重建 Docker 映像並執行單節點驗收。
 
 .PARAMETER SshHost
@@ -36,7 +36,7 @@ $archiveName = "$snapshot.tar.gz"
 $archivePath = Join-Path ([IO.Path]::GetTempPath()) $archiveName
 
 Write-Host "正在封裝至 $archivePath"
-& tar.exe -czf $archivePath -C $root scripts docker examples
+& tar.exe -czf $archivePath -C $root scripts docker examples schemas Testing requirements-contracts.txt
 if ($LASTEXITCODE -ne 0) {
     throw "封裝失敗（退出碼 $LASTEXITCODE）。"
 }
@@ -50,7 +50,7 @@ if ($LASTEXITCODE -ne 0) {
 # 目錄與檔名由本機產生，只含 ASCII 字母、數字、連字號及句點。
 $remoteCommand = "umask 077 && mkdir $snapshot && tar -xzf $archiveName -C $snapshot && cd $snapshot && pwd"
 if (-not $UploadOnly) {
-    $remoteCommand += ' && docker build -t openbuildnet-dev:v0.1 docker/dev && python scripts/test_openbuildnet.py'
+    $remoteCommand += ' && docker build -t openbuildnet-dev:v0.1 docker/dev && python -B Testing/run_tests.py --suite integration'
 }
 
 & ssh.exe $SshHost $remoteCommand

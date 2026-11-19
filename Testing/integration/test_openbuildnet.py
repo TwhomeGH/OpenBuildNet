@@ -1,4 +1,4 @@
-"""End-to-end checks for the local runner using the development Docker image."""
+"""使用開發 Docker 映像驗證本機執行器的完整提交與結果流程。"""
 import json
 import os
 from pathlib import Path
@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import openbuildnet
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class LocalRunnerTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class LocalRunnerTests(unittest.TestCase):
         )
 
     def test_snapshot_limits_before_container_creation(self):
-        """Reject excessive snapshots before allocating disk space or a container."""
+        """確認過大的輸入快照在配置磁碟與容器前就被拒絕。"""
         example = json.loads(
             (ROOT / "examples/single-node-task.json").read_text(encoding="utf-8-sig")
         )
@@ -100,6 +100,23 @@ class LocalRunnerTests(unittest.TestCase):
                     self.assertEqual(Path(result["artifact"]).read_bytes(), b"OpenBuildNet\n")
                 else:
                     self.assertIsNone(result["artifact"])
+
+    def test_expired_authorization_does_not_start_build(self):
+        """確認授權在準備期間到期時不啟動建構，且容器仍會清理。"""
+        task = json.loads((ROOT / "examples/single-node-task.json").read_text(encoding="utf-8-sig"))
+        with (
+            patch.object(openbuildnet, "STATE", self.directory / "tasks"),
+            patch.object(openbuildnet, "run_bounded") as attached,
+        ):
+            result = openbuildnet.run(task, execution_deadline=0)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error"], "authorization_expired")
+        attached.assert_not_called()
+        inspection = subprocess.run(
+            ["docker", "inspect", f"openbuildnet-{result['task_id']}"],
+            capture_output=True, timeout=15,
+        )
+        self.assertNotEqual(inspection.returncode, 0)
 
 
 if __name__ == "__main__":
