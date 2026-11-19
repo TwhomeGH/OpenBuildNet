@@ -1,4 +1,4 @@
-"""Exchange build tasks with a manually configured SSH peer."""
+"""透過手動設定的 SSH 節點交換建構任務、診斷與授權請求。"""
 import argparse
 import base64
 from contextlib import closing, contextmanager
@@ -34,7 +34,7 @@ RECEIVE_COMMAND = (
 
 
 def _measurement(scope, source, reader):
-    """Read available bytes and report an explicit unknown on probe failure."""
+    """讀取可用 byte 數；量測失敗時回報 unknown，供接單判定保守處理。"""
     try:
         available = reader()
     except (OSError, ValueError, StopIteration, subprocess.SubprocessError):
@@ -45,7 +45,7 @@ def _measurement(scope, source, reader):
 
 
 def _disk_measurement(path):
-    """Return disk availability and the device ID used to identify shared capacity."""
+    """讀取磁碟可用量與裝置 ID，用來辨識共用容量的路徑。"""
     reading = _measurement(None, str(path), lambda: shutil.disk_usage(path).free)
     try:
         reading["scope"] = f"filesystem:{path.stat().st_dev}"
@@ -55,6 +55,7 @@ def _disk_measurement(path):
 
 
 def _available_memory():
+    """由 MemAvailable 讀取 Linux 可用 RAM，缺少欄位時回報量測失敗。"""
     for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
         if line.startswith("MemAvailable:"):
             return int(line.split()[1]) * 1024
@@ -62,7 +63,7 @@ def _available_memory():
 
 
 def _measure_resources():
-    """Measure Linux host and local Docker resources for read-only diagnostics."""
+    """量測 Linux 主機與本機 Docker 的資源，提供唯讀診斷及接單檢查。"""
     if sys.platform != "linux":
         return None
     resources = {
@@ -100,7 +101,7 @@ def _measure_resources():
 
 
 def _system_reserves():
-    """Read nonnegative byte overrides from the receiving worker's environment."""
+    """讀取接收端環境變數中的系統保留量，拒絕負數設定。"""
     reserves = {}
     for resource, default in DEFAULT_RESERVES.items():
         value = int(os.environ.get(f"OPENBUILDNET_{resource.upper()}_RESERVE_BYTES", default))
@@ -111,7 +112,7 @@ def _system_reserves():
 
 
 def _monitor_settings():
-    """Read finite nonnegative settings, requiring positive polling intervals."""
+    """讀取監看排程設定，驗證數值有限且量測間隔為正數。"""
     settings = {}
     for name, default in MONITOR_DEFAULTS.items():
         raw = os.environ.get(f"OPENBUILDNET_MONITOR_{name.upper()}", default)
@@ -126,7 +127,7 @@ def _monitor_settings():
 
 
 def _refresh_resources(previous):
-    """Refresh known Linux paths without repeatedly querying the Docker daemon."""
+    """沿用已辨識的 Linux 儲存路徑更新容量，降低反覆查詢 Docker 的成本。"""
     readings = {"memory": _measurement("linux-host", "/proc/meminfo:MemAvailable", _available_memory)}
     for resource, reading in previous.items():
         if resource != "memory":
@@ -135,7 +136,7 @@ def _refresh_resources(previous):
 
 
 def _resource_rejection(resources, reserves, *, include_task=True):
-    """Check reserves and optionally one new fixed-profile build against readings."""
+    """依實測值檢查系統保留量，並可加入一筆新任務的固定需求。"""
     demand_factor = int(include_task)
     pools = {}
     for resource, reading in resources.items():
@@ -155,7 +156,7 @@ def _resource_rejection(resources, reserves, *, include_task=True):
         elif resource == "state_disk":
             policy, demand, purpose = "persistent_disk", 16 * MIB, "state"
         else:
-            # Docker and containerd may report the same backing store.
+            # Docker 與 containerd 可能共用同一容量池，因此儲存需求只保留一次。
             policy, demand, purpose = "persistent_disk", 128 * MIB, "runtime"
         pool["reserve"] = max(pool["reserve"], reserves[policy])
         pool["demands"][purpose] = demand * demand_factor
@@ -168,7 +169,7 @@ def _resource_rejection(resources, reserves, *, include_task=True):
 
 
 def _write_json(path, value):
-    """Publish a complete JSON snapshot so concurrent readers see a whole document."""
+    """以原子替換發布完整 JSON 快照，避免並行查詢讀到半份內容。"""
     pending = path.with_suffix(".tmp")
     pending.write_text(json.dumps(value), encoding="utf-8")
     for attempt in range(5):
@@ -176,14 +177,14 @@ def _write_json(path, value):
             pending.replace(path)
             return
         except PermissionError:
-            # Windows readers can briefly prevent replacement of an open snapshot.
+            # Windows 正在讀取快照時可能暫時禁止替換，短暫重試可避開讀寫競爭。
             if attempt == 4:
                 raise
             time.sleep(0.01)
 
 
 def _resource_health(resources, reserves, *, warning_margin_bytes=0):
-    """Describe current system headroom independently of the next task's demand."""
+    """回報系統保留線的健康狀態，另由接單流程檢查新任務需求。"""
     rejection = _resource_rejection(resources, reserves, include_task=False)
     health = {"measured_at": datetime.now(timezone.utc).isoformat(), "status": "healthy"}
     if rejection:
@@ -201,7 +202,7 @@ def _resource_health(resources, reserves, *, warning_margin_bytes=0):
 
 
 def _admission_gate(resources, reserves, settings):
-    """Persist pause and recovery decisions across SSH requests and the monitor."""
+    """保存停接與恢復判定，讓 SSH 請求及監看服務共用觀察狀態。"""
     pressure = _resource_rejection(resources, reserves, include_task=False)
     recovery_reserves = {
         key: value + settings["recovery_margin_bytes"] for key, value in reserves.items()
@@ -233,7 +234,7 @@ def _admission_gate(resources, reserves, settings):
 
 
 def _watch_task_memory(events, task_id):
-    """Locate a running local Docker container's cgroup and subscribe to memory.events."""
+    """找出本機容器的 cgroup 並訂閱 memory.events，供超限與 OOM 診斷使用。"""
     if events.memory_path is not None:
         return
     try:
@@ -254,7 +255,7 @@ def _watch_task_memory(events, task_id):
                 return
         events.errors["memory_events"] = "cgroup v2 path unavailable"
     except (FileNotFoundError, subprocess.CalledProcessError):
-        # The monitor starts before creation and ends after container cleanup.
+        # 監看涵蓋容器建立前與清理後，這兩個階段允許查不到容器。
         pass
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         events.errors["memory_events"] = str(error)
@@ -262,17 +263,17 @@ def _watch_task_memory(events, task_id):
 
 @contextmanager
 def _monitor_resources(active_path, active, resources, reserves, *, idle=False):
-    """Sample Linux headroom during execution and yield a report for persistence.
+    """在 Linux 任務期間或空閒服務中監看資源，產生可保存的報告。
 
-    Args:
-        active_path: Atomic snapshot read by concurrent diagnostic requests.
-        active: Task identity and start time.
-        resources: Initial admission readings, or None on unsupported platforms.
-        reserves: Receiving node's configured system reserves.
+        Args:
+            active_path: 供其他請求讀取的原子快照路徑。
+            active: 任務身分與開始時間，或常駐服務的識別。
+            resources: 初次接單的量測結果；不支援的平台使用 None。
+            reserves: 接收端設定的系統保留量。
+            idle: 是否採用空閒監看服務的完整核對間隔。
 
-    Yields:
-        Latest reading and deduplicated health transitions, or None if unsupported.
-    """
+        Yields:
+            最新讀值、事件與去重後的健康狀態轉換；不支援時為 None。"""
     if resources is None:
         yield None
         return
@@ -283,6 +284,7 @@ def _monitor_resources(active_path, active, resources, reserves, *, idle=False):
     wake_source = []
 
     def record(readings, subscriptions, trigger):
+        """更新健康轉換、接單觀察期與事件計數，發布可供查詢的快照。"""
         health = _resource_health(
             readings, reserves, warning_margin_bytes=settings["recovery_margin_bytes"]
         )
@@ -305,6 +307,7 @@ def _monitor_resources(active_path, active, resources, reserves, *, idle=False):
         _write_json(active_path, {**active, "resource_monitor": report})
 
     def sample():
+        """依事件、容量檢查及完整核對期限排程，結束時釋放訂閱。"""
         subscriptions = None
         try:
             subscriptions = LinuxResourceEvents(settings["events_enabled"])
@@ -360,7 +363,7 @@ def _monitor_resources(active_path, active, resources, reserves, *, idle=False):
             record(_refresh_resources(readings), subscriptions, "shutdown")
         except (OSError, ValueError, TypeError, KeyError, AttributeError,
                 sqlite3.Error, subprocess.SubprocessError) as error:
-            # Keep the build result available even if publishing diagnostics fails.
+            # 診斷發布失敗仍需保留建構結果，將監看失敗另外記錄。
             report["error"] = str(error)
             report["latest"] = {
                 "measured_at": datetime.now(timezone.utc).isoformat(),
@@ -386,8 +389,15 @@ def _monitor_resources(active_path, active, resources, reserves, *, idle=False):
         monitor.join()
 
 
-def _receive(request):
-    """Execute one request under the receiving node's capacity policy."""
+def _receive(request, *, before_accept=None):
+    """依接收端容量政策處理一筆請求。
+
+        Args:
+            request: 已準備好的建構或診斷操作。
+            before_accept: 在容量鎖內呼叫的可信函式，可更新操作或回傳拒絕。
+
+        Returns:
+            診斷資料、接受結果或拒絕原因。"""
     operation = request["operation"]
     if operation not in ("capabilities", "diagnostics", "submit"):
         raise ValueError("unknown operation")
@@ -407,6 +417,10 @@ def _receive(request):
             available = 0
         else:
             available = 1
+        if before_accept is not None:
+            rejection = before_accept()
+            if rejection:
+                return rejection
 
         if operation in ("capabilities", "diagnostics"):
             response = {"platform": platform, "image": openbuildnet.IMAGE, "available": available}
@@ -446,7 +460,7 @@ def _receive(request):
                     try:
                         response["active_task"] = json.loads(active_path.read_text(encoding="utf-8"))
                     except FileNotFoundError:
-                        # A slot may be reserved before the task starts or while its result is returned.
+                        # 任務尚未啟動或正在回傳結果時，名額可能已被保留。
                         pass
             return response
         if not available:
@@ -470,26 +484,35 @@ def _receive(request):
         try:
             _write_json(active_path, active)
             with _monitor_resources(active_path, active, resources, reserves) as report:
-                result = openbuildnet.run(request["task"], task_id=task_id)
+                result = openbuildnet.run(
+                    request["task"], task_id=task_id,
+                    execution_deadline=request.get("_execution_deadline"),
+                )
             if report is not None:
                 result["resource_monitor"] = report
                 _write_json(openbuildnet.STATE / task_id / "result.json", result)
         finally:
             active_path.unlink(missing_ok=True)
-        artifact = Path(result["artifact"]) if result["artifact"] else None
-        with Path(result["log"]).open("rb") as log:
-            contents = log.read(MAX_LOG + 1)
-        result["log"] = base64.b64encode(contents[:MAX_LOG]).decode("ascii")
-        result["log_truncated"] = len(contents) > MAX_LOG
-        result["artifact"] = (
-            {"name": artifact.name, "contents": base64.b64encode(artifact.read_bytes()).decode("ascii")}
-            if artifact else None
-        )
-        return {"accepted": True, "result": result}
+        return {"accepted": True, "result": _encode_result(result)}
+
+
+def _encode_result(result):
+    """將持久結果中的日誌與產物編碼成回傳格式，保留原始結果的本機路徑。"""
+    result = dict(result)
+    artifact = Path(result["artifact"]) if result["artifact"] else None
+    with Path(result["log"]).open("rb") as log:
+        contents = log.read(MAX_LOG + 1)
+    result["log"] = base64.b64encode(contents[:MAX_LOG]).decode("ascii")
+    result["log_truncated"] = len(contents) > MAX_LOG
+    result["artifact"] = (
+        {"name": artifact.name, "contents": base64.b64encode(artifact.read_bytes()).decode("ascii")}
+        if artifact else None
+    )
+    return result
 
 
 def _exchange(peer, request):
-    """Send JSON to the peer command through an authenticated SSH connection."""
+    """透過已認證的 SSH 連線送出 JSON，並讀取對端的完整回覆。"""
     payload = json.dumps(request).encode("utf-8")
     if len(payload) > MAX_REQUEST:
         raise ValueError("request exceeds 1 MiB")
@@ -502,7 +525,7 @@ def _exchange(peer, request):
 
 
 def _save(reply, output):
-    """Save logs and artifacts under a new local directory."""
+    """在新的本機目錄保存對端日誌、產物與結果，供後續查閱。"""
     result = reply["result"]
     directory = Path(tempfile.mkdtemp(prefix="openbuildnet-", dir=output)).resolve()
     log = directory / "build.log"
@@ -518,10 +541,13 @@ def _save(reply, output):
 
 
 def main():
-    """Handle the peer CLI and return a process exit code."""
+    """處理節點 CLI 操作，將接收、提交及監看結果轉成退出碼。"""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("receive")
+    receive = commands.add_parser("receive")
+    receive.add_argument("--caller-id")
+    receive.add_argument("--policy", type=Path)
+    receive.add_argument("--schema-directory", type=Path)
     commands.add_parser("capabilities").add_argument("peer")
     commands.add_parser("diagnostics").add_argument("peer")
     commands.add_parser("monitor")
@@ -530,6 +556,10 @@ def main():
     submit.add_argument("task", type=Path)
     submit.add_argument("--platform", required=True)
     submit.add_argument("--output", type=Path, default=Path.cwd())
+    invoke = commands.add_parser("invoke")
+    invoke.add_argument("peer")
+    invoke.add_argument("request", type=Path)
+    invoke.add_argument("--output", type=Path, default=Path.cwd())
     args = parser.parse_args()
     try:
         if args.action == "monitor":
@@ -549,25 +579,39 @@ def main():
             raw = sys.stdin.buffer.read(MAX_REQUEST + 1)
             if len(raw) > MAX_REQUEST:
                 raise ValueError("request exceeds 1 MiB")
-            reply = _receive(json.loads(raw))
+            request = json.loads(raw)
+            if args.caller_id or (isinstance(request, dict) and "message_type" in request):
+                if args.policy is None or args.schema_directory is None:
+                    reply = {"accepted": False, "reason": "receiver_not_configured"}
+                else:
+                    from authorized_receiver import receive_authorized
+                    reply = receive_authorized(
+                        request, args.caller_id, args.policy, args.schema_directory,
+                        openbuildnet.STATE, _receive, _encode_result,
+                    )
+            else:
+                reply = _receive(request)
         else:
             if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@-]*", args.peer):
                 raise ValueError("expected an SSH host alias or user@host")
             request = {"operation": args.action}
-            if args.action == "submit":
+            if args.action in ("submit", "invoke"):
                 if not args.output.is_dir():
                     raise ValueError("output directory must exist")
+            if args.action == "invoke":
+                request = json.loads(args.request.read_text(encoding="utf-8-sig"))
+            if args.action == "submit":
                 request.update(platform=args.platform, image=openbuildnet.IMAGE,
                                task=json.loads(args.task.read_text(encoding="utf-8-sig")))
             reply = _exchange(args.peer, request)
-            if args.action == "submit" and reply["accepted"]:
+            if args.action in ("submit", "invoke") and reply["accepted"] and "result" in reply:
                 _save(reply, args.output)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError,
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError,
             sqlite3.Error, subprocess.SubprocessError) as error:
         parser.exit(2, f"{error}\n")
     print(json.dumps(reply, indent=2))
-    if args.action == "submit":
-        return int(not reply["accepted"] or reply["result"]["status"] != "succeeded")
+    if args.action in ("submit", "invoke"):
+        return int(not reply["accepted"] or reply.get("result", {}).get("status", "succeeded") != "succeeded")
     return 0
 
 

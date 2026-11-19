@@ -1,0 +1,43 @@
+{
+  "message_type": "service_request",
+  "contract_version": "0.1-draft1",
+  "request_id": "request:example-build-001",
+  "caller_id": "node:example-submitter",
+  "target": {
+    "node_id": "node:example-build-host",
+    "service_id": "build-default",
+    "service_type": "build.runner",
+    "service_version": "0.1-draft1"
+  },
+  "operation": "submit",
+  "authorization": {
+    "issuer_id": "authority:example-owner",
+    "grant_id": "grant:example-build-access",
+    "revision": "example-1"
+  },
+  "policy_revision": "example-1",
+  "submitted_at": "2026-11-18T04:01:00Z",
+  "expires_at": "2026-11-18T04:04:00Z",
+  "input_refs": ["snapshot:example-build-input"],
+  "parameters": {
+    "task": {
+      "input": { "input.txt": "OpenBuildNet\n" },
+      "command": ["sh", "-c", "cat input.txt > result.txt && echo build-complete"],
+      "artifact": "result.txt",
+      "timeout_seconds": 10
+    }
+  },
+  "limits": {
+    "timeout_seconds": 30,
+    "max_attempts": 1,
+    "max_delegation_depth": 0,
+    "allowed_targets": []
+  },
+  "delegation": {
+    "root_request_id": "request:example-build-001",
+    "parent_request_id": null,
+    "depth": 0
+  },
+  "required_extensions": [],
+  "extensions": {}
+}

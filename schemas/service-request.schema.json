@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenBuildNet service request draft 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "message_type", "contract_version", "request_id", "caller_id", "target",
+    "operation", "authorization", "policy_revision", "submitted_at", "expires_at",
+    "input_refs", "parameters", "limits", "delegation", "required_extensions", "extensions"
+  ],
+  "properties": {
+    "message_type": { "const": "service_request" },
+    "contract_version": { "const": "0.1-draft1" },
+    "request_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+    "caller_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "service_id", "service_type", "service_version"],
+      "properties": {
+        "node_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "service_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "service_type": { "$ref": "service-description.schema.json#/$defs/qualifiedName" },
+        "service_version": { "$ref": "service-description.schema.json#/$defs/identifier" }
+      }
+    },
+    "operation": { "$ref": "service-description.schema.json#/$defs/identifier" },
+    "authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issuer_id", "grant_id", "revision"],
+      "properties": {
+        "issuer_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "grant_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "revision": { "$ref": "service-description.schema.json#/$defs/identifier" }
+      }
+    },
+    "policy_revision": { "$ref": "service-description.schema.json#/$defs/identifier" },
+    "submitted_at": { "$ref": "service-description.schema.json#/$defs/utcTime" },
+    "expires_at": { "$ref": "service-description.schema.json#/$defs/utcTime" },
+    "input_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "service-description.schema.json#/$defs/identifier" }
+    },
+    "parameters": {
+      "type": "object",
+      "description": "Operation-specific input requires the selected service contract."
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timeout_seconds", "max_attempts", "max_delegation_depth", "allowed_targets"],
+      "properties": {
+        "timeout_seconds": { "type": "integer", "minimum": 1 },
+        "max_attempts": { "type": "integer", "minimum": 1 },
+        "max_delegation_depth": { "type": "integer", "minimum": 0 },
+        "allowed_targets": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["node_id", "service_id"],
+            "properties": {
+              "node_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+              "service_id": { "$ref": "service-description.schema.json#/$defs/identifier" }
+            }
+          }
+        }
+      }
+    },
+    "delegation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["root_request_id", "parent_request_id", "depth"],
+      "properties": {
+        "root_request_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "parent_request_id": {
+          "anyOf": [
+            { "$ref": "service-description.schema.json#/$defs/identifier" },
+            { "type": "null" }
+          ]
+        },
+        "depth": { "type": "integer", "minimum": 0 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "depth": { "const": 0 } } },
+          "then": { "properties": { "parent_request_id": { "type": "null" } } },
+          "else": {
+            "properties": {
+              "parent_request_id": { "$ref": "service-description.schema.json#/$defs/identifier" }
+            }
+          }
+        }
+      ]
+    },
+    "required_extensions": { "$ref": "service-description.schema.json#/properties/required_extensions" },
+    "extensions": { "$ref": "service-description.schema.json#/properties/extensions" }
+  }
+}

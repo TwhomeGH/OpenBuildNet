@@ -1,0 +1,18 @@
+{
+  "message_type": "negotiation_result",
+  "negotiation_version": "0.1-draft1",
+  "request_id": "negotiation:example-001",
+  "accepted": true,
+  "responder_id": "node:example-build-host",
+  "target": {
+    "node_id": "node:example-build-host",
+    "service_id": "build-default",
+    "service_type": "build.runner"
+  },
+  "contract_version": "0.1-draft1",
+  "service_version": "0.1-draft1",
+  "supported_extensions": [],
+  "policy_revision": "example-1",
+  "observed_at": "2026-11-18T04:01:00Z",
+  "valid_until": "2026-11-18T04:05:00Z"
+}

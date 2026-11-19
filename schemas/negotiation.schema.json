@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenBuildNet version negotiation draft 1",
+  "oneOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/accepted" },
+    { "$ref": "#/$defs/rejected" }
+  ],
+  "$defs": {
+    "versions": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "service-description.schema.json#/$defs/identifier" }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "service_id", "service_type"],
+      "properties": {
+        "node_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "service_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "service_type": { "$ref": "service-description.schema.json#/$defs/qualifiedName" }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message_type", "negotiation_version", "request_id", "caller_id", "target",
+        "contract_versions", "service_versions", "required_extensions"
+      ],
+      "properties": {
+        "message_type": { "const": "negotiate" },
+        "negotiation_version": { "const": "0.1-draft1" },
+        "request_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "caller_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "target": { "$ref": "#/$defs/target" },
+        "contract_versions": { "$ref": "#/$defs/versions" },
+        "service_versions": { "$ref": "#/$defs/versions" },
+        "required_extensions": { "$ref": "service-description.schema.json#/properties/required_extensions" }
+      }
+    },
+    "accepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message_type", "negotiation_version", "request_id", "accepted", "responder_id",
+        "target", "contract_version", "service_version", "supported_extensions",
+        "policy_revision", "observed_at", "valid_until"
+      ],
+      "properties": {
+        "message_type": { "const": "negotiation_result" },
+        "negotiation_version": { "const": "0.1-draft1" },
+        "request_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "accepted": { "const": true },
+        "responder_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "target": { "$ref": "#/$defs/target" },
+        "contract_version": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "service_version": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "supported_extensions": { "$ref": "service-description.schema.json#/properties/required_extensions" },
+        "policy_revision": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "observed_at": { "$ref": "service-description.schema.json#/$defs/utcTime" },
+        "valid_until": { "$ref": "service-description.schema.json#/$defs/utcTime" }
+      }
+    },
+    "rejected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message_type", "negotiation_version", "request_id", "accepted",
+        "responder_id", "reason", "observed_at"
+      ],
+      "properties": {
+        "message_type": { "const": "negotiation_result" },
+        "negotiation_version": { "const": "0.1-draft1" },
+        "request_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "accepted": { "const": false },
+        "responder_id": { "$ref": "service-description.schema.json#/$defs/identifier" },
+        "reason": {
+          "enum": [
+            "unsupported_contract_version", "unsupported_service_version",
+            "unsupported_extension", "service_unavailable", "unauthorized"
+          ]
+        },
+        "observed_at": { "$ref": "service-description.schema.json#/$defs/utcTime" }
+      }
+    }
+  }
+}

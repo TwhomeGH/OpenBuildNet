@@ -1,0 +1,14 @@
+{
+  "message_type": "negotiate",
+  "negotiation_version": "0.1-draft1",
+  "request_id": "negotiation:example-001",
+  "caller_id": "node:example-submitter",
+  "target": {
+    "node_id": "node:example-build-host",
+    "service_id": "build-default",
+    "service_type": "build.runner"
+  },
+  "contract_versions": ["0.1-draft1"],
+  "service_versions": ["0.1-draft1"],
+  "required_extensions": []
+}

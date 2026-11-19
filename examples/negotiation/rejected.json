@@ -1,0 +1,9 @@
+{
+  "message_type": "negotiation_result",
+  "negotiation_version": "0.1-draft1",
+  "request_id": "negotiation:example-001",
+  "accepted": false,
+  "responder_id": "node:example-build-host",
+  "reason": "unsupported_service_version",
+  "observed_at": "2026-11-18T04:01:00Z"
+}

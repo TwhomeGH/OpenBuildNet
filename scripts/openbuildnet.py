@@ -1,4 +1,4 @@
-"""Run and inspect local OpenBuildNet tasks."""
+"""執行本機 OpenBuildNet 任務，並依任務 ID 查詢持久化結果。"""
 import argparse
 import json
 import os
@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 import uuid
 
 from bounded_process import run_bounded
@@ -21,6 +22,7 @@ MAX_INPUT_FILES = 64
 
 
 def filename(value):
+    """驗證單一檔名，拒絕路徑分隔符及 Windows 保留名稱，回傳可用名稱。"""
     if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*(?:\.[a-zA-Z0-9_-]+)*", value):
         raise ValueError("expected a plain filename")
     if PureWindowsPath(value).is_reserved():
@@ -29,10 +31,12 @@ def filename(value):
 
 
 def docker(*arguments, **options):
+    """執行 Docker CLI，將非零退出交由呼叫端記錄為操作失敗。"""
     return subprocess.run(["docker", *arguments], check=True, **options)
 
 
 def collect(container, name, directory):
+    """有界收集單一普通產物，檢查 tar 項目後寫入新建的產物目錄。"""
     directory.mkdir()
     with tempfile.TemporaryFile() as archive:
         arguments = ["docker", "cp", f"{container}:/tmp/{name}", "-"]
@@ -54,11 +58,19 @@ def collect(container, name, directory):
                 shutil.copyfileobj(source, target)
 
 
-def run(task, *, task_id=None):
-    """Execute a task and return its persisted result.
+def run(task, *, task_id=None, execution_deadline=None):
+    """執行隔離建構，保存狀態、退出碼、日誌與產物。
 
-    A caller may supply a freshly generated task ID to publish it before execution.
-    """
+        Args:
+            task: 文字輸入快照、命令、產物名稱及任務時限。
+            task_id: 可選的預先配置 ID，供接收端在執行前發布任務。
+            execution_deadline: 可選的 UTC epoch 授權期限，準備完成後再次核對。
+
+        Returns:
+            已持久保存的任務結果。執行與清理錯誤會記錄在結果中。
+
+        Raises:
+            ValueError: 任務描述或輸入快照不符合支援範圍。"""
     command = task["command"]
     timeout = task["timeout_seconds"]
     artifact = filename(task["artifact"])
@@ -82,6 +94,7 @@ def run(task, *, task_id=None):
     result_path = directory / "result.json"
 
     def save():
+        """原子保存結果，讓 show 查詢能讀到完整狀態。"""
         pending = result_path.with_suffix(".tmp")
         pending.write_text(json.dumps(result, indent=2), encoding="utf-8")
         pending.replace(result_path)
@@ -103,21 +116,30 @@ def run(task, *, task_id=None):
             docker("cp", f"{snapshot}{os.sep}.", f"{container}:/tmp",
                    stdout=log, stderr=log, timeout=15)
             try:
+                duration = timeout
+                if execution_deadline is not None:
+                    remaining = execution_deadline - time.time()
+                    if remaining <= 0:
+                        raise ValueError("authorization_expired")
+                    duration = min(duration, remaining)
+
                 def stop_container():
-                    """Stop the container when attached output or time exceeds its budget."""
+                    """輸出或時間超限時停止容器，確保中止本機連線後工作也會結束。"""
                     try:
                         docker("kill", container, capture_output=True, timeout=15)
                     except subprocess.CalledProcessError:
-                        # A container can exit between the output limit and the kill request.
+                        # 輸出超限到送出停止請求之間，容器可能已自行退出。
                         pass
 
                 run_bounded(
                     ["docker", "start", "--attach", container], log,
-                    limit_bytes=MAX_LOG_BYTES, timeout=timeout,
+                    limit_bytes=MAX_LOG_BYTES, timeout=duration,
                     limit_error="log_limit_exceeded", on_abort=stop_container,
                 )
             except subprocess.TimeoutExpired:
                 result["status"] = "timed_out"
+                if execution_deadline is not None and time.time() >= execution_deadline:
+                    result["error"] = "authorization_expired"
                 return result
             state = json.loads(docker("inspect", "--format", "{{json .State}}", container,
                                       capture_output=True, timeout=15).stdout)
@@ -145,6 +167,7 @@ def run(task, *, task_id=None):
 
 
 def main():
+    """處理本機 run／show 指令，回報結果並以退出碼表示任務是否成功。"""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("run").add_argument("task", type=Path)

@@ -1,0 +1,23 @@
+{
+  "node_id": "node:example-build-host",
+  "service_id": "build-default",
+  "service_version": "0.1-draft1",
+  "policy_revision": "example-1",
+  "platform": "linux/amd64",
+  "trusted_issuers": ["authority:example-owner"],
+  "operations": ["submit", "diagnostics"],
+  "grants": [
+    {
+      "issuer_id": "authority:example-owner",
+      "grant_id": "grant:example-build-access",
+      "revision": "example-1",
+      "subject_id": "node:example-submitter",
+      "valid_from": "2026-11-18T04:00:00Z",
+      "valid_until": "2026-11-18T04:05:00Z",
+      "revoked": false,
+      "operations": ["submit", "diagnostics"],
+      "allow_inline_input": true,
+      "max_timeout_seconds": 30
+    }
+  ]
+}
