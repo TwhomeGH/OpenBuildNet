@@ -1,0 +1,15 @@
+# 開發文件導覽
+
+依目前要做的工作選擇入口，教程以「改哪裡、為什麼、怎麼驗證」串起程式與測試。
+
+| 目的 | 文件 |
+| --- | --- |
+| 建立 Python／Docker 環境、選擇 VS Code 解譯器 | [開發手冊](../Development.md) |
+| 從第一個改動認識執行流程 | [開發教程](tutorial/README.md) |
+| 搬移檔案、補暫存與查看重新命名 | [Git 檔案搬移指南](git-file-moves.md) |
+| 執行單元與整合測試、使用 pytest | [Testing 說明](../../Testing/README.md) |
+| Windows → Arch 上傳、SSH 與接收端更新 | [遠端節點指南](../WindowsArchSSH.md) |
+| 修改資源量測、配額與監看排程 | [Worker 資源規格](../WorkerResources.md) |
+| 修改服務描述、授權與協商 | [服務契約](../ServiceContract.md)、[請求契約](../RequestContract.md) |
+
+新功能先確認對應規格與實作入口，在 Testing 補上可重現的驗收，再更新操作文件及 ChangeHistory。註釋以中文說明責任與原因，保留英文識別字和技術術語。

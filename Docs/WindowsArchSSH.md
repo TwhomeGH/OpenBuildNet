@@ -45,7 +45,7 @@ ssh build-arch 'hostname; python --version; docker info'
 2. 先在 PowerShell 確認 `ssh build-arch` 能登入。若設定檔已有 `Host build-arch`，VS Code 可直接沿用。也可在命令面板執行 `Remote-SSH: Add New SSH Host...`，輸入 SSH 指令並選擇 Windows 使用者的 `.ssh\config`。
 3. 按 `Ctrl+Shift+P`，執行 `Remote-SSH: Connect to Host...`，選擇 `build-arch`。若詢問平台，選 Linux。首次連線會在筆電上設定 VS Code Server。
 4. 左下角顯示 `SSH: build-arch` 後，選「檔案 → 開啟資料夾」，開啟 Arch 上的專案目錄。也可以先照下一節上傳，再開啟命令印出的遠端測試目錄。
-5. 在遠端視窗開啟整合式終端機。可執行 `hostname` 確認所在主機，再跑 `docker build -t openbuildnet-dev:v0.1 docker/dev` 和 `python scripts/test_openbuildnet.py`。
+5. 在遠端視窗開啟整合式終端機。可執行 `hostname` 確認所在主機，再跑 `docker build -t openbuildnet-dev:v0.1 docker/dev` 和 `python -B Testing/run_tests.py --suite integration`。
 
 遠端視窗儲存的變更會直接寫到 Arch 上。若以 Windows 的 `F:\OpenBuildNet` 為主要開發目錄，請在本機視窗編輯，再按下一節上傳要測的版本。Remote - SSH 不會自動同步這兩份檔案。[VS Code Remote - SSH 官方文件](https://code.visualstudio.com/docs/remote/ssh)
 
@@ -157,3 +157,33 @@ systemctl --user status openbuildnet-monitor.service --no-pager
 服務在空閒時等待 PSI 事件並依設定定期核對，診斷命令的 `worker_monitor` 會顯示最近報告。排程與降級欄位見 [Worker 資源規格](WorkerResources.md#取樣排程與設定)。更新程式後執行 `systemctl --user restart openbuildnet-monitor.service`。排查服務錯誤可用 `journalctl --user -u openbuildnet-monitor.service -n 40 --no-pager`。
 
 使用者服務跟隨使用者管理程序的生命週期。若要開機後、尚未登入或已登出時仍維持服務，在 Arch 執行 `sudo loginctl enable-linger "$USER"`，再用 `loginctl show-user "$USER" -p Linger` 確認。這台筆電目前實測服務啟動成功，開機未登入情境仍待驗收。要停止此服務可用 `systemctl --user disable --now openbuildnet-monitor.service`。
+
+## 受限金鑰與根請求授權
+
+新入口使用獨立 SSH 金鑰，在 authorized_keys 的強制命令中綁定 caller_id，並引用接收端私有政策檔。先從 Arch 的專案版本目錄安裝授權程式及 Schema。
+
+```bash
+install -m 600 scripts/authorized_receiver.py scripts/build_authorization.py scripts/contract_validation.py ~/.local/share/openbuildnet/
+mkdir -p ~/.local/share/openbuildnet/schemas
+install -m 600 schemas/*.schema.json ~/.local/share/openbuildnet/schemas/
+python -m venv ~/.local/share/openbuildnet/contracts-venv
+~/.local/share/openbuildnet/contracts-venv/bin/python -m pip install -r requirements-contracts.txt
+```
+
+基礎接收程式也要依前面的 install 步驟更新。新的開發快照已包含 schemas 與 requirements-contracts.txt。依[政策範例](../examples/policies/build-receiver.json)設定本機節點、服務、已登記的呼叫者、有效期限及允許操作，並將政策檔保存在只有節點管理帳號能修改的位置。
+
+專用公鑰在 authorized_keys 中使用 restrict、來源 IP 限制，以及下列形式的強制命令。實際命令需使用完整路徑，將身分與政策替換為管理員核准的值。
+
+```text
+/home/archuser/.local/share/openbuildnet/contracts-venv/bin/python -B /home/archuser/.local/share/openbuildnet/openbuildnet_peer.py receive --caller-id node:approved-submitter --policy /home/archuser/.local/share/openbuildnet/private/build-policy.json --schema-directory /home/archuser/.local/share/openbuildnet/schemas
+```
+
+從 Windows 使用受限別名與新格式請求提交。
+
+```powershell
+python scripts/openbuildnet_peer.py invoke build-arch-authorized <請求JSON路徑> --output <既有目錄>
+```
+
+請求中的時間、caller_id、目標服務、政策與授權修訂須符合實際配置，內嵌輸入的根請求使用空 input_refs。詳細欄位見[請求契約](RequestContract.md#已接入的根建構請求)。
+
+本次實測建立 Windows 的 build-arch-authorized 別名與專用無密碼片語金鑰 openbuildnet_arch_worker，Arch 端由來源 IP、強制命令及本地政策限制用途。開發授權有效 24 小時，到期後需由節點管理員核准更新。管理員可在私有政策中將該授權的 revoked 設為 true，後續操作及結果重送即會拒絕。執行中即時撤銷尚待實作。

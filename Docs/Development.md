@@ -1,8 +1,33 @@
 # OpenBuildNet 開發手冊
 
+從[開發文件導覽](development/README.md)選擇操作入口；需要照著完成第一個改動時，參考[開發教程](development/tutorial/README.md)。
+
 ## 本機環境
 
 準備 Git、PowerShell 7，以及已啟動的 Docker Desktop（Linux 容器模式）。在同一個 VS Code 終端執行 `docker info --format '{{.OSType}}'`，應回傳 `linux`。
+
+## Python 開發環境與 .venv
+
+準備 Python 3.10 以上與 uv。首次在 repo 根目錄建立專案環境並安裝測試依賴。
+
+```powershell
+uv venv --python python .venv
+uv pip install --python .venv/Scripts/python.exe -r Testing/requirements.txt
+.venv/Scripts/python.exe -c "import sys, jsonschema, referencing; print(sys.executable); print(jsonschema.__file__); print(referencing.__file__)"
+```
+
+確認輸出的解譯器及套件都來自本專案的 .venv。環境已存在時執行第二條指令更新依賴即可。若未使用 uv，可用 `python -m venv .venv` 建立環境，再用 `.venv/Scripts/python.exe -m pip install -r Testing/requirements.txt`。
+
+在 VS Code 按 Ctrl+Shift+P，執行 **Python: Select Interpreter**，選擇 `F:\OpenBuildNet\.venv\Scripts\python.exe`，其他安裝位置依實際 repo 路徑調整。.vscode/settings.json 的預設路徑用於初次選擇；工作區已有選擇時需手動切換一次。若 Pylance 仍保留舊診斷，執行 **Developer: Reload Window** 後重新確認所選解譯器。[VS Code Python 設定](https://code.visualstudio.com/docs/python/settings-reference)
+
+在遠端 Arch 視窗中，建立並選擇該遠端專案自己的 `.venv/bin/python`。使用 `python -m venv .venv` 建立，再執行 `.venv/bin/python -m pip install -r Testing/requirements.txt`。套件需要安裝到 VS Code 目前選定的環境，遠端使用各自的檔案與 Python。
+
+確認環境後執行以下指令。完整範圍與 Docker 前置條件見[測試說明](../Testing/README.md)。
+
+```powershell
+.venv/Scripts/python.exe -B Testing/run_tests.py --suite unit
+.venv/Scripts/python.exe -B -m pytest Testing/unit -q
+```
 
 ## VS Code 任務
 
@@ -12,13 +37,14 @@
 | --- | --- |
 | OpenBuildNet: Build dev image | 用 `docker/dev/Dockerfile` 建置本機映像 `openbuildnet-dev:v0.1`。 |
 | OpenBuildNet: Run single-node smoke test | 沿用已建置的映像，執行單節點成功案例。 |
+| OpenBuildNet: Run all tests | 使用專案 .venv 執行 Testing 的統一入口。 |
 | OpenBuildNet: Build and test | 依序建置映像並執行測試。首次使用或改過 Dockerfile 時可直接跑這個任務。 |
 
 也可在 repo 根目錄執行：
 
 ```powershell
 docker build -t openbuildnet-dev:v0.1 docker/dev
-pwsh -NoProfile -File scripts/Test-SingleNodeDocker.ps1
+pwsh -NoProfile -File Testing/integration/Test-SingleNodeDocker.ps1
 ```
 
 ## 查看測試結果
@@ -34,7 +60,7 @@ Docker 回報連線權限錯誤時，先用 `docker info` 確認 VS Code 終端�
 建置開發映像後，在 repo 根目錄執行：
 
 ```powershell
-pwsh -NoProfile -File scripts/Test-SingleNodeDocker.ps1 -TestFailure
+pwsh -NoProfile -File Testing/integration/Test-SingleNodeDocker.ps1 -TestFailure
 ```
 
 容器應回傳退出碼 7，且輸出目錄的 `build.log` 應包含 `build-failed`。兩者吻合時，驗證腳本本身成功結束。
@@ -42,7 +68,7 @@ pwsh -NoProfile -File scripts/Test-SingleNodeDocker.ps1 -TestFailure
 ## 逾時測試
 
 ```powershell
-pwsh -NoProfile -File scripts/Test-SingleNodeDocker.ps1 -TestTimeout
+pwsh -NoProfile -File Testing/integration/Test-SingleNodeDocker.ps1 -TestTimeout
 ```
 
 案例啟動後等待 3 秒，確認容器仍在執行，再停止並確認容器已結束。成功時顯示 `timed_out`，輸出目錄中的 `build.log` 含有 `build-started`。
@@ -54,7 +80,7 @@ pwsh -NoProfile -File scripts/Test-SingleNodeDocker.ps1 -TestTimeout
 ## 容器內隔離測試
 
 ```powershell
-pwsh -NoProfile -File scripts/Test-SingleNodeDocker.ps1 -TestIsolation
+pwsh -NoProfile -File Testing/integration/Test-SingleNodeDocker.ps1 -TestIsolation
 ```
 
 腳本在主機輸出目錄建立測試檔，容器內確認同名檔未出現在 /tmp、Docker socket 不可見，且只有 loopback 介面。成功時顯示 `isolation_verified`，日誌包含 `isolation-ok`。
@@ -72,7 +98,11 @@ python scripts/openbuildnet.py show <task_id>
 
 ### 執行器端到端驗收
 
-建置開發映像後執行 `python scripts/test_openbuildnet.py`。驗收經由 CLI 提交成功、非零退出、逾時與產物缺失案例，並逐筆用 `show` 比對持久化結果、檢查日誌與產物。驗收使用臨時狀態目錄。
+所有主測試集中於 Testing，環境建立、pytest 與統一入口見[測試說明](../Testing/README.md)。VS Code 的 Build and test 任務會建置映像後執行全部測試。
+
+程式與測試註釋採中文說明，保留英文識別字、技術名稱及 Args／Returns／Raises 標籤。函式說明交代責任、參數、結果與重要限制；行內註釋說明處理原因。
+
+建置開發映像後執行 `python -B Testing/run_tests.py --suite integration`。驗收經由 CLI 提交成功、非零退出、逾時與產物缺失案例，並逐筆用 `show` 比對持久化結果、檢查日誌與產物。驗收使用臨時狀態目錄。
 
 驗收另包含受限容器內的記憶體超限，以及超限後重新執行成功任務。執行器使用 128 MiB RAM 上限並將容器 swap 額度設為零。Docker 回報 `OOMKilled` 時，結果為 `failed`，原因為 `memory_limit_exceeded`。退出碼 137 本身不足以判定 OOM。測試會確認各次執行的容器已移除。
 
@@ -97,7 +127,7 @@ python scripts/openbuildnet_peer.py submit build-node-b examples/single-node-tas
 
 磁碟、RAM 量測與接單配額的設計見 [Worker 資源與接單規格](WorkerResources.md)。
 
-Arch 查詢會回傳 `resource_health` 和 `admission`，分別顯示系統資源餘裕與目前是否可接單。任務執行期間的 `active_task.resource_monitor` 會定期更新並記錄狀態變化，完成後隨結果保留。可用 `python scripts/test_peer_resources.py` 驗證資源壓力、恢復、拒絕與監看結果保存，測試使用模擬讀值。
+Arch 查詢會回傳 `resource_health` 和 `admission`，分別顯示系統資源餘裕與目前是否可接單。任務執行期間的 `active_task.resource_monitor` 會定期更新並記錄狀態變化，完成後隨結果保留。可用 `python -B Testing/run_tests.py --suite unit` 驗證資源壓力、恢復、拒絕與監看結果保存，測試使用模擬讀值。
 
 ```powershell
 python scripts/openbuildnet_peer.py diagnostics build-arch

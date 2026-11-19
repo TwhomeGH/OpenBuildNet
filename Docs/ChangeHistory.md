@@ -1,5 +1,78 @@
 # ChangeHistory
 
+## 2026.11.18 20:19 新增 Git 檔案搬移指南
+
+**類型**: 文件 · **檔案**: `Docs/development/git-file-moves.md`
+
+### 修改
+
+- 說明 git mv 與手動搬移後更新索引的操作，包含舊、新路徑一併暫存及 R／RM／A 狀態判讀。
+- 補充重新命名相似度的顯示門檻、提交前核對及搬移後的引用更新，加入開發導覽與文件分組。
+
+**相關文件**: Docs/development/README.md
+
+---
+
+## 2026.11.18 09:43 修正測試型別檢查並補開發教程導覽
+
+**類型**: 改善 · **檔案**: `Testing/unit/test_peer_resources.py`、`Docs/Development.md`、`Docs/development/`
+
+### 修改
+
+- 在監看報告與資源拒絕結果使用前加入明確的 None 斷言，保留可選回傳型別的契約。該檔 Pyright 回報 0 errors、0 warnings，pytest 為 6 passed、1 skipped。
+- 開發手冊補齊 Windows／Arch 的 .venv 建立、依賴安裝、VS Code 解譯器選擇、套件路徑核對與測試入口。
+- 參考 SRS 教程的分層方式，新增開發文件導覽、環境與測試教程，以及新增 worker 診斷欄位的練習草案。已檢查相對連結與文件分組；示範欄位供開發者自行套用。
+
+**相關文件**: Docs/development/README.md、Docs/development/tutorial/README.md、Testing/README.md
+
+---
+
+## 2026.11.18 09:21 集中測試入口並統一中文註釋
+
+**類型**: 改善 · **檔案**: `Testing/`、`.vscode/settings.json`、`.vscode/tasks.json`、`scripts/`
+
+### 修改
+
+- 將原有 Python 單元與整合測試搬至 Testing/unit 和 Testing/integration，PowerShell Docker 基線亦集中於整合測試並由主入口探索。
+- 新增 Testing/run_tests.py，支援全部、單元及整合測試，並驗證 pytest 可探索同一批案例。更新 VS Code 任務、操作文件與遠端快照的引用路徑。
+- 建立專案 .venv 與測試依賴清單，VS Code 預設使用此環境。已確認 jsonschema、referencing 與 pytest 可匯入；先前已選定其他環境的編輯器仍需切換解譯器。
+- 程式與測試採中文說明，保留英文識別字及技術名稱；統一入口以 UTF-8 顯示中文測試用途。
+- Windows 與 Arch 統一入口各通過 17 項測試中的可執行項目，各略過一項平台需求。Windows pytest 回報 16 passed、1 skipped，並通過 20 個 subtests。
+
+**相關文件**: Testing/README.md、Docs/Development.md、Docs/WindowsArchSSH.md
+
+---
+
+## 2026.11.18 09:07 接入根建構請求的身分綁定與授權查證
+
+**類型**: 新增 · **檔案**: `scripts/authorized_receiver.py`、`scripts/build_authorization.py`、`scripts/contract_validation.py`、`schemas/build-policy.schema.json`、`schemas/build-task.schema.json`
+
+### 修改
+
+- 受限 SSH 入口由強制命令綁定 caller_id，檢查本地政策、服務、授權主體、修訂、撤銷、時效與操作範圍，並在接單鎖內重新查證。
+- 新增 invoke 入口與持久請求收據，相同 ID 及內容重送會回傳既有結果，不同內容會拒絕。未完成的執行回報待查證。
+- 建構時限受請求及授權到期時間約束。先支援內嵌輸入的根 submit／diagnostics，引用式輸入、委派及其他操作明確拒絕。
+- Windows 與 Arch 授權回歸通過，已透過專用受限金鑰驗證建構、重送、身分偽造與政策修訂拒絕，以及舊格式繞過拒絕。開發授權設定為 24 小時。
+- 契約驗證共用本機 Schema 載入器，新增獨立依賴清單；快照上傳包含 Schema 與依賴清單。版本協商處理器及執行中即時撤銷仍待實作。
+
+**相關文件**: Docs/RequestContract.md、Docs/WindowsArchSSH.md
+
+---
+
+## 2026.11.18 08:42 新增請求授權與版本協商草案
+
+**類型**: 新增 · **檔案**: `schemas/service-request.schema.json`、`schemas/negotiation.schema.json`、`scripts/validate_contract.py`、`examples/requests/`、`examples/negotiation/`
+
+### 修改
+
+- 定義請求身分、目標服務、授權紀錄引用、政策修訂、有效期限及委派限制，授權查證方式列入接收端後續實作。
+- 新增版本提案與接受／拒絕回覆的結構，明確列出版本交集、回覆關聯及時效的語意檢查。
+- 新增使用本機 Schema 參照並啟用日期檢查的驗證工具。六份範例通過，十二種錯誤請求與協商資料被拒絕。現有 SSH 執行流程的遷移與授權處理器待實作。
+
+**相關文件**: Docs/RequestContract.md、Docs/ServiceContract.md
+
+---
+
 ## 2026.11.18 08:29 補錄節點服務契約與資料結構草案
 
 **類型**: 新增 · **檔案**: `Docs/ServiceContract.md`、`schemas/service-description.schema.json`、`examples/services/`、`TODO.md`

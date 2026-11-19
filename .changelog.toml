@@ -8,14 +8,22 @@ id = "development"
 color = "blue"
 title = "開發指南"
 order = 10
-paths = ["Docs/Development.md"]
+paths = [
+    "Docs/Development.md",
+    "Testing/README.md",
+    "Docs/development/README.md",
+    "Docs/development/git-file-moves.md",
+    "Docs/development/tutorial/README.md",
+    "Docs/development/tutorial/01-environment-and-tests.md",
+    "Docs/development/tutorial/02-first-diagnostic-change.md",
+]
 
 [[tool.changelog.docs.groups]]
 id = "architecture"
 color = "violet"
 title = "架構與規格"
 order = 20
-paths = ["Docs/SingleNodeExecution.md", "Docs/WorkerResources.md", "Docs/ServiceContract.md"]
+paths = ["Docs/SingleNodeExecution.md", "Docs/WorkerResources.md", "Docs/ServiceContract.md", "Docs/RequestContract.md"]
 
 [[tool.changelog.docs.groups]]
 id = "use-cases"
