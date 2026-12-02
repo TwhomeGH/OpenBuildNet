@@ -3,5 +3,8 @@
   "python.analysis.extraPaths": ["./scripts"],
   "python.testing.pytestEnabled": true,
   "python.testing.unittestEnabled": false,
-  "python.testing.pytestArgs": ["Testing"]
+  "python.testing.pytestArgs": [
+    "Testing"
+  ],
+  "python-envs.defaultEnvManager": "ms-python.python:venv"
 }
