@@ -1,0 +1,9 @@
+{
+  "input": {
+    "shot-01.txt": "example-shot-01\n",
+    "shot-02.txt": "example-shot-02\n"
+  },
+  "command": ["sh", "-c", "sha256sum shot-01.txt shot-02.txt > shot-index.txt"],
+  "artifact": "shot-index.txt",
+  "timeout_seconds": 10
+}

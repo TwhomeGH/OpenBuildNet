@@ -34,4 +34,5 @@ paths = [
     "Docs/UseCases/README.md",
     "Docs/UseCases/01-ios-macos.md",
     "Docs/UseCases/02-windows-to-linux.md",
+    "Docs/UseCases/03-exp01-animation.md",
 ]
