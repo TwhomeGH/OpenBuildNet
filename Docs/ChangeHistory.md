@@ -1,5 +1,13 @@
 # ChangeHistory
 
+## 2026.12.01 Arch 實機驗證 worker 資源配額
+
+已核對 RAM 與磁碟配額邊界、跨程序查詢執行中保留量，以及歷史任務檔案的邏輯大小。量測與拒絕條件見 [Worker 資源規格](WorkerResources.md#20261201-arch-配額實機驗收)。
+
+## 2026.11.29 驗收清理失敗後持久停接
+
+Arch 隔離接收程序已驗證清理失敗、跨 SSH 連線停接、移除殘留後恢復建構及產物回傳。新增 [worker 診斷參考](reference/worker-diagnostics.md)。
+
 ## 2026.11.29 補充建構能力匹配、翻譯與上下文切換規劃
 
 **類型**: 規劃 · **檔案**: `TODO.md`、`Docs/ServiceContract.md`

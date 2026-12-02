@@ -33,6 +33,73 @@ def resources(memory_mib=1024):
 
 
 class ResourceMonitoringTests(unittest.TestCase):
+    def test_disk_budget_charges_history_once(self):
+        """確認歷史產物占用額度，現行任務以保留額計算，差一 byte 即拒絕。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            directory = root / ("a" * 32) / "artifacts"
+            directory.mkdir(parents=True)
+            (directory / "result").write_bytes(b"abc")
+            limit = 144 * peer.MIB + 3
+            with patch.object(peer.openbuildnet, "STATE", root), patch.dict(
+                peer.os.environ, OPENBUILDNET_DISK_WORKER_LIMIT_BYTES=str(limit)
+            ):
+                pools, rejection = peer._capacity_budget(resources(), peer.DEFAULT_RESERVES)
+                assert pools is not None
+                self.assertIsNone(rejection)
+                self.assertEqual(pools["disk"]["effective_available_bytes"], limit - 3)
+                (directory / "result").write_bytes(b"abcd")
+                _, rejection = peer._capacity_budget(resources(), peer.DEFAULT_RESERVES)
+                assert rejection is not None
+                self.assertEqual(rejection["reason"], "worker_quota_exceeded")
+                (root / "peer-active.json").write_text(json.dumps({"task_id": "a" * 32}))
+                pools, _ = peer._capacity_budget(resources(), peer.DEFAULT_RESERVES, True)
+                assert pools is not None
+                self.assertEqual(pools["disk"]["reserved_bytes"], limit - 3)
+                self.assertEqual(pools["disk"]["retained_bytes"], 0)
+
+    def test_shared_pool_admission_boundary(self):
+        """共用根磁碟只計一次容器需求與系統保留，差一 byte 即拒絕。"""
+        readings = resources()
+        for key in ("snapshot_disk", "state_disk", "runtime_disk", "containerd_disk"):
+            readings[key] = dict(scope="disk", measurement_status="ok",
+                                 available_bytes=(1024 + 16 + 16 + 128) * peer.MIB)
+        self.assertIsNone(peer._resource_rejection(readings, peer.DEFAULT_RESERVES))
+        readings["containerd_disk"]["available_bytes"] -= 1
+        rejection = peer._resource_rejection(readings, peer.DEFAULT_RESERVES)
+        assert rejection is not None
+        self.assertEqual(rejection["reason"], "insufficient_disk")
+
+    def test_cleanup_failure_blocks_until_container_absence_confirmed(self):
+        """清理失敗後，新請求持續停接直到 Docker 成功確認容器不存在。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            log = root / "build.log"
+            log.write_bytes(b"done")
+            result = {"cleanup_error": "remove failed", "log": str(log), "artifact": None}
+            request = {"operation": "submit", "platform": "linux/amd64",
+                       "image": peer.openbuildnet.IMAGE, "task": {}}
+            with (
+                patch.object(peer.openbuildnet, "STATE", root),
+                patch.object(peer, "_measure_resources", return_value=None),
+                patch.object(peer.openbuildnet, "run", return_value=result) as run,
+                patch.object(peer.openbuildnet, "docker") as docker,
+            ):
+                platform = SimpleNamespace(stdout="linux/amd64")
+                docker.return_value = platform
+                self.assertTrue(peer._receive(request)["accepted"])
+                marker = root / "peer-active.json"
+                name = "openbuildnet-" + json.loads(marker.read_text())["task_id"]
+                docker.side_effect = [platform, SimpleNamespace(stdout=name), platform,
+                                      OSError("offline"), platform, SimpleNamespace(stdout="")]
+                diagnostic = peer._receive({"operation": "diagnostics"})
+                self.assertEqual(diagnostic["admission"]["reason"], "cleanup_pending")
+                self.assertEqual(diagnostic["active_task"]["cleanup_error"], "remove failed")
+                self.assertEqual(peer._receive(request)["reason"], "cleanup_pending")
+                self.assertEqual(run.call_count, 1)
+                self.assertTrue(peer._receive({"operation": "diagnostics"})["admission"]["accepting"])
+                self.assertFalse(marker.exists())
+
     def test_event_storm_keeps_full_checks_and_closes_subscriptions(self):
         """確認事件合併不會延後完整核對，且重建訂閱會釋放舊描述符。"""
         instances = []

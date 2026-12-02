@@ -10,6 +10,7 @@
 | 執行單元與整合測試、使用 pytest | [Testing 說明](../../Testing/README.md) |
 | Windows → Arch 上傳、SSH 與接收端更新 | [遠端節點指南](../WindowsArchSSH.md) |
 | 修改資源量測、配額與監看排程 | [Worker 資源規格](../WorkerResources.md) |
+| 從 CLI 判讀名額、停接原因及清理狀態 | [Worker 診斷參考](../reference/worker-diagnostics.md) |
 | 修改服務描述、授權與協商 | [服務契約](../ServiceContract.md)、[請求契約](../RequestContract.md) |
 
 新功能先確認對應規格與實作入口，在 Testing 補上可重現的驗收，再更新操作文件及 ChangeHistory。註釋以中文說明責任與原因，保留英文識別字和技術術語。

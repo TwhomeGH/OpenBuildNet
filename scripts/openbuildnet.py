@@ -19,6 +19,7 @@ MAX_LOG_BYTES = 1024 * 1024
 MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
 MAX_INPUT_BYTES = 4 * 1024 * 1024
 MAX_INPUT_FILES = 64
+WORKSPACE_BYTES = 16 * 1024 * 1024
 
 
 def filename(value):
@@ -39,7 +40,7 @@ def collect(container, name, directory):
     """有界收集單一普通產物，檢查 tar 項目後寫入新建的產物目錄。"""
     directory.mkdir()
     with tempfile.TemporaryFile() as archive:
-        arguments = ["docker", "cp", f"{container}:/tmp/{name}", "-"]
+        arguments = ["docker", "exec", container, "tar", "-C", "/tmp", "-cf", "-", name]
         returncode = run_bounded(
             arguments, archive, limit_bytes=MAX_ARTIFACT_BYTES + 65536, timeout=15,
             limit_error="artifact_limit_exceeded", merge_stderr=False,
@@ -102,19 +103,22 @@ def run(task, *, task_id=None, execution_deadline=None):
     save()
     created = False
     try:
-        with log_path.open("wb") as log, tempfile.TemporaryDirectory() as snapshot:
+        with log_path.open("wb") as log:
             docker("create", "--pull", "never", "--name", container, "--network", "none",
                    "--memory", "128m", "--memory-swap", "128m",
                    "--log-driver", "none",
+                   "--read-only", "--user", "65534:65534",
+                   "--tmpfs", f"/tmp:rw,nosuid,nodev,size={WORKSPACE_BYTES},nr_inodes=4096,mode=1777",
                    "--cpus", "1", "--pids-limit", "32",
                    "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                   "--workdir", "/tmp", "--entrypoint", command[0], IMAGE, *command[1:],
+                   "--workdir", "/tmp", "--entrypoint", "/bin/sleep", IMAGE, "infinity",
                    stdout=subprocess.DEVNULL, stderr=log, timeout=15)
             created = True
+            # tmpfs 僅在容器運行期間存在，先啟動固定程序，再複製輸入與執行任務。
+            docker("start", container, stdout=log, stderr=log, timeout=15)
             for name, contents in inputs.items():
-                (Path(snapshot) / name).write_bytes(contents)
-            docker("cp", f"{snapshot}{os.sep}.", f"{container}:/tmp",
-                   stdout=log, stderr=log, timeout=15)
+                docker("exec", "-i", container, "tee", f"/tmp/{name}", input=contents,
+                       stdout=subprocess.DEVNULL, stderr=log, timeout=15)
             try:
                 duration = timeout
                 if execution_deadline is not None:
@@ -131,8 +135,8 @@ def run(task, *, task_id=None, execution_deadline=None):
                         # 輸出超限到送出停止請求之間，容器可能已自行退出。
                         pass
 
-                run_bounded(
-                    ["docker", "start", "--attach", container], log,
+                code = run_bounded(
+                    ["docker", "exec", container, *command], log,
                     limit_bytes=MAX_LOG_BYTES, timeout=duration,
                     limit_error="log_limit_exceeded", on_abort=stop_container,
                 )
@@ -143,10 +147,13 @@ def run(task, *, task_id=None, execution_deadline=None):
                 return result
             state = json.loads(docker("inspect", "--format", "{{json .State}}", container,
                                       capture_output=True, timeout=15).stdout)
-            if state["Status"] != "exited" or state["Error"]:
-                raise ValueError(state["Error"] or "container did not reach the exited state")
-            result["exit_code"] = state["ExitCode"]
-            if state["OOMKilled"]:
+            result["exit_code"] = code
+            oom = state["OOMKilled"]
+            if code == 137 and state["Running"] and not oom:
+                events = docker("exec", container, "cat", "/sys/fs/cgroup/memory.events",
+                                capture_output=True, text=True, timeout=5).stdout
+                oom = int(dict(line.split() for line in events.splitlines())["oom_kill"]) > 0
+            if oom:
                 result.update(status="failed", error="memory_limit_exceeded")
             elif result["exit_code"] == 0:
                 collect(container, artifact, directory / "artifacts")
@@ -154,6 +161,12 @@ def run(task, *, task_id=None, execution_deadline=None):
                 result["status"] = "succeeded"
             else:
                 result["status"] = "failed"
+                if state["Running"]:
+                    # 用工作區的實際剩餘區塊判定已滿，避免僅憑任務輸出的文字歸因。
+                    free = docker("exec", container, "stat", "-f", "-c", "%a", "/tmp",
+                                  capture_output=True, text=True, timeout=5).stdout.strip()
+                    if free == "0":
+                        result["error"] = "workspace_limit_exceeded"
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:
         result.update(status="failed", error=str(error))
     finally:

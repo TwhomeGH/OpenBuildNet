@@ -65,6 +65,9 @@ class LocalRunnerTests(unittest.TestCase):
                                 "dd if=/dev/zero of=result.txt bs=1048576 count=9; echo artifact-created"],
              15, "failed", 0, "artifact-created"),
             ("recovery", example["command"], 10, "succeeded", 0, "build-complete"),
+            ("workspace_limit", ["sh", "-c", "dd if=/dev/zero of=fill bs=1M count=17"],
+             15, "failed", 1, "No space left"),
+            ("workspace_recovery", example["command"], 10, "succeeded", 0, "build-complete"),
         )
         for name, command, timeout, status, code, marker in cases:
             with self.subTest(case=name):
@@ -83,6 +86,8 @@ class LocalRunnerTests(unittest.TestCase):
                 if name == "log_limit":
                     self.assertEqual(result["error"], "log_limit_exceeded")
                     self.assertEqual(Path(result["log"]).stat().st_size, 1024 * 1024)
+                if name == "workspace_limit":
+                    self.assertEqual(result["error"], "workspace_limit_exceeded")
                 if name == "artifact_limit":
                     self.assertEqual(result["error"], "artifact_limit_exceeded")
                 inspection = subprocess.run(

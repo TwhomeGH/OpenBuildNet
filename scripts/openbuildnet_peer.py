@@ -1,6 +1,7 @@
 """透過手動設定的 SSH 節點交換建構任務、診斷與授權請求。"""
 import argparse
 import base64
+from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import json
@@ -14,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+from typing import Any
 import uuid
 
 import openbuildnet
@@ -135,17 +137,16 @@ def _refresh_resources(previous):
     return readings
 
 
-def _resource_rejection(resources, reserves, *, include_task=True):
-    """依實測值檢查系統保留量，並可加入一筆新任務的固定需求。"""
-    demand_factor = int(include_task)
+def _resource_pools(resources, reserves):
+    """以實體容量池彙整讀值、系統保留與每筆任務的估算。"""
     pools = {}
     for resource, reading in resources.items():
         scope = reading["scope"]
         if reading["measurement_status"] != "ok" or scope is None:
-            return {"accepted": False, "reason": "resource_unavailable", "resource": resource}
+            return {}, resource
         if resource == "memory":
-            if reading["available_bytes"] < reserves["memory"] + 128 * MIB * demand_factor:
-                return {"accepted": False, "reason": "insufficient_memory", "resource": resource}
+            pools[scope] = {"available": reading["available_bytes"], "reserve": reserves["memory"],
+                            "demands": {"memory": 128 * MIB}, "resources": [resource]}
             continue
         pool = pools.setdefault(scope, {"available": reading["available_bytes"], "reserve": 0,
                                         "demands": {}, "resources": []})
@@ -159,13 +160,78 @@ def _resource_rejection(resources, reserves, *, include_task=True):
             # Docker 與 containerd 可能共用同一容量池，因此儲存需求只保留一次。
             policy, demand, purpose = "persistent_disk", 128 * MIB, "runtime"
         pool["reserve"] = max(pool["reserve"], reserves[policy])
-        pool["demands"][purpose] = demand * demand_factor
+        pool["demands"][purpose] = demand
+    return pools, None
+
+
+def _resource_rejection(resources, reserves, *, include_task=True):
+    """以診斷使用的相同容量池判定保留線及新任務需求。"""
+    pools, missing = _resource_pools(resources, reserves)
+    if missing:
+        return {"accepted": False, "reason": "resource_unavailable", "resource": missing}
 
     for scope, pool in pools.items():
-        if pool["available"] < pool["reserve"] + sum(pool["demands"].values()):
+        demand = sum(pool["demands"].values()) if include_task else 0
+        if pool["available"] < pool["reserve"] + demand:
+            if "memory" in pool["resources"]:
+                return {"accepted": False, "reason": "insufficient_memory", "resource": "memory"}
             return {"accepted": False, "reason": "insufficient_disk",
                     "scope": scope, "resources": pool["resources"]}
     return None
+
+
+def _capacity_budget(resources, reserves, occupied=False):
+    """以檔案系統為配額單位，核算歷史任務資料與單一名額的保守承諾量。"""
+    if resources is None:
+        return None, None
+    pools, missing = _resource_pools(resources, reserves)
+    if missing:
+        return None, {"accepted": False, "reason": "resource_unavailable", "resource": missing}
+    report = {}
+    rejection = None
+    try:
+        retained = 0
+        active_id = None
+        if occupied:
+            try:
+                active_id = json.loads((openbuildnet.STATE / "peer-active.json").read_text())["task_id"]
+            except FileNotFoundError:
+                pass
+        for directory in openbuildnet.STATE.iterdir():
+            if directory.name == active_id or not re.fullmatch("[0-9a-f]{32}", directory.name):
+                continue
+            if directory.is_symlink() or not directory.is_dir():
+                continue
+            for folder in (directory, directory / "artifacts"):
+                if folder.is_symlink() or not folder.is_dir():
+                    continue
+                retained += sum(p.stat().st_size for p in folder.iterdir()
+                                if not p.is_symlink() and p.is_file())
+        for scope, pool in pools.items():
+            memory = "memory" in pool["resources"]
+            key = "OPENBUILDNET_" + ("MEMORY" if memory else "DISK") + "_WORKER_LIMIT_BYTES"
+            raw = os.environ.get(key)
+            limit = int(raw) if raw is not None else None
+            if limit is not None and limit < 0:
+                raise ValueError(key)
+            estimate = sum(pool["demands"].values())
+            reserved = estimate if occupied else 0
+            history = retained if "state_disk" in pool["resources"] else 0
+            headroom = max(0, pool["available"] - pool["reserve"])
+            effective = max(0, headroom - reserved)
+            if limit is not None:
+                remaining = max(0, limit - history - reserved)
+                effective = min(effective, remaining)
+                if remaining < estimate and rejection is None:
+                    rejection = {"accepted": False, "reason": "worker_quota_exceeded", "scope": scope}
+            report[scope] = dict(resources=pool["resources"], available_bytes=pool["available"],
+                                 system_reserve_bytes=pool["reserve"], task_estimate_bytes=estimate,
+                                 headroom_bytes=headroom, worker_limit_bytes=limit,
+                                 reserved_bytes=reserved, retained_bytes=history,
+                                 conservative_reservation=occupied, effective_available_bytes=effective)
+    except (OSError, ValueError, KeyError):
+        return None, {"accepted": False, "reason": "resource_unavailable", "resource": "worker_budget"}
+    return report, rejection
 
 
 def _write_json(path, value):
@@ -262,7 +328,7 @@ def _watch_task_memory(events, task_id):
 
 
 @contextmanager
-def _monitor_resources(active_path, active, resources, reserves, *, idle=False):
+def _monitor_resources(active_path, active, resources, reserves, *, idle=False) -> Iterator[dict[str, Any] | None]:
     """在 Linux 任務期間或空閒服務中監看資源，產生可保存的報告。
 
         Args:
@@ -422,14 +488,40 @@ def _receive(request, *, before_accept=None):
             if rejection:
                 return rejection
 
+        cleanup_pending = False
+        # 已取得鎖但仍有活動紀錄，表示前次清理未確認或接收程序曾中斷。
+        if available and active_path.exists():
+            previous = json.loads(active_path.read_text(encoding="utf-8"))
+            previous_id = previous["task_id"]
+            if not re.fullmatch(r"[0-9a-f]{32}", previous_id):
+                raise ValueError("invalid persisted task ID")
+            name = f"openbuildnet-{previous_id}"
+            try:
+                listing = openbuildnet.docker(
+                    "ps", "--all", "--filter", f"name=^/{name}$", "--format", "{{.Names}}",
+                    capture_output=True, text=True, timeout=5,
+                )
+                cleanup_pending = bool(listing.stdout.strip())
+            except (OSError, subprocess.SubprocessError):
+                cleanup_pending = True
+            if cleanup_pending:
+                available = 0
+            else:
+                active_path.unlink()
+
         if operation in ("capabilities", "diagnostics"):
             response = {"platform": platform, "image": openbuildnet.IMAGE, "available": available}
             if operation == "diagnostics":
+                response["workspace_policy"] = {"path": "/tmp", "backend": "tmpfs",
+                                                "limit_bytes": openbuildnet.WORKSPACE_BYTES,
+                                                "read_only_root": True}
                 resources = _measure_resources()
                 reserves = _system_reserves()
                 gate = _admission_gate(resources, reserves, _monitor_settings()) if resources is not None else None
                 rejection = _resource_rejection(resources, reserves) if resources is not None else None
                 response["resources"] = resources
+                response["resource_pools"], quota = _capacity_budget(resources, reserves, not available)
+                rejection = rejection or quota
                 response["resource_health"] = (
                     _resource_health(resources, reserves,
                                      warning_margin_bytes=_monitor_settings()["recovery_margin_bytes"])
@@ -439,7 +531,7 @@ def _receive(request, *, before_accept=None):
                 if gate and gate["paused"]:
                     admission_reason = gate["reason"]
                 if not available:
-                    admission_reason = "busy"
+                    admission_reason = "cleanup_pending" if cleanup_pending else "busy"
                 response["admission"] = {
                     "accepting": bool(available) and admission_reason is None,
                     "reason": admission_reason,
@@ -464,7 +556,7 @@ def _receive(request, *, before_accept=None):
                         pass
             return response
         if not available:
-            return {"accepted": False, "reason": "busy"}
+            return {"accepted": False, "reason": "cleanup_pending" if cleanup_pending else "busy"}
         if request["platform"] != platform or request["image"] != openbuildnet.IMAGE:
             return {"accepted": False, "reason": "unsupported environment"}
 
@@ -477,21 +569,26 @@ def _receive(request, *, before_accept=None):
                 return rejection
             if gate["paused"]:
                 return {"accepted": False, "reason": gate["reason"]}
+            _, quota = _capacity_budget(resources, reserves)
+            if quota:
+                return quota
 
         task_id = uuid.uuid4().hex
         active = {"task_id": task_id, "status": "running",
                   "started_at": datetime.now(timezone.utc).isoformat()}
-        try:
-            _write_json(active_path, active)
-            with _monitor_resources(active_path, active, resources, reserves) as report:
-                result = openbuildnet.run(
-                    request["task"], task_id=task_id,
-                    execution_deadline=request.get("_execution_deadline"),
-                )
-            if report is not None:
-                result["resource_monitor"] = report
-                _write_json(openbuildnet.STATE / task_id / "result.json", result)
-        finally:
+        _write_json(active_path, active)
+        with _monitor_resources(active_path, active, resources, reserves) as report:
+            result = openbuildnet.run(
+                request["task"], task_id=task_id,
+                execution_deadline=request.get("_execution_deadline"),
+            )
+        if report is not None:
+            result["resource_monitor"] = report
+            _write_json(openbuildnet.STATE / task_id / "result.json", result)
+        if "cleanup_error" in result:
+            _write_json(active_path, {**active, "status": "cleanup_pending",
+                                      "cleanup_error": result["cleanup_error"]})
+        else:
             active_path.unlink(missing_ok=True)
         return {"accepted": True, "result": _encode_result(result)}
 
@@ -571,6 +668,8 @@ def main():
                 owner.execute("BEGIN EXCLUSIVE")
                 with _monitor_resources(openbuildnet.STATE / "peer-health.json",
                                         {"role": "worker"}, resources, _system_reserves(), idle=True) as report:
+                    if report is None:
+                        raise ValueError("worker resource monitor did not start")
                     while True:
                         time.sleep(1)
                         if "error" in report:
