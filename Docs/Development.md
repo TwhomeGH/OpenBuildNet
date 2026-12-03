@@ -118,6 +118,14 @@ python scripts/openbuildnet.py show <task_id>
 
 同一個連接埠同時只能有一個實例。除錯啟動前先停止已開著的 dashboard，否則會因位址占用失敗。
 
+## 文件站
+
+`.changelog.toml` 驅動 changelogkit 文件站；API 參考由 pdoc 生成到 `Docs/reference/api`，掛在 `/api-docs/pydoc/`。
+
+- VS Code：執行工作 **OpenBuildNet: Serve docs site**，或在 **Run and Debug** 選「OpenBuildNet: 文件站（changelogkit）」。
+- 終端機：`python -m changelogkit serve`，預設 <http://127.0.0.1:8710>。
+- `serve` 在啟動時讀取設定與生成目錄。修改 `.changelog.toml` 或重新生成 API 參考後要重啟，舊站不會自動出現新入口。
+
 ## 雙節點協作
 
 使用 Windows 開發並以 Arch Linux 筆電作為遠端節點時，先參考[從 Windows 操作 Arch Linux 建構節點](WindowsArchSSH.md)。

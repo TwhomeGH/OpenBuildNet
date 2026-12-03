@@ -1,5 +1,21 @@
 # ChangeHistory
 
+## 2026.12.3 加入文件站的 VS Code 啟動入口
+
+**類型**: 工具 · **檔案**: `.vscode/launch.json`、`.vscode/tasks.json`、`requirements-docs.txt`、`Docs/Development.md`
+
+### 修改
+
+- `launch.json` 新增「OpenBuildNet: 文件站（changelogkit）」，以專案 `.venv` 執行 `python -m changelogkit serve`。
+- `tasks.json` 新增工作 **OpenBuildNet: Serve docs site**。
+- `requirements-docs.txt` 加入 changelogkit 版本範圍，讓 `.venv` 與系統安裝一致。
+- 開發手冊補文件站啟動方式，並註明 `serve` 啟動時讀取設定，修改 `.changelog.toml` 或重新生成 API 後要重啟。
+
+### 驗收
+
+- `.venv` 的 `python -m changelogkit serve` 啟動後，首頁含「Python API 參考」入口，`/api-docs/pydoc/index.html` 回 200。
+- 先前在 8710 執行的舊站沒有這個入口；重新啟動後才出現，確認設定與生成目錄都在啟動時載入。
+
 ## 2026.12.3 對齊 API 文件掛載與 smoke 輸出位置
 
 **類型**: 工具 · **檔案**: `.changelog.toml`、`Testing/integration/`、`data/README.md`、`Docs/Development.md`、`Testing/README.md`

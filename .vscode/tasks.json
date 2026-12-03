@@ -67,6 +67,26 @@
       "problemMatcher": []
     },
     {
+      "label": "OpenBuildNet: Serve docs site",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "linux": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "osx": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "args": ["-m", "changelogkit", "serve"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "OpenBuildNet: Build and test",
       "dependsOrder": "sequence",
       "dependsOn": [
