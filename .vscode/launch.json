@@ -30,6 +30,16 @@
       "justMyCode": true
     },
     {
+      "name": "OpenBuildNet: 部署 worker（除錯）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/deploy_worker.py",
+      "args": ["deploy", "${input:peerAlias}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
       "name": "OpenBuildNet: 文件站（changelogkit）",
       "type": "debugpy",
       "request": "launch",

@@ -1,0 +1,287 @@
+"""封裝、部署與回滾 worker 程式；以 releases/current 符號連結原子切換並驗證版本。"""
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+import version_info
+
+ROOT = Path(__file__).resolve().parents[1]
+REMOTE_BASE = '$HOME/.local/share/openbuildnet'
+CODE_FILES = ('openbuildnet.py', 'openbuildnet_peer.py', 'worker_events.py',
+              'bounded_process.py', 'version_info.py', 'authorized_receiver.py',
+              'build_authorization.py', 'contract_validation.py')
+SSH_OPTIONS = ('-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes')
+ALIAS = re.compile(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*')
+
+
+def release_name(version, now=None):
+    """以 UTC 時間與 commit 前七碼組成唯一的 release 名稱。"""
+    stamp = (now or datetime.now(timezone.utc)).strftime('%Y%m%dT%H%M%SZ')
+    commit = (version.get('commit') or 'unknown')[:7]
+    return f'{stamp}-{commit}'
+
+
+def package_release(root=ROOT, now=None):
+    """建立扁平 release payload（程式檔、schemas、version.json）與壓縮檔。
+
+    Args:
+        root: repo 根目錄。
+        now: 測試用的固定時間。
+
+    Returns:
+        包含 name、bundle、payload、archive 與 version 的字典。"""
+    version = version_info.read_version(root / 'scripts')
+    name = release_name(version, now)
+    bundle = root / 'data' / 'runs' / f'{name}-worker-release'
+    payload = bundle / 'payload'
+    payload.mkdir(parents=True, exist_ok=True)
+    for code in CODE_FILES:
+        shutil.copy2(root / 'scripts' / code, payload / code)
+    shutil.copytree(root / 'schemas', payload / 'schemas', dirs_exist_ok=True)
+    stamped = version_info.write_version(payload, root)
+    archive = bundle / 'release.tar.gz'
+    subprocess.run(['tar', '-czf', str(archive), '-C', str(payload), '.'], check=True)
+    return {'name': name, 'bundle': bundle, 'payload': payload,
+            'archive': archive, 'version': stamped}
+
+
+class RemoteScriptError(RuntimeError):
+    """遠端腳本失敗，保留 stdout 以便判斷是否已完成切換。"""
+
+    def __init__(self, message, output):
+        super().__init__(message)
+        self.output = output
+
+
+class SshTransport:
+    """以管理用 SSH 別名上傳壓縮檔並執行遠端腳本。"""
+
+    def __init__(self, peer, timeout=180):
+        if not ALIAS.fullmatch(peer):
+            raise ValueError('expected an SSH host alias or user@host')
+        self.peer = peer
+        self.timeout = timeout
+
+    def upload(self, local, name):
+        """上傳壓縮檔到遠端家目錄。"""
+        subprocess.run(['scp', '-q', str(local), f'{self.peer}:{name}'],
+                       check=True, timeout=120)
+
+    def script(self, text):
+        """以 stdin 傳送 bash 腳本並回傳 stdout；失敗時帶回已產生的輸出。"""
+        result = subprocess.run(
+            ['ssh', *SSH_OPTIONS, '--', self.peer, 'bash', '-s'],
+            input=text, text=True, capture_output=True, timeout=self.timeout, check=False,
+        )
+        if result.returncode != 0:
+            raise RemoteScriptError(
+                f'遠端腳本失敗（退出碼 {result.returncode}）：{result.stderr.strip()}',
+                result.stdout,
+            )
+        return result.stdout
+
+
+def install_script(name, remote_archive):
+    """產生首次或後續安裝的遠端腳本：遷移舊檔、建立連結、切換並重啟。
+
+    Args:
+        name: release 名稱。
+        remote_archive: 已上傳到遠端家目錄的壓縮檔名稱。"""
+    files = ' '.join(shlex.quote(code) for code in CODE_FILES)
+    quoted_name = shlex.quote(name)
+    quoted_archive = shlex.quote(remote_archive)
+    return f"""set -eu
+base={REMOTE_BASE}
+release="$base/releases/{name}"
+case "$release" in "$base"/releases/*) ;; *) echo "unsafe release path" >&2; exit 1 ;; esac
+mkdir -p "$base/releases"
+rm -rf "$release"
+mkdir -p "$release"
+tar -xzf "$HOME/{remote_archive}" -C "$release"
+test -f "$release/version.json"
+legacy="$base/releases/legacy-{name}"
+for f in {files}; do
+  if [ -e "$base/$f" ] && [ ! -L "$base/$f" ]; then
+    mkdir -p "$legacy"
+    mv "$base/$f" "$legacy/$f"
+  fi
+done
+if [ -e "$base/version.json" ] && [ ! -L "$base/version.json" ]; then
+  mkdir -p "$legacy"
+  mv "$base/version.json" "$legacy/version.json"
+fi
+if [ -e "$base/schemas" ] && [ ! -L "$base/schemas" ]; then
+  mkdir -p "$legacy"
+  mv "$base/schemas" "$legacy/schemas"
+fi
+if [ -d "$legacy" ] && [ ! -f "$legacy/version.json" ]; then
+  printf '%s\\n' '{{"commit": null, "dirty": null, "built_at": null, "source": "legacy"}}' > "$legacy/version.json"
+fi
+py="$base/contracts-venv/bin/python"
+[ -x "$py" ] || py=python
+PYTHONPATH="$release" "$py" -c 'import openbuildnet_peer'
+for f in {files}; do ln -sfn "releases/current/$f" "$base/$f"; done
+ln -sfn releases/current/schemas "$base/schemas"
+previous=$(readlink "$base/releases/current" 2>/dev/null || true)
+echo "__PREVIOUS__$previous"
+ln -sfn "releases/{name}" "$base/releases/current.tmp"
+mv -T "$base/releases/current.tmp" "$base/releases/current"
+monitor="skipped"
+if systemctl --user is-enabled openbuildnet-monitor.service >/dev/null 2>&1; then
+  if systemctl --user restart openbuildnet-monitor.service; then monitor="restarted"; else monitor="failed"; fi
+fi
+echo "__MONITOR__$monitor"
+echo "__INSTALLED__{name}"
+"""
+
+
+def switch_script(target):
+    """切換 releases/current 並重啟監看服務。"""
+    return f"""set -eu
+base={REMOTE_BASE}
+ln -sfn "releases/{target}" "$base/releases/current.tmp"
+mv -T "$base/releases/current.tmp" "$base/releases/current"
+monitor="skipped"
+if systemctl --user is-enabled openbuildnet-monitor.service >/dev/null 2>&1; then
+  if systemctl --user restart openbuildnet-monitor.service; then monitor="restarted"; else monitor="failed"; fi
+fi
+echo "__MONITOR__$monitor"
+echo "__SWITCHED__{target}"
+"""
+
+
+def _marker(output, prefix):
+    """從遠端腳本輸出取出單行標記值。"""
+    for line in (output or '').splitlines():
+        if line.startswith(prefix):
+            return line[len(prefix):].strip() or None
+    return None
+
+
+def capabilities(transport):
+    """透過實際接收入口取得 capabilities，確認切換後的程式可執行。"""
+    script = f"""set -eu
+base={REMOTE_BASE}
+py="$base/contracts-venv/bin/python"
+[ -x "$py" ] || py=python
+printf '%s' '{{"operation":"capabilities"}}' | "$py" -B "$base/openbuildnet_peer.py" receive
+"""
+    reply = json.loads(transport.script(script))
+    if not isinstance(reply, dict) or 'worker_version' not in reply:
+        raise ValueError('worker 回覆缺少 worker_version')
+    return reply
+
+
+def deploy(peer, *, transport=None, root=ROOT, allow_dirty=False, now=None):
+    """封裝並部署到 worker，驗證失敗時回滾到上一個 release。
+
+    Args:
+        peer: 管理用 SSH 別名。
+        transport: 測試可注入的傳輸物件。
+        root: repo 根目錄。
+        allow_dirty: 允許部署未提交的 scripts／schemas。
+        now: 測試用的固定時間。
+
+    Returns:
+        部署成功的 release 資訊。
+
+    Raises:
+        SystemExit: 工作樹有未提交變更，或部署後版本不符且已回滾。"""
+    version = version_info.read_version(root / 'scripts')
+    if version.get('dirty') and not allow_dirty:
+        raise SystemExit('本機 scripts／schemas 有未提交變更；先提交或加 --allow-dirty。')
+    transport = transport or SshTransport(peer)
+    release = package_release(root, now)
+    remote_archive = f'openbuildnet-{release["name"]}.tar.gz'
+    transport.upload(release['archive'], remote_archive)
+    try:
+        output = transport.script(install_script(release['name'], remote_archive))
+    except RemoteScriptError as error:
+        previous = _marker(error.output, '__PREVIOUS__')
+        if previous:
+            try:
+                transport.script(switch_script(Path(previous).name))
+            except (OSError, ValueError, subprocess.SubprocessError):
+                pass
+        raise SystemExit(f'安裝腳本失敗：{error}；已嘗試回滾到 {previous or "無"}。')
+    previous = _marker(output, '__PREVIOUS__')
+    monitor = _marker(output, '__MONITOR__')
+    transport.script(f'rm -f "$HOME/{remote_archive}"')
+    if monitor == 'failed':
+        print('警告：monitor 服務重啟失敗，請手動重啟 openbuildnet-monitor.service。',
+              file=sys.stderr)
+    try:
+        remote = capabilities(transport)['worker_version']
+        mismatch = remote.get('commit') != release['version']['commit']
+        reported = remote.get('commit')
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        mismatch, reported = True, f'無法讀取（{error}）'
+    if mismatch:
+        if previous:
+            transport.script(switch_script(Path(previous).name))
+        raise SystemExit(f"部署後版本不符：預期 {release['version']['commit']}，"
+                         f"worker 回報 {reported}；已回滾到 {previous or '無'}。")
+    return release
+
+
+def rollback(peer, *, transport=None):
+    """切換到最近一個不是目前版本的 release，並確認接收入口可用。"""
+    transport = transport or SshTransport(peer)
+    script = f"""set -eu
+base={REMOTE_BASE}
+current=$(readlink "$base/releases/current")
+target=""
+for id in $(ls -1 "$base/releases" | grep -vEx 'current|current[.]tmp|legacy-.*' | sort -r); do
+  if [ "releases/$id" != "$current" ]; then target="$id"; break; fi
+done
+[ -n "$target" ] || {{ echo "__NO_PREVIOUS__"; exit 1; }}
+ln -sfn "releases/$target" "$base/releases/current.tmp"
+mv -T "$base/releases/current.tmp" "$base/releases/current"
+if systemctl --user is-enabled openbuildnet-monitor.service >/dev/null 2>&1; then
+  systemctl --user restart openbuildnet-monitor.service
+fi
+echo "__ROLLED_BACK__$target"
+"""
+    output = transport.script(script)
+    if '__NO_PREVIOUS__' in output:
+        raise SystemExit('沒有可回滾的 release。')
+    capabilities(transport)
+    return output.strip()
+
+
+def main():
+    """CLI：package／deploy／rollback，失敗時回傳 2。"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='action', required=True)
+    commands.add_parser('package')
+    deploy_parser = commands.add_parser('deploy')
+    deploy_parser.add_argument('peer')
+    deploy_parser.add_argument('--allow-dirty', action='store_true')
+    rollback_parser = commands.add_parser('rollback')
+    rollback_parser.add_argument('peer')
+    args = parser.parse_args()
+    try:
+        if args.action == 'package':
+            release = package_release()
+            print(json.dumps({key: str(value) if isinstance(value, Path) else value
+                              for key, value in release.items()}, ensure_ascii=False, indent=2))
+            return 0
+        if args.action == 'deploy':
+            release = deploy(args.peer, allow_dirty=args.allow_dirty)
+            print(f"已部署 {release['name']} 到 {args.peer}；版本 "
+                  f"{release['version']['commit']}。")
+            return 0
+        print(f'已回滾：{rollback(args.peer)}')
+        return 0
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        parser.exit(2, f'{error}\n')
+
+
+if __name__ == '__main__':
+    sys.exit(main())

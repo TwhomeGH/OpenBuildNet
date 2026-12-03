@@ -142,6 +142,15 @@ python scripts/openbuildnet_peer.py submit build-node-b examples/single-node-tas
 
 更新接收端後執行 `python scripts/openbuildnet_peer.py status build-arch` 比對版本；worker 未回報、commit 不同或本機 scripts／schemas 有未提交變更時回傳 1。
 
+接收端更新與回滾：
+
+```powershell
+python scripts/deploy_worker.py deploy build-arch
+python scripts/deploy_worker.py rollback build-arch
+```
+
+部署會封裝到 `data/runs/<UTC>-<commit>-worker-release/`、上傳到 `releases/<id>/`，以 `current` 符號連結切換、重啟 monitor，再用 `capabilities` 核對 `worker_version.commit`；不符或安裝失敗會切回上一版。第一次部署會把舊的扁平檔案移到 `releases/legacy-<id>/`，`private/` 與 `contracts-venv/` 不受影響。scripts／schemas 有未提交變更時預設拒絕，需明確加 `--allow-dirty`。
+
 驗收時先由 A 提交到 B，再由 B 提交到 A。每次核對本機收到的 `result.json`、日誌及產物，另以不相符的平台提交一次，確認節點拒絕。
 
 ### Worker 唯讀診斷

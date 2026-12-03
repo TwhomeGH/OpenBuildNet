@@ -1,5 +1,23 @@
 # ChangeHistory
 
+## 2026.12.3 加入 worker 原子部署與回滾
+
+**類型**: 功能 · **檔案**: `scripts/deploy_worker.py`、`.vscode/`、`Docs/`、`Testing/unit/test_deploy_worker.py`
+
+### 修改
+
+- 新增 `deploy_worker.py`：封裝扁平 release、上傳到 `releases/<UTC>-<commit>/`，以 `releases/current` 符號連結原子切換。
+- 第一次部署把舊扁平檔案移到 `releases/legacy-<id>/`；穩定路徑改為指向 `current` 的符號連結，SSH 強制命令不變。
+- 部署後以 `capabilities` 核對 `worker_version.commit`；不符或安裝失敗會切回上一版。scripts／schemas 未提交時預設拒絕。
+- `rollback` 切換到最近一個非目前版本，排除 legacy 與 `current.tmp`。
+- VS Code 新增 Check worker version、Deploy worker、Rollback worker 工作，以及部署腳本的除錯設定。
+
+### 驗收
+
+- `pytest Testing`：含新增的 9 項部署測試。
+- `.vscode/tasks.json`、`launch.json` 以 `json.load` 驗證。
+- 部署腳本以假傳輸測試成功、版本不符回滾與安裝失敗回滾；實機部署另於 Arch 驗收。
+
 ## 2026.12.3 加入 worker 版本識別與 status 比對
 
 **類型**: 功能 · **檔案**: `scripts/version_info.py`、`scripts/openbuildnet_peer.py`、`scripts/dashboard.py`、`web/app.js`、`scripts/Send-ArchDevelopmentSnapshot.ps1`、`Docs/`、`Testing/`

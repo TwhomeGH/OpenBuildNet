@@ -149,6 +149,20 @@ python scripts/openbuildnet_peer.py submit build-arch examples/single-node-task.
 
 要驗收 Arch 反向派工給 Windows，Windows 也要啟用 OpenSSH Server、設定 Arch 端的公鑰與 Windows 的接收入口。這個方向仍可坐在 Windows 前操作，先 SSH 登入 Arch，再從 Arch 執行提交指令。初次連線同樣要從可信管道核對 Windows 主機金鑰。
 
+## 原子更新與回滾
+
+初次安裝仍照上一節建立 wrapper、`contracts-venv` 與政策。之後更新與回滾直接從 Windows 執行：
+
+```powershell
+python scripts/deploy_worker.py deploy build-arch
+python scripts/deploy_worker.py rollback build-arch
+```
+
+- 程式安裝在 `~/.local/share/openbuildnet/releases/<UTC>-<commit>/`，`releases/current` 指向目前版本；穩定路徑的 `.py` 與 `schemas` 是指向 `current` 的符號連結，SSH 強制命令與 monitor 服務不需要跟著改。
+- 第一次部署會把原本的扁平檔案移到 `releases/legacy-<id>/`；`private/` 與 `contracts-venv/` 留在原處。
+- 部署後以 `capabilities` 核對 `worker_version.commit`；不符或安裝失敗會切回上一版並回報。scripts／schemas 有未提交變更時預設拒絕。
+- monitor 服務若已啟用會自動重啟；重啟失敗只警告，不影響已完成切換的接收端。
+
 ## Arch 常駐資源監看
 
 先依上一節更新接收程式，再從 Arch 的專案版本目錄安裝使用者服務。

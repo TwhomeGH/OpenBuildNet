@@ -1,5 +1,13 @@
 {
   "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "peerAlias",
+      "type": "promptString",
+      "description": "worker 的 SSH 管理別名",
+      "default": "build-arch"
+    }
+  ],
   "tasks": [
     {
       "label": "OpenBuildNet: Build dev image",
@@ -97,6 +105,66 @@
         "command": "${workspaceFolder}/.venv/bin/python"
       },
       "args": ["-m", "changelogkit", "serve"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenBuildNet: Check worker version",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "linux": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "osx": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "args": ["-B", "scripts/openbuildnet_peer.py", "status", "${input:peerAlias}"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenBuildNet: Deploy worker",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "linux": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "osx": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "args": ["-B", "scripts/deploy_worker.py", "deploy", "${input:peerAlias}"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenBuildNet: Rollback worker",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "linux": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "osx": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "args": ["-B", "scripts/deploy_worker.py", "rollback", "${input:peerAlias}"],
       "options": {
         "cwd": "${workspaceFolder}"
       },
