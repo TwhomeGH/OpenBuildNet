@@ -1,5 +1,19 @@
 # ChangeHistory
 
+## 2026.12.3 加入 VS Code 建置 API 參考工作
+
+**類型**: 工具 · **檔案**: `.vscode/tasks.json`、`Docs/Development.md`、`Docs/reference/README.md`
+
+### 修改
+
+- 新增工作 **OpenBuildNet: Build API reference**，以專案 `.venv` 執行 `scripts/render_reference_docs.py`。
+- 開發手冊與參考文件補上工作入口，以及修改 docstring 後應重新生成並提交的時機。
+
+### 驗收
+
+- `.vscode/tasks.json` 以 `json.load` 驗證通過。
+- 工作指令與實際執行等價：重新生成後 `--check` 回報一致。
+
 ## 2026.12.3 加入文件站的 VS Code 啟動入口
 
 **類型**: 工具 · **檔案**: `.vscode/launch.json`、`.vscode/tasks.json`、`requirements-docs.txt`、`Docs/Development.md`

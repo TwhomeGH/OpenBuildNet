@@ -12,7 +12,7 @@ uv pip install --python .venv/Scripts/python.exe -r requirements-docs.txt
 python scripts/render_reference_docs.py
 ```
 
-`Docs/reference/api` 是生成產物，已在 `.gitattributes` 標記為 generated。修改 `scripts` 的 docstring、函式簽名或 `PeerStatus` 欄位後必須重新生成並一併提交。
+`Docs/reference/api` 是生成產物，已在 `.gitattributes` 標記為 generated。修改 `scripts` 的 docstring、函式簽名或 `PeerStatus` 欄位後必須重新生成並一併提交；VS Code 可執行工作 **OpenBuildNet: Build API reference**，效果與上面的指令相同。
 
 `python scripts/render_reference_docs.py --check` 只重新渲染並比對已提交內容，不會寫入。`Testing/unit/test_reference_docs.py` 會執行這個檢查，未重新生成時測試失敗並列出差異檔案。
 

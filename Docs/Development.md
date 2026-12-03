@@ -122,7 +122,8 @@ python scripts/openbuildnet.py show <task_id>
 
 `.changelog.toml` 驅動 changelogkit 文件站；API 參考由 pdoc 生成到 `Docs/reference/api`，掛在 `/api-docs/pydoc/`。
 
-- VS Code：執行工作 **OpenBuildNet: Serve docs site**，或在 **Run and Debug** 選「OpenBuildNet: 文件站（changelogkit）」。
+- 建置 API 參考：工作 **OpenBuildNet: Build API reference**，或 `python scripts/render_reference_docs.py`。修改 `scripts` 的 docstring 或型別後執行，並把 `Docs/reference/api` 的變更一起提交。
+- 啟動文件站：工作 **OpenBuildNet: Serve docs site**，或在 **Run and Debug** 選「OpenBuildNet: 文件站（changelogkit）」。
 - 終端機：`python -m changelogkit serve`，預設 <http://127.0.0.1:8710>。
 - `serve` 在啟動時讀取設定與生成目錄。修改 `.changelog.toml` 或重新生成 API 參考後要重啟，舊站不會自動出現新入口。
 
