@@ -82,6 +82,27 @@ class DashboardTests(unittest.TestCase):
             server.server_close()
             thread.join()
 
+    def test_token_is_generated_once_and_reused(self):
+        """缺少 token 時產生一次並寫入檔案，之後沿用同一組。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'dashboard-token'
+            with patch.object(dashboard.secrets, 'token_urlsafe', return_value='generated-token'):
+                first = dashboard.load_or_create_token(path)
+                second = dashboard.load_or_create_token(path)
+            self.assertEqual(first, 'generated-token')
+            self.assertEqual(second, 'generated-token')
+            self.assertEqual(path.read_text(encoding='utf-8').strip(), 'generated-token')
+
+    def test_existing_token_wins_without_regenerating(self):
+        """已有 token 檔時直接沿用，不重新產生。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'dashboard-token'
+            path.write_text('custom-token\n', encoding='utf-8')
+            with patch.object(dashboard.secrets, 'token_urlsafe',
+                              side_effect=AssertionError('不應重新產生')):
+                token = dashboard.load_or_create_token(path)
+        self.assertEqual(token, 'custom-token')
+
     def test_lan_requests_require_token_and_exchange_cookie(self):
         """非 loopback 需要 token；以 query 換 cookie 後才能讀取。"""
         server = DashboardServer(('127.0.0.1', 0), DashboardHandler)

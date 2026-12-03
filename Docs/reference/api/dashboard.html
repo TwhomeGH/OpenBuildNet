@@ -136,6 +136,9 @@
                     <a class="function" href="#peer_diagnostics">peer_diagnostics</a>
             </li>
             <li>
+                    <a class="function" href="#load_or_create_token">load_or_create_token</a>
+            </li>
+            <li>
                     <a class="function" href="#display_host">display_host</a>
             </li>
             <li>
@@ -264,7 +267,7 @@ dashboard    </h1>
                 <section id="ROOT">
                     <div class="attr variable">
             <span class="name">ROOT</span>        =
-<span class="default_value">WindowsPath(&#39;F:/OpenBuildNet&#39;)</span>
+<span class="default_value">Path(&#39;<repo>&#39;)</span>
 
         
     </div>
@@ -697,6 +700,27 @@ dashboard    </h1>
 <p>Raises:
     ValueError: 回覆不是含 admission 的 JSON 物件。
     OSError, subprocess.SubprocessError: SSH 無法連線或查詢逾時。</p>
+</div>
+
+
+                </section>
+                <section id="load_or_create_token">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">load_or_create_token</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">path</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/data/dashboard-token'</span><span class="p">)</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#load_or_create_token"></a>
+    
+            <div class="docstring"><p>讀取既有 token；不存在時產生一組並以 0600 寫入。</p>
+
+<p>Args:
+    path: token 檔案位置。</p>
+
+<p>Returns:
+    可直接放入 cookie 或查詢參數的 token 字串。</p>
 </div>
 
 

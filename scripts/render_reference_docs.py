@@ -35,6 +35,21 @@ def render(destination):
     )
 
 
+def normalize(directory):
+    """把絕對 repo 路徑與平台專屬 Path repr 換成穩定文字，避免跨機器漂移。
+
+    Args:
+        directory: pdoc 輸出目錄；只改寫其中的 HTML 檔。"""
+    root = str(ROOT)
+    variants = {root, root.replace('\\', '/')}
+    for path in directory.rglob('*.html'):
+        text = path.read_text(encoding='utf-8')
+        for value in variants:
+            text = text.replace(value, '<repo>')
+        text = text.replace('WindowsPath(', 'Path(').replace('PosixPath(', 'Path(')
+        path.write_text(text, encoding='utf-8')
+
+
 def differences(committed, rendered):
     """比較已提交與重新渲染的輸出，回傳缺少、多餘或內容不同的檔案。
 
@@ -76,6 +91,7 @@ def main():
     with tempfile.TemporaryDirectory() as temporary:
         rendered = Path(temporary) / 'api'
         render(rendered)
+        normalize(rendered)
         if args.check:
             problems = differences(TARGET, rendered)
             if problems:

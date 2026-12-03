@@ -46,6 +46,9 @@
                     <a class="function" href="#render">render</a>
             </li>
             <li>
+                    <a class="function" href="#normalize">normalize</a>
+            </li>
+            <li>
                     <a class="function" href="#differences">differences</a>
             </li>
             <li>
@@ -84,7 +87,7 @@ render_reference_docs    </h1>
                 <section id="ROOT">
                     <div class="attr variable">
             <span class="name">ROOT</span>        =
-<span class="default_value">WindowsPath(&#39;F:/OpenBuildNet&#39;)</span>
+<span class="default_value">Path(&#39;<repo>&#39;)</span>
 
         
     </div>
@@ -97,7 +100,7 @@ render_reference_docs    </h1>
                     <div class="attr variable">
             <span class="name">MODULES</span>        =
 <input id="MODULES-view-value" class="view-value-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
-            <label class="view-value-button pdoc-button" for="MODULES-view-value"></label><span class="default_value">[WindowsPath(&#39;F:/OpenBuildNet/scripts/authorized_receiver.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/bounded_process.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/build_authorization.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/contract_validation.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/dashboard.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/dashboard_data.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/deploy_worker.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/openbuildnet.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/openbuildnet_peer.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/render_reference_docs.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/restart_dashboard.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/validate_contract.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/version_info.py&#39;), WindowsPath(&#39;F:/OpenBuildNet/scripts/worker_events.py&#39;)]</span>
+            <label class="view-value-button pdoc-button" for="MODULES-view-value"></label><span class="default_value">[Path(&#39;<repo>/scripts/authorized_receiver.py&#39;), Path(&#39;<repo>/scripts/bounded_process.py&#39;), Path(&#39;<repo>/scripts/build_authorization.py&#39;), Path(&#39;<repo>/scripts/contract_validation.py&#39;), Path(&#39;<repo>/scripts/dashboard.py&#39;), Path(&#39;<repo>/scripts/dashboard_data.py&#39;), Path(&#39;<repo>/scripts/deploy_worker.py&#39;), Path(&#39;<repo>/scripts/openbuildnet.py&#39;), Path(&#39;<repo>/scripts/openbuildnet_peer.py&#39;), Path(&#39;<repo>/scripts/render_reference_docs.py&#39;), Path(&#39;<repo>/scripts/restart_dashboard.py&#39;), Path(&#39;<repo>/scripts/validate_contract.py&#39;), Path(&#39;<repo>/scripts/version_info.py&#39;), Path(&#39;<repo>/scripts/worker_events.py&#39;)]</span>
 
         
     </div>
@@ -109,7 +112,7 @@ render_reference_docs    </h1>
                 <section id="TARGET">
                     <div class="attr variable">
             <span class="name">TARGET</span>        =
-<span class="default_value">WindowsPath(&#39;F:/OpenBuildNet/Docs/reference/api&#39;)</span>
+<span class="default_value">Path(&#39;<repo>/Docs/reference/api&#39;)</span>
 
         
     </div>
@@ -148,6 +151,24 @@ render_reference_docs    </h1>
 <p>Raises:
     SystemExit: 找不到 pdoc 時提示安裝指令。
     subprocess.CalledProcessError: pdoc 無法匯入模組或渲染失敗。</p>
+</div>
+
+
+                </section>
+                <section id="normalize">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">normalize</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">directory</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#normalize"></a>
+    
+            <div class="docstring"><p>把絕對 repo 路徑與平台專屬 Path repr 換成穩定文字，避免跨機器漂移。</p>
+
+<p>Args:
+    directory: pdoc 輸出目錄；只改寫其中的 HTML 檔。</p>
 </div>
 
 

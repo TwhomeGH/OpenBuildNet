@@ -1,5 +1,22 @@
 # ChangeHistory
 
+## 2026.12.4 LAN token 自動產生並保存
+
+**類型**: 功能 · **檔案**: `scripts/dashboard.py`、`data/README.md`、`.gitignore`、`Docs/Development.md`、`Testing/unit/test_dashboard.py`
+
+### 修改
+
+- LAN 模式未提供 `--token`／`OPENBUILDNET_DASHBOARD_TOKEN` 時，自動產生 token 並寫入 `data/dashboard-token`（Git 忽略；POSIX 0600），後續啟動重用。
+- 終端直接印出首次開啟網址；刪除檔案即可輪替，`--token` 與環境變數仍可覆寫。loopback 不受影響。
+- 文件改為免手動準備憑證；VS Code 的 LAN 工作可直接啟動。
+- 參考文件生成器把機器絕對路徑與 `WindowsPath`／`PosixPath` repr 正規化為 `<repo>`／`Path()`，避免 Windows 與 Arch 產出不同內容。
+
+### 驗收
+
+- 單元測試：缺少 token 時只產生一次並重用；既有檔案不重新產生。
+- 實機 LAN：首次啟動自動產生 43 字元 token 並印出網址；無 token 回 401、帶 token 回 303 換 cookie、cookie 回 200；重啟後檔案雜湊不變並可沿用。
+- `render_reference_docs.py --check` 一致，生成頁面不再含機器絕對路徑。
+
 ## 2026.12.3 加入 dashboard 重啟工作
 
 **類型**: 工具 · **檔案**: `scripts/restart_dashboard.py`、`.vscode/tasks.json`、`Docs/Development.md`、`Testing/unit/test_restart_dashboard.py`

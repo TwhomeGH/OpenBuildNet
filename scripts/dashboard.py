@@ -10,6 +10,7 @@ import mimetypes
 import os
 from pathlib import Path
 import re
+import secrets
 import socket
 import subprocess
 import sys
@@ -31,6 +32,8 @@ LOOPBACK_HOSTS = ('127.0.0.1', '::1', 'localhost')
 
 TOKEN_ENV = 'OPENBUILDNET_DASHBOARD_TOKEN'
 """LAN 存取共用的單一 token 環境變數。"""
+
+_TOKEN_FILE = ROOT / 'data' / 'dashboard-token'  # LAN token；Git 忽略的本機檔案。
 
 SAMPLE_SECONDS = 15
 """worker 診斷的取樣週期；前端依 next_check_at 顯示下次取樣時間。"""
@@ -146,6 +149,32 @@ def peer_diagnostics(peer):
     if not isinstance(data, dict) or 'admission' not in data:
         raise ValueError('診斷回覆缺少 admission')
     return data
+
+
+def load_or_create_token(path=_TOKEN_FILE):
+    """讀取既有 token；不存在時產生一組並以 0600 寫入。
+
+    Args:
+        path: token 檔案位置。
+
+    Returns:
+        可直接放入 cookie 或查詢參數的 token 字串。"""
+    try:
+        existing = path.read_text(encoding='utf-8').strip()
+    except FileNotFoundError:
+        existing = ''
+    if existing:
+        return existing
+    token = secrets.token_urlsafe(32)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        # 另一個實例先建立了檔案，沿用它的內容。
+        return path.read_text(encoding='utf-8').strip()
+    with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+        stream.write(token + '\n')
+    return token
 
 
 def _ipv4_addresses():
@@ -448,7 +477,11 @@ def main():
         parser.error('invalid SSH alias')
     lan = args.host not in LOOPBACK_HOSTS
     if lan and not args.token:
-        parser.error(f'--host {args.host} 需要 --token 或設定 {TOKEN_ENV}')
+        try:
+            args.token = load_or_create_token()
+        except OSError as error:
+            parser.error(f'無法建立 dashboard token：{error}')
+        print(f'已自動產生 LAN token：{_TOKEN_FILE.relative_to(ROOT)}', flush=True)
     server = DashboardServer((args.host, args.port), DashboardHandler)
     server.token = args.token
     server.allowed_hosts = allowed_hosts(args.host, server.server_port)
@@ -460,6 +493,9 @@ def main():
     threading.Thread(target=server.monitor.run, daemon=True).start()
     suffix = '（LAN 存取需 token）' if lan else ''
     print(f'OpenBuildNet dashboard: http://{host}:{server.server_port}{suffix}', flush=True)
+    if lan:
+        print(f'LAN 首次開啟：http://{host}:{server.server_port}/?token={args.token}',
+              flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

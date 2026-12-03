@@ -5,3 +5,4 @@ __pycache__/
 /data/runs/
 /.playwright-mcp/
 node_modules/
+/data/dashboard-token
