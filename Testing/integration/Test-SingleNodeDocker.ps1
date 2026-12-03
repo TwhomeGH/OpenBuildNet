@@ -11,6 +11,10 @@
 .PARAMETER Image
 已建置的本機 Docker 映像標籤。
 
+.PARAMETER OutputRoot
+輸出批次的上層目錄。預設為專案 data/runs，保留供事後追查；
+自動測試會指定暫存目錄，結束後由測試清除。
+
 .PARAMETER TestFailure
 驗證命令以退出碼 7 結束。
 
@@ -25,6 +29,7 @@ pwsh -File Testing/integration/Test-SingleNodeDocker.ps1 -TestIsolation
 #>
 param(
     [string]$Image = 'openbuildnet-dev:v0.1',
+    [string]$OutputRoot = '',
     [switch]$TestFailure,
     [switch]$TestTimeout,
     [switch]$TestIsolation
@@ -34,7 +39,12 @@ $ErrorActionPreference = 'Stop'
 if (@($TestFailure, $TestTimeout, $TestIsolation).Where({ $_ }).Count -gt 1) { throw 'Choose one test case.' }
 $taskId = [Guid]::NewGuid().ToString('N')
 $container = "openbuildnet-smoke-$taskId"
-$output = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) $container)
+if (-not $OutputRoot) {
+    $OutputRoot = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path 'data/runs'
+}
+$case = if ($TestFailure) { 'failure' } elseif ($TestTimeout) { 'timeout' } elseif ($TestIsolation) { 'isolation' } else { 'success' }
+$stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
+$output = New-Item -ItemType Directory -Force -Path (Join-Path $OutputRoot "$stamp-single-node-$case-$($taskId.Substring(0, 8))")
 
 docker info --format '{{.OSType}}' | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Cannot connect to the Docker engine.' }

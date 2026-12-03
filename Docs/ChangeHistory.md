@@ -1,5 +1,21 @@
 # ChangeHistory
 
+## 2026.12.3 對齊 API 文件掛載與 smoke 輸出位置
+
+**類型**: 工具 · **檔案**: `.changelog.toml`、`Testing/integration/`、`data/README.md`、`Docs/Development.md`、`Testing/README.md`
+
+### 修改
+
+- `.changelog.toml` 的 API 文件掛載改指向 `Docs/reference/api`，與 pdoc 生成目錄、repo 連結及漂移檢查一致；`kind = "pydoc"` 只是提示，實際掛載依 `html`。
+- 單節點 smoke 腳本預設輸出改到 `data/runs/<UTC>-single-node-<案例>-<id>/`，不再寫入系統暫存；新增 `-OutputRoot` 參數。
+- 統一測試入口以 `-OutputRoot` 指向暫存目錄，測試結束自動清除，不累積在 `data/runs`。
+
+### 驗收
+
+- 手動執行 `Test-SingleNodeDocker.ps1`：輸出 `data/runs/20261203T111641Z-single-node-success-dca792bd/`，`result.txt` 內容為 `OpenBuildNet smoke test`。
+- `pytest Testing/integration/test_docker_smoke.py`：4 個子案例通過，執行前後 `data/runs` 目錄數不變（8 → 8）。
+- `changelogkit serve` 後 `/api-docs/pydoc/index.html` 與 `/api-docs/pydoc/openbuildnet_peer.html` 均回 200。
+
 ## 2026.12.3 加入 dashboard 的 VS Code 啟動設定
 
 **類型**: 工具 · **檔案**: `.vscode/launch.json`、`.vscode/tasks.json`、`Docs/Development.md`

@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -14,8 +15,8 @@ class DockerSmokeTests(unittest.TestCase):
         """依序執行成功、失敗、逾時與隔離案例，沿用腳本內的驗收判定。"""
         script = ROOT / "Testing/integration/Test-SingleNodeDocker.ps1"
         for option in (None, "-TestFailure", "-TestTimeout", "-TestIsolation"):
-            with self.subTest(case=option or "success"):
-                arguments = [POWERSHELL, "-NoProfile", "-File", str(script)]
+            with self.subTest(case=option or "success"), tempfile.TemporaryDirectory() as output:
+                arguments = [POWERSHELL, "-NoProfile", "-File", str(script), "-OutputRoot", output]
                 if option:
                     arguments.append(option)
                 execution = subprocess.run(

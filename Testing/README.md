@@ -25,7 +25,7 @@ VS Code 已設定從 .venv 尋找 Python 並由 pytest 探索 Testing。若此�
 .venv/Scripts/python.exe -B Testing/run_tests.py
 ```
 
-使用 `--suite unit` 只執行單元測試，使用 `--suite integration` 只執行容器整合測試。Linux 將指令中的 Python 路徑換成 .venv/bin/python。原本的 smoke 腳本仍可從 Testing/integration 個別執行，統一入口也會在找到 pwsh 時執行其四個案例。
+使用 `--suite unit` 只執行單元測試，使用 `--suite integration` 只執行容器整合測試。Linux 將指令中的 Python 路徑換成 .venv/bin/python。原本的 smoke 腳本仍可從 Testing/integration 個別執行，輸出保留在 `data/runs/`；統一入口在找到 pwsh 時執行其四個案例，改用暫存目錄並在結束後清除。
 
 入口回傳 0 表示通過，1 表示測試失敗，2 表示依賴或 Docker 尚未就緒。缺少平台專屬功能時顯示略過，例如 Windows 的 inotify 案例，或未安裝 pwsh 的 PowerShell 基線案例。
 

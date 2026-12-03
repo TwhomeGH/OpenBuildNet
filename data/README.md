@@ -8,6 +8,7 @@
 
 - [設備監控取樣狀態驗收](runs/20261203T110219Z-dashboard-ui/README.md)
   - [頁面截圖](runs/20261203T110219Z-dashboard-ui/screenshot.png)
+- [單節點 smoke 輸出](runs/20261203T111641Z-single-node-success-dca792bd/result.txt)
 - [串流運鏡與編碼批次](runs/openbuildnet-clip-20261203/acceptance.json)
   - [Arch S20 成片](runs/openbuildnet-clip-20261203/render1-arch/clip.mp4)
   - [Windows Docker S20 成片](runs/openbuildnet-clip-20261203/render1-windows-docker/clip.mp4)
@@ -23,6 +24,7 @@
 ## 存放規則
 
 三支 `examples/accept_*.py` 驗收腳本預設建立 `runs/<UTC時間>-<類型>/`，啟動時印出絕對路徑。
+`Testing/integration/Test-SingleNodeDocker.ps1` 預設把 `input.txt`、`build.log`、`result.txt` 寫到 `data/runs/<UTC>-single-node-<案例>-<id>/`；統一測試入口以 `-OutputRoot` 指向暫存目錄，結束後清除，不留在系統暫存。
 qa.frame 可用 `--output` 指定新目錄；qa.sequence 與 clip 保留可選的最後一個輸出目錄參數。
 明確指定的驗收目錄必須不存在，不會清空或覆寫舊批次。
 

@@ -49,7 +49,7 @@ pwsh -NoProfile -File Testing/integration/Test-SingleNodeDocker.ps1
 
 ## 查看測試結果
 
-測試建立獨立的 Linux 容器，停用容器網路，複製固定輸入並回收產物。成功時終端顯示 `TaskId`、`ExitCode`（應為 0）與 `OutputDirectory`。到該目錄查看 `build.log` 與 `result.txt`。
+測試建立獨立的 Linux 容器，停用容器網路，複製固定輸入並回收產物。成功時終端顯示 `TaskId`、`ExitCode`（應為 0）與 `OutputDirectory`。輸出位於 `data/runs/<UTC>-single-node-<案例>-<id>/`，不再寫入系統暫存；統一入口的 Smoke 案例使用暫存目錄並在結束後清除。到該目錄查看 `build.log` 與 `result.txt`。
 
 Docker 回報連線權限錯誤時，先用 `docker info` 確認 VS Code 終端可存取引擎。找不到本機映像時，先執行 **Build dev image** 或 **Build and test**。
 

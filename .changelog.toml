@@ -36,3 +36,12 @@ paths = [
     "Docs/UseCases/02-windows-to-linux.md",
     "Docs/UseCases/03-exp01-animation.md",
 ]
+
+[[tool.changelog.api]]
+id = "pydoc"
+title = "Python API 參考"
+kind = "pydoc"
+html = "Docs/reference/api"
+mount = "pydoc"
+embed = true
+order = 10
