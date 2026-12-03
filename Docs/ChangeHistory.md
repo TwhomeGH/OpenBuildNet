@@ -1,5 +1,20 @@
 # ChangeHistory
 
+## 2026.12.4 本地時間標示
+
+**類型**: UI／文件 · **檔案**: `web/index.html`、`web/app.js`、`scripts/deploy_worker.py`、`Testing/ui/dashboard_sampling_check.js`、`Testing/unit/test_deploy_worker.py`、`Docs/Development.md`、`Docs/WindowsArchSSH.md`、`data/README.md`
+
+### 修改
+
+- 目錄名與 manifest 保持 UTC（`Z`／`+00:00`）；dashboard 頁尾顯示「畫面時間：本地 UTC±HH:MM」，`deploy` 印出本地封裝時間並標示目錄名使用 UTC。
+- 文件說明 Windows 檔案總管的修改時間是本地時間，與 UTC 目錄名可能相差一天；排序與追溯以 UTC 名稱和 manifest 為準。
+- UI 檢查新增時區標示項目；`versionNote` 顯示 release_id 與協定。
+
+### 驗收
+
+- UI 檢查 11 項通過：`data/runs/20261203T233713Z-dashboard-ui/`（頁尾 `本地 UTC+08:00`）。
+- `test_local_time_includes_offset` 通過；全套 86 passed、1 skipped。
+
 ## 2026.12.4 版本包 manifest 與內容識別
 
 **類型**: 功能 · **檔案**: `schemas/release-manifest.schema.json`、`scripts/release_manifest.py`、`scripts/version_info.py`、`scripts/deploy_worker.py`、`scripts/openbuildnet_peer.py`、`web/app.js`、`Testing/unit/test_release_manifest.py`、`Testing/unit/test_deploy_worker.py`、`Testing/unit/test_version_info.py`、`Docs/WindowsArchSSH.md`、`TODO.md`
@@ -16,7 +31,8 @@
 
 - `pytest Testing/unit`：81 passed、1 skipped；全套 85 passed、1 skipped。
 - 實機封裝（dirty 工作樹，僅驗證結構）：release_id `77e2242d8314-1edb9f046dd8`、archive SHA-256 `0fa1b47f...59b63ed`、protocol 1、features 4 項；`version.json` 與 manifest 一致。
-- 實機部署與略過／force 驗收另次記錄。
+- 實機部署 build-arch：首次成功安裝 release `bbd78136c081-1edb9f046dd8`（protocol 1，archive SHA-256 `03fc62db...263589`）；第二次略過；`--force` 重裝成功。`status` 回報版本一致，worker 的 `version.json` 含 release／協定欄位，`manifest.json` 與本機封裝雜湊相同。
+- 證據：`data/runs/20261203T233439Z-release-manifest/`。
 
 ## 2026.12.4 節點清單改由 config/dashboard.toml 讀取
 

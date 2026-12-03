@@ -15,6 +15,11 @@
     - [平板頁面](runs/20261203T212913Z-dashboard-lan/client.png)
   - [節點設定回歸（config/dashboard.toml，未傳 --peer）](runs/20261203T215320Z-dashboard-ui/README.md)
     - [截圖](runs/20261203T215320Z-dashboard-ui/screenshot.png)
+  - [本地時區與 manifest 版本顯示](runs/20261203T233713Z-dashboard-ui/README.md)
+    - [截圖](runs/20261203T233713Z-dashboard-ui/screenshot.png)
+- [Release manifest 與部署驗收](runs/20261203T233439Z-release-manifest/README.md)
+  - [部署輸出](runs/20261203T233439Z-release-manifest/deploy.txt)
+  - [略過與 --force](runs/20261203T233439Z-release-manifest/deploy_force.txt)
 - [worker 封裝批次（含 version.json）](runs/20261203T114400Z-worker-bundle/payload/version.json)
 - [單節點 smoke 輸出](runs/20261203T111641Z-single-node-success-dca792bd/result.txt)
 - [串流運鏡與編碼批次](runs/openbuildnet-clip-20261203/acceptance.json)
@@ -35,6 +40,7 @@
 `Testing/integration/Test-SingleNodeDocker.ps1` 預設把 `input.txt`、`build.log`、`result.txt` 寫到 `data/runs/<UTC>-single-node-<案例>-<id>/`；統一測試入口以 `-OutputRoot` 指向暫存目錄，結束後清除，不留在系統暫存。
 `scripts/Send-ArchDevelopmentSnapshot.ps1` 每次上傳保留 `data/runs/<UTC>-worker-bundle/`，內含 `payload/`、`payload/version.json` 與上傳用的壓縮檔，供部署後比對版本及日後回滾。
 `data/dashboard-token` 是 LAN 存取的共享密鑰，首次以非 loopback 位址啟動 dashboard 時自動產生，由 Git 忽略；刪除後下次啟動會換新。也可在 loopback 的「設備監控 → LAN 存取」面板重新產生，舊 cookie 立即失效。
+目錄名與 manifest 時間是 UTC（`Z`／`+00:00`）；dashboard 與 CLI 顯示本地時間並標出 UTC 偏移。Windows 檔案總管的修改時間是本地時間，與目錄名可能相差一天；排序與追溯以 UTC 名稱和 manifest 為準。
 qa.frame 可用 `--output` 指定新目錄；qa.sequence 與 clip 保留可選的最後一個輸出目錄參數。
 明確指定的驗收目錄必須不存在，不會清空或覆寫舊批次。
 

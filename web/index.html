@@ -6,5 +6,5 @@
 <div id="notice" role="status"></div>
 <section id="tasks-view"><div class="stats" id="stats"></div><div class="workspace"><section class="panel task-panel"><div class="panel-heading"><h2>執行紀錄</h2><span id="count" class="muted"></span></div><div class="filters"><input id="search" type="search" placeholder="搜尋任務 ID、案例、節點" aria-label="搜尋任務"><select id="filter" aria-label="篩選執行狀態"><option value="all">全部狀態</option><option value="succeeded">✓ 執行成功</option><option value="failed">× 執行失敗</option><option value="timed_out">◷ 執行逾時</option><option value="running">◌ 執行中</option></select></div><div id="task-list"></div></section><section class="panel detail-panel" id="detail"><div class="empty">選擇一筆任務，查看日誌與產物。</div></section></div><p class="scope" id="scope"></p></section>
 <section id="nodes-view" hidden><p class="callout">主機資源與 worker 接單能力分開呈現。查詢失敗時保留最後有效讀值，不將失聯當作空閒。</p><div class="nodes" id="nodes"></div></section>
-<footer>OpenBuildNet <span>執行成功 ≠ 品質通過 ≠ 人工驗收</span><span id="cadence">設備狀態每 3 秒同步 · 僅涵蓋已索引資料</span></footer>
+<footer>OpenBuildNet <span>執行成功 ≠ 品質通過 ≠ 人工驗收</span><span id="cadence">設備狀態每 3 秒同步 · 僅涵蓋已索引資料</span><span id="timezone"></span></footer>
 </main><script src="/app.js" defer></script></body></html>

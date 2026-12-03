@@ -126,6 +126,12 @@ python scripts/openbuildnet.py show <task_id>
 
 同一個連接埠同時只能有一個實例。除錯啟動前先停止已開著的 dashboard，否則會因位址占用失敗。
 
+### 時間與時區
+
+- 檔案與 manifest 一律存 UTC：`data/runs/<UTC>-...` 的 `Z`、manifest 的 `created_at`／`built_at` 都帶 `+00:00`。
+- 顯示層轉成本地時間並標示偏移：dashboard 頁尾顯示「本地 UTC±HH:MM」，部署 CLI 印出本地封裝時間；Windows 檔案總管的修改時間也是本地時間，和目錄名的 UTC 日期可能相差一天。
+- 不要用本地時間改目錄名；UTC 才能跨時區與 DST 正確排序、對照日誌與 manifest。
+
 ### 平板或區網存取（選填）
 
 預設只綁 `127.0.0.1`。要在同一區網的平板開啟，直接綁定 `0.0.0.0`：

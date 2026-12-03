@@ -6,6 +6,7 @@ const date = value => value ? new Date(value).toLocaleString('zh-TW', {hour12:fa
 const bytes = value => typeof value === 'number' ? `${(value / 1024 ** 3).toFixed(2)} GiB` : '未知';
 const STATUS_MS = 3000; // 設備狀態只讀記憶體快照，比任務索引更頻繁同步。
 const clock = value => value ? new Date(value).toLocaleTimeString('zh-TW',{hour12:false}) : '尚無讀值';
+function timezoneLabel() { const offset=-new Date().getTimezoneOffset();const sign=offset>=0?'+':'-';const hours=String(Math.floor(Math.abs(offset)/60)).padStart(2,'0');const minutes=String(Math.abs(offset)%60).padStart(2,'0');return `畫面時間：本地 UTC${sign}${hours}:${minutes}`; }
 const shortVersion = version => version?.commit ? `${version.commit.slice(0,7)}${version.dirty?' · dirty':''}` : '未知';
 const sameVersion = (a,b) => !!a && !!b && a.commit===b.commit && !!a.dirty===!!b.dirty;
 const versionNote = version => version?.commit ? `${shortVersion(version)}（${version.source||'unknown'}）${version.release_id?` · release ${version.release_id}`:''}${version.protocol_version?` · 協定 ${version.protocol_version}`:''}` : '未知（後端未回報）';
@@ -134,4 +135,4 @@ async function refresh() {
 }
 $('#search').addEventListener('input',renderList);$('#filter').addEventListener('change',renderList);$('#refresh').addEventListener('click',refresh);
 for(const button of document.querySelectorAll('[data-view]')) button.addEventListener('click',()=>{for(const other of document.querySelectorAll('[data-view]'))other.classList.toggle('active',other===button);$('#tasks-view').hidden=button.dataset.view!=='tasks';$('#nodes-view').hidden=button.dataset.view!=='nodes';$('#heading').textContent=button.dataset.view==='tasks'?'任務與成果':'設備監控';});
-refresh();setInterval(refresh,15000);setInterval(refreshStatus,STATUS_MS);setInterval(tickCountdowns,1000);
+$('#timezone').textContent=timezoneLabel();refresh();setInterval(refresh,15000);setInterval(refreshStatus,STATUS_MS);setInterval(tickCountdowns,1000);

@@ -60,10 +60,12 @@ function summary({ url, output, checks, observations }) {
 
     const updated = await page.textContent('#updated');
     const cadence = await page.textContent('#cadence');
+    const timezone = await page.textContent('#timezone');
     const cards = await page.$$eval('#nodes .node', nodes => nodes.map(node => node.innerText));
     const peers = cards.slice(1);
     record('頁首顯示畫面讀取時間', /畫面讀取 \d{2}:\d{2}:\d{2}/.test(updated), updated);
     record('頁尾揭露取樣週期', /worker 每 \d+ 秒取樣/.test(cadence), cadence);
+    record('頁尾標示本地時區', /本地 UTC[+-]\d{2}:\d{2}/.test(timezone), timezone);
     record('每個 worker 都有取樣狀態', peers.length > 0 &&
       peers.every(text => /下次取樣|取樣失敗|取樣中|等待首次取樣/.test(text)), `${peers.length} 張卡片`);
     record('worker 卡片顯示版本', peers.length > 0 &&
@@ -99,7 +101,7 @@ function summary({ url, output, checks, observations }) {
 
     await page.screenshot({ path: path.join(output, 'screenshot.png'), fullPage: true });
     const observations = {
-      url, checkedAt: new Date().toISOString(), updated, cadence, cards,
+      url, checkedAt: new Date().toISOString(), updated, cadence, timezone, cards,
       countdown: { before, after }, detailsPersisted, checks,
     };
     fs.writeFileSync(path.join(output, 'observations.json'), JSON.stringify(observations, null, 2));

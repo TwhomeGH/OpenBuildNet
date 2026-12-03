@@ -1,6 +1,6 @@
 """封裝、部署與回滾 worker 程式；以 releases/current 符號連結原子切換並驗證版本。"""
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
@@ -26,6 +26,19 @@ def release_name(version, now=None):
     stamp = (now or datetime.now(timezone.utc)).strftime('%Y%m%dT%H%M%SZ')
     commit = (version.get('commit') or 'unknown')[:7]
     return f'{stamp}-{commit}'
+
+
+def local_time(value):
+    """把 manifest 的 UTC 時間轉成執行端本地時間並附 UTC 偏移。"""
+    if not value:
+        return '未知'
+    local = datetime.fromisoformat(str(value)).astimezone()
+    offset = local.utcoffset() or timedelta(0)
+    total = int(offset.total_seconds())
+    sign = '+' if total >= 0 else '-'
+    hours, remainder = divmod(abs(total), 3600)
+    minutes = remainder // 60
+    return f'{local:%Y/%m/%d %H:%M:%S}（本地 UTC{sign}{hours:02d}:{minutes:02d}）'
 
 
 def package_release(root=ROOT, now=None):
@@ -347,6 +360,8 @@ def main():
                 print(f"已部署 {release['name']} 到 {args.peer}；版本 "
                       f"{release['version']['commit']}，release "
                       f"{release['manifest']['release_id']}。")
+                print(f"封裝時間：{local_time(release['manifest']['worker']['built_at'])}；"
+                      f"目錄名 {release['name']} 使用 UTC。")
             return 0
         print(f'已回滾：{rollback(args.peer)}')
         return 0

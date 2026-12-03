@@ -70,6 +70,13 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(deployer.release_name({'commit': COMMIT}, NOW),
                          '20261203T120000Z-aaaaaaa')
 
+    def test_local_time_includes_offset(self):
+        """manifest 的 UTC 時間以本地時間顯示並標出偏移。"""
+        text = deployer.local_time('2026-12-03T23:34:53+00:00')
+        self.assertRegex(
+            text, r'^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}（本地 UTC[+-]\d{2}:\d{2}）$')
+        self.assertEqual(deployer.local_time(None), '未知')
+
     def test_install_script_is_guarded_and_atomic(self):
         """安裝腳本限制 release 路徑、以 mv -T 切換並保留 legacy。"""
         script = deployer.install_script('20261203T120000Z-aaaaaaa', 'bundle.tar.gz')

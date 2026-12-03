@@ -168,6 +168,7 @@ python scripts/deploy_worker.py rollback build-arch
 - `worker.protocol_version`／`features`：安裝後由 `capabilities` 回報並核對
 - `compatibility.min_bootstrap`／`min_dashboard`、`channel`、`yanked`／`expires_at`
 - `signature`：欄位已保留；目前 SSH 推送尚未簽章，中央拉取前必須補上
+- `created_at`／`built_at` 是 UTC；部署 CLI 會另外印出本地封裝時間與 UTC 偏移，目錄名維持 UTC
 
 `version.json` 同步寫入 `release_id`、`content_sha256`、`protocol_version` 與 `features`。部署流程是：
 
