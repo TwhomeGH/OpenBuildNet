@@ -14,25 +14,30 @@ class RestartDashboardTests(unittest.TestCase):
             ['python', r'F:\OpenBuildNet\scripts\dashboard.py']))
         self.assertFalse(restart.is_dashboard(['python', 'scripts/build.py']))
 
-    def test_parse_options_keeps_host_peers_and_token(self):
-        """沿用既有 process 的 host、重複 peer 與 token。"""
+    def test_parse_options_ignores_old_peer_and_keeps_config(self):
+        """沿用 host、config、no-peers 與 token，不沿用舊 --peer。"""
         options = restart.parse_options([
             '-B', 'scripts/dashboard.py', '--host', '0.0.0.0',
-            '--peer', 'a', '--peer', 'b', '--token', 'secret',
+            '--peer', 'a', '--config', 'custom.toml', '--no-peers', '--token', 'secret',
         ])
         self.assertEqual(options.host, '0.0.0.0')
-        self.assertEqual(options.peer, ['a', 'b'])
+        self.assertEqual(options.config, 'custom.toml')
+        self.assertTrue(options.no_peers)
         self.assertEqual(options.token, 'secret')
+        self.assertFalse(hasattr(options, 'peer'))
 
     def test_start_arguments_keep_token_out_of_command_line(self):
-        """新 process 的 token 由環境變數傳遞，不放進命令列。"""
-        arguments = restart.start_arguments(18620, '127.0.0.1', ['build-arch'])
+        """預設不傳 --peer；token 由環境變數傳遞，不放進命令列。"""
+        arguments = restart.start_arguments(18620, '127.0.0.1', [])
         joined = ' '.join(arguments).replace('\\', '/')
-        self.assertTrue(joined.endswith('scripts/dashboard.py --port 18620 --host 127.0.0.1 --peer build-arch'))
+        self.assertTrue(joined.endswith('scripts/dashboard.py --port 18620 --host 127.0.0.1'))
+        self.assertNotIn('--peer', arguments)
         self.assertNotIn('secret', arguments)
+        arguments = restart.start_arguments(18620, '127.0.0.1', [], config='config/dashboard.toml')
+        self.assertIn('config/dashboard.toml', arguments)
 
     def test_restart_inherits_options_and_returns_config(self):
-        """停止舊 process 後回傳原本的 host、peers 與 token。"""
+        """停止舊 process 後回傳 host、token 與空 peers，讓新 process 讀設定檔。"""
         with (
             patch.object(restart, 'listener_pids', side_effect=[{123}, set()]),
             patch.object(restart.psutil, 'Process') as process,
@@ -43,8 +48,42 @@ class RestartDashboardTests(unittest.TestCase):
                 '--host', '0.0.0.0', '--peer', 'a', '--token', 'secret',
             ]
             config = restart.restart(18620)
-        self.assertEqual(config, {'host': '0.0.0.0', 'peers': ['a'], 'token': 'secret'})
+        self.assertEqual(config, {'host': '0.0.0.0', 'peers': [], 'no_peers': False,
+                                  'token': 'secret', 'config': None})
         stop.assert_called_once_with(123)
+
+    def test_restart_preserves_config_and_local_only(self):
+        """舊 process 使用自訂設定或 --no-peers 時沿用，不因重啟改變模式。"""
+        with (
+            patch.object(restart, 'listener_pids', side_effect=[{123}, set()]),
+            patch.object(restart.psutil, 'Process') as process,
+            patch.object(restart, 'stop'),
+        ):
+            process.return_value.cmdline.return_value = [
+                'python', '-B', 'scripts/dashboard.py', '--no-peers', '--config', 'custom.toml',
+            ]
+            config = restart.restart(18620)
+        self.assertTrue(config['no_peers'])
+        self.assertEqual(config['config'], 'custom.toml')
+        self.assertEqual(config['peers'], [])
+        arguments = restart.start_arguments(18620, config['host'], config['peers'],
+                                            config['no_peers'], config['config'])
+        self.assertIn('--no-peers', arguments)
+        self.assertIn('custom.toml', arguments)
+
+    def test_restart_explicit_peer_is_forwarded(self):
+        """明確指定 --peer 時才覆寫設定檔。"""
+        with (
+            patch.object(restart, 'listener_pids', side_effect=[{123}, set()]),
+            patch.object(restart.psutil, 'Process') as process,
+            patch.object(restart, 'stop'),
+        ):
+            process.return_value.cmdline.return_value = ['python', '-B', 'scripts/dashboard.py']
+            config = restart.restart(18620, peers=['temporary'])
+        self.assertEqual(config['peers'], ['temporary'])
+        arguments = restart.start_arguments(18620, config['host'], config['peers'])
+        self.assertIn('--peer', arguments)
+        self.assertIn('temporary', arguments)
 
     def test_refuses_foreign_listener(self):
         """連接埠被其他程式占用時拒絕，不殺錯 process。"""

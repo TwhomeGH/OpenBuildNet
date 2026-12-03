@@ -1,0 +1,3 @@
+# OpenBuildNet dashboard 監控的遠端節點。
+# 值是 ~/.ssh/config 的 Host 別名；本機節點不需要列在這裡。
+peers = ["build-arch"]

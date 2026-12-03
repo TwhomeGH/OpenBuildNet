@@ -13,6 +13,8 @@
   - [LAN 首次連線與 token 輪替](runs/20261203T212913Z-dashboard-lan/README.md)
     - [主機頁面（token 已遮蔽）](runs/20261203T212913Z-dashboard-lan/host.png)
     - [平板頁面](runs/20261203T212913Z-dashboard-lan/client.png)
+  - [節點設定回歸（config/dashboard.toml，未傳 --peer）](runs/20261203T215320Z-dashboard-ui/README.md)
+    - [截圖](runs/20261203T215320Z-dashboard-ui/screenshot.png)
 - [worker 封裝批次（含 version.json）](runs/20261203T114400Z-worker-bundle/payload/version.json)
 - [單節點 smoke 輸出](runs/20261203T111641Z-single-node-success-dca792bd/result.txt)
 - [串流運鏡與編碼批次](runs/openbuildnet-clip-20261203/acceptance.json)

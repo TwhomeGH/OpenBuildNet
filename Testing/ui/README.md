@@ -1,10 +1,10 @@
 # 瀏覽器 UI 檢查
 
-使用已安裝的 Google Chrome（`channel: chrome`，不另外下載瀏覽器）檢查設備監控頁。需要 Node.js 與 Chrome；這不是 pytest 的一部分，改動 `web/` 或 `/api/status` 後手動執行。
+使用已安裝的 Google Chrome（`channel: chrome`，不另外下載瀏覽器）檢查設備監控頁。需要 Node.js 與 Chrome；這不是 pytest 的一部分，改動 `web/` 或 `/api/status` 後手動執行。節點由 `config/dashboard.toml` 提供；取樣檢查預期至少一個 worker 卡片，請確認 `peers` 包含 `build-arch`。
 
 ```powershell
 npm install --prefix Testing/ui
-python scripts/dashboard.py --port 18621 --peer build-arch
+python scripts/dashboard.py --port 18621
 node Testing/ui/dashboard_sampling_check.js --url http://127.0.0.1:18621
 ```
 
@@ -13,7 +13,7 @@ node Testing/ui/dashboard_sampling_check.js --url http://127.0.0.1:18621
 LAN token 面板另外用 `dashboard_lan_check.js` 驗證；需要以 `--host 0.0.0.0` 啟動的 dashboard，腳本會從主機頁面取得含 token 的網址，再用它開第二個瀏覽器分頁模擬平板：
 
 ```powershell
-python scripts/dashboard.py --port 18630 --host 0.0.0.0 --peer build-arch
+python scripts/dashboard.py --port 18630 --host 0.0.0.0
 node Testing/ui/dashboard_lan_check.js --url http://127.0.0.1:18630
 ```
 

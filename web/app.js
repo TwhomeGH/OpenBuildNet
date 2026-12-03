@@ -114,7 +114,7 @@ function renderNodes(snapshot) {
       if(data.active_task?.task_id)card.append(el('p',`建構：Docker 容器 openbuildnet-${data.active_task.task_id}`,'muted'));
       const memory=data.resources?.memory;card.append(metric('可用 RAM',bytes(memory?.available_bytes)));for(const [scope,pool] of Object.entries(data.resource_pools||{})){card.append(el('h3',pool.resources.join(' / ')),el('p',`有效可派工容量 ${bytes(pool.effective_available_bytes)} · 已保留 ${bytes(pool.reserved_bytes)}`,'muted'));} const raw=el('details');raw.open=expanded.has(peer);raw.append(el('summary','完整 worker 診斷'),el('pre',JSON.stringify(data,null,2)));card.append(raw);}else card.append(el('p','尚未取得 worker 診斷。','muted'));nodes.append(card);
   }
-  if(!Object.keys(snapshot.peers).length)nodes.append(el('p','未設定遠端節點；啟動時加入 --peer build-arch。','callout'));
+  if(!Object.keys(snapshot.peers).length)nodes.append(el('p','未設定遠端節點；在 config/dashboard.toml 加入 peers，或啟動時使用 --peer。','callout'));
 }
 
 async function refreshStatus() {

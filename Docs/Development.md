@@ -112,10 +112,17 @@ python scripts/openbuildnet.py show <task_id>
 
 `scripts/dashboard.py` 啟動唯讀觀測台，預設 <http://127.0.0.1:18620>。服務只綁 loopback，提供任務索引與設備監控，不執行派工或變更設定。
 
-- VS Code：在 **Run and Debug** 選「OpenBuildNet: Dashboard（僅本機）」或「OpenBuildNet: Dashboard（含 SSH worker）」。後者啟動時詢問 SSH 管理別名，預設 `build-arch`。
-- 終端機：`python -B scripts/dashboard.py --port 18620 --peer build-arch`，或執行工作 **OpenBuildNet: Start dashboard**。
-- 重啟：工作 **OpenBuildNet: Restart dashboard**。它會確認 18620 的 process 命令列是本專案的 `scripts/dashboard.py`，沿用原本的 `--host`／`--peer`／`--token`，停止後在同一個 task 終端前景啟動新 process；Ctrl+C 可停止，日誌直接顯示。埠被其他程式占用時拒絕。
-- `--peer` 可重複，只查詢明確設定的別名；worker 診斷每 15 秒取樣，失敗時頁面保留最後有效讀值。
+- 節點清單在 `config/dashboard.toml`；值是 `~/.ssh/config` 的 Host 別名，本機不需要列在這裡：
+
+  ```toml
+  peers = ["build-arch"]
+  ```
+
+- VS Code：**Dashboard（節點設定）** 讀取設定檔；**Dashboard（僅本機）** 加上 `--no-peers`，不查 SSH。
+- 終端機：`python -B scripts/dashboard.py --port 18620`，或執行工作 **OpenBuildNet: Start dashboard**。
+- `--peer` 明確指定時**覆寫**設定檔（不是合併）；`--no-peers` 只顯示本機；`--config` 可指定其他 TOML 檔。設定檔缺少或 `peers = []` 時只顯示本機。
+- 重啟：工作 **OpenBuildNet: Restart dashboard**。它會確認 18620 的 process 命令列是本專案的 `scripts/dashboard.py`，沿用原本的 `--host`／`--config`／`--token`；節點由設定檔重讀，**不沿用舊 process 的臨時 `--peer`**。舊 process 若以 `--no-peers` 啟動，重啟仍沿用僅本機模式。停止後在同一個 task 終端前景啟動新 process；Ctrl+C 可停止，日誌直接顯示。埠被其他程式占用時拒絕。
+- worker 診斷每 15 秒取樣，失敗時頁面保留最後有效讀值。
 
 同一個連接埠同時只能有一個實例。除錯啟動前先停止已開著的 dashboard，否則會因位址占用失敗。
 
@@ -124,7 +131,7 @@ python scripts/openbuildnet.py show <task_id>
 預設只綁 `127.0.0.1`。要在同一區網的平板開啟，直接綁定 `0.0.0.0`：
 
 ```powershell
-python -B scripts/dashboard.py --port 18620 --host 0.0.0.0 --peer build-arch
+python -B scripts/dashboard.py --port 18620 --host 0.0.0.0
 ```
 
 第一次啟動會自動產生 token 並寫入 `data/dashboard-token`（Git 忽略；POSIX 以 0600 建立，Windows 依使用者設定檔 ACL），終端印出 `http://<區網IP>:18620/?token=<字串>`。平板開一次後由 HttpOnly、SameSite=Strict cookie 接手，303 導向 `/`；之後直接開 `http://<區網IP>:18620/`。loopback 不受影響、不需要 token；非 loopback 未帶 token 回 401。Host 標頭只接受實際綁定位址、hostname 與本機 IPv4，避免 DNS rebinding。

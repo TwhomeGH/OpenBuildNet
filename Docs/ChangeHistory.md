@@ -1,5 +1,23 @@
 # ChangeHistory
 
+## 2026.12.4 節點清單改由 config/dashboard.toml 讀取
+
+**類型**: 功能 · **檔案**: `config/dashboard.toml`、`scripts/dashboard.py`、`scripts/restart_dashboard.py`、`.vscode/launch.json`、`web/app.js`、`Testing/unit/test_dashboard.py`、`Testing/unit/test_restart_dashboard.py`、`Docs/Development.md`、`Testing/ui/README.md`
+
+### 修改
+
+- 新增 `config/dashboard.toml`（`peers = ["build-arch"]`）；dashboard 預設讀取，不再要求啟動時傳 `--peer`。
+- `--peer` 明確指定時覆寫設定；`--no-peers` 只顯示本機；`--config` 可換檔案。設定檔缺漏或 `peers = []` 時只顯示本機。
+- 重啟沿用 `--host`／`--config`／`--token` 與 `--no-peers` 模式，但**不沿用舊 process 的 `--peer`**；節點由設定檔重讀。臨時別名要跨重啟存活就寫進設定檔。
+- VS Code：預設 Dashboard 讀設定；「僅本機」用 `--no-peers`；LAN 啟動不傳 `--peer`。未設定節點的提示改指向設定檔。
+
+### 驗收
+
+- 單元測試：`test_dashboard.py` 18 passed、`test_restart_dashboard.py` 7 passed；全套 75 passed、1 skipped。
+- 實機 18631：cmdline 無 `--peer`，啟動讀到 `build-arch`；restart 後 cmdline 仍無 `--peer`，`/api/status` 仍有 `build-arch`。
+- 實機 18632：`--no-peers` 啟動 0 個 peer；restart 保留 `--no-peers`，peer 數仍為 0。
+- UI 檢查 10 項通過：以設定檔啟動（未傳 `--peer`）仍顯示 `build-arch` 卡片；證據 `data/runs/20261203T215320Z-dashboard-ui/`。
+
 ## 2026.12.4 監看快照寫入失敗不終止監看
 
 **類型**: 修正 · **檔案**: `scripts/openbuildnet_peer.py`、`Testing/unit/test_peer_resources.py`

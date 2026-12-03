@@ -148,7 +148,10 @@ restart_dashboard    </h1>
     </div>
     <a class="headerlink" href="#parse_options"></a>
     
-            <div class="docstring"><p>從既有 process 的命令列取出 --host、--token 與 --peer。</p>
+            <div class="docstring"><p>從既有 process 取出 --host、--token、--config 與 --no-peers。</p>
+
+<p>不沿用 --peer：節點清單以 config/dashboard.toml 為準，避免舊的
+臨時別名覆寫設定。</p>
 </div>
 
 
@@ -172,7 +175,7 @@ restart_dashboard    </h1>
                     <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">start_arguments</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">port</span>, </span><span class="param"><span class="n">host</span>, </span><span class="param"><span class="n">peers</span></span><span class="return-annotation">):</span></span>
+        <span class="name">start_arguments</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">port</span>, </span><span class="param"><span class="n">host</span>, </span><span class="param"><span class="n">peers</span>, </span><span class="param"><span class="n">no_peers</span><span class="o">=</span><span class="kc">False</span>, </span><span class="param"><span class="n">config</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
 
         
     </div>
@@ -187,7 +190,7 @@ restart_dashboard    </h1>
                     <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">restart</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">port</span>, </span><span class="param"><span class="n">host</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="n">peers</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="n">token</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
+        <span class="name">restart</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">port</span>, </span><span class="param"><span class="n">host</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="n">peers</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="n">no_peers</span><span class="o">=</span><span class="kc">False</span>, </span><span class="param"><span class="n">token</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="n">config</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
 
         
     </div>
@@ -196,19 +199,21 @@ restart_dashboard    </h1>
             <div class="docstring"><p>停止既有 dashboard，回傳新 process 的啟動設定。</p>
 
 <p>Why: 重啟後由呼叫端在同一個終端前景啟動 dashboard，Ctrl+C 與輸出
-都能直接操作；不建立沒有 terminal 的分離 process。</p>
+都能直接操作；節點預設由 dashboard 讀取設定檔，不沿用舊 --peer。</p>
 
 <p>Args:
     port: 監聽與重啟的連接埠。
     host: 覆寫綁定位址；省略時沿用既有 process 的參數。
-    peers: 覆寫 SSH 別名；省略時沿用既有 process 的參數。
-    token: 覆寫 LAN token；省略時沿用既有參數或環境變數。</p>
+    peers: 明確覆寫設定檔的別名；省略時讀取設定檔。
+    no_peers: 只顯示本機；沿用既有 process 的旗標。
+    token: 覆寫 LAN token；省略時沿用既有參數或環境變數。
+    config: 設定檔路徑；省略時沿用既有 process 的 --config。</p>
 
 <p>Returns:
-    {'host': ..., 'peers': [...], 'token': ...} 供 exec 使用。</p>
+    {'host': ..., 'peers': [...], 'no_peers': ..., 'token': ..., 'config': ...}。</p>
 
 <p>Raises:
-    SystemExit: 連接埠由其他程式占用，或停止後仍未釋放。</p>
+    SystemExit: 參數衝突、連接埠由其他程式占用，或停止後仍未釋放。</p>
 </div>
 
 

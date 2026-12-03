@@ -14,17 +14,17 @@
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/dashboard.py",
-      "args": ["--port", "18620"],
+      "args": ["--port", "18620", "--no-peers"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": true
     },
     {
-      "name": "OpenBuildNet: Dashboard（含 SSH worker）",
+      "name": "OpenBuildNet: Dashboard（節點設定）",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/dashboard.py",
-      "args": ["--port", "18620", "--peer", "${input:peerAlias}"],
+      "args": ["--port", "18620"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": true

@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 from typing import Any, TypedDict
 from urllib.parse import parse_qs, urlparse
 
@@ -35,6 +36,9 @@ TOKEN_ENV = 'OPENBUILDNET_DASHBOARD_TOKEN'
 """LAN 存取共用的單一 token 環境變數。"""
 
 _TOKEN_FILE = ROOT / 'data' / 'dashboard-token'  # LAN token；Git 忽略的本機檔案。
+
+CONFIG = ROOT / 'config' / 'dashboard.toml'
+"""預設的節點設定檔；`peers` 列出 SSH 管理別名。"""
 
 SAMPLE_SECONDS = 15
 """worker 診斷的取樣週期；前端依 next_check_at 顯示下次取樣時間。"""
@@ -182,6 +186,53 @@ def load_or_create_token(path=_TOKEN_FILE):
     with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
         stream.write(token + '\n')
     return token
+
+
+def load_peers(path=CONFIG):
+    """讀取設定檔中的 SSH 別名。
+
+    Args:
+        path: TOML 設定檔；`peers` 必須是字串陣列。
+
+    Returns:
+        別名清單；檔案不存在時為空。
+
+    Raises:
+        OSError: 檔案存在但無法讀取。
+        ValueError: `peers` 型別錯誤或 TOML 無法解析。"""
+    path = Path(path)
+    if not path.exists():
+        return []
+    data = tomllib.loads(path.read_text(encoding='utf-8'))
+    peers = data.get('peers', [])
+    if not isinstance(peers, list) or any(not isinstance(peer, str) for peer in peers):
+        raise ValueError('peers 必須是字串陣列')
+    return peers
+
+
+def _display_path(path):
+    """盡量以專案相對路徑顯示設定檔位置。"""
+    try:
+        return str(Path(path).relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def resolve_peers(cli_peers=None, no_peers=False, config=CONFIG):
+    """決定本次監控的 SSH 別名；CLI 明確指定時覆寫設定檔。
+
+    Args:
+        cli_peers: `--peer` 提供的別名；None 表示未指定。
+        no_peers: 是否只顯示本機。
+        config: 設定檔路徑。
+
+    Returns:
+        (別名清單, 來源說明)。"""
+    if no_peers:
+        return [], '--no-peers'
+    if cli_peers is not None:
+        return list(cli_peers), '--peer'
+    return load_peers(config), _display_path(config)
 
 
 def write_token(token, path=_TOKEN_FILE):
@@ -570,10 +621,20 @@ def main():
     parser.add_argument('--host', default='127.0.0.1', help='綁定位址；非 loopback 需 token')
     parser.add_argument('--token', default=os.environ.get(TOKEN_ENV),
                         help=f'LAN 存取 token；預設讀 {TOKEN_ENV}')
-    parser.add_argument('--peer', action='append', default=[], help='既有 SSH 管理別名，可重複')
+    parser.add_argument('--config', default=str(CONFIG),
+                        help='節點設定檔；預設 config/dashboard.toml')
+    parser.add_argument('--peer', action='append', default=None,
+                        help='覆寫設定檔的 SSH 管理別名，可重複')
+    parser.add_argument('--no-peers', action='store_true', help='忽略設定檔節點，只顯示本機')
     args = parser.parse_args()
-    if any(not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*', peer) for peer in args.peer):
-        parser.error('invalid SSH alias')
+    if args.peer is not None and args.no_peers:
+        parser.error('--peer 與 --no-peers 不能同時使用')
+    try:
+        peers, peer_source = resolve_peers(args.peer, args.no_peers, args.config)
+    except (OSError, ValueError) as error:
+        parser.error(f'無法讀取節點設定 {args.config}：{error}')
+    if any(not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*', peer) for peer in peers):
+        parser.error(f'invalid SSH alias（來源：{peer_source}）')
     lan = args.host not in LOOPBACK_HOSTS
     token_managed = False
     if lan and not args.token:
@@ -595,10 +656,11 @@ def main():
     host = display_host(args.host)
     server.base_url = f'http://{host}:{server.server_port}'
     server.lan_url = f'{server.base_url}/?token={args.token}' if lan else None
-    server.monitor = Monitor(args.peer, server.server_port, host, lan)
+    server.monitor = Monitor(peers, server.server_port, host, lan)
     threading.Thread(target=server.monitor.run, daemon=True).start()
     suffix = '（LAN 存取需 token）' if lan else ''
     print(f'OpenBuildNet dashboard: http://{host}:{server.server_port}{suffix}', flush=True)
+    print(f'節點：{", ".join(peers) if peers else "未設定"}（{peer_source}）', flush=True)
     if lan:
         print(f'LAN 首次開啟：{server.lan_url}', flush=True)
     try:

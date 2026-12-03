@@ -104,6 +104,31 @@ class DashboardTests(unittest.TestCase):
                 token = dashboard.load_or_create_token(path)
         self.assertEqual(token, 'custom-token')
 
+    def test_load_peers_reads_config_and_missing_is_empty(self):
+        """設定檔 peers 決定節點；缺少檔案時回空清單。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'dashboard.toml'
+            path.write_text('peers = ["a", "b"]\n', encoding='utf-8')
+            self.assertEqual(dashboard.load_peers(path), ['a', 'b'])
+            self.assertEqual(dashboard.load_peers(Path(temporary) / 'missing.toml'), [])
+
+    def test_load_peers_rejects_invalid_shape(self):
+        """peers 型別錯誤時明確失敗，不把它當成空清單。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'dashboard.toml'
+            path.write_text('peers = "a"\n', encoding='utf-8')
+            with self.assertRaises(ValueError):
+                dashboard.load_peers(path)
+
+    def test_resolve_peers_has_explicit_precedence(self):
+        """--no-peers 與 --peer 的優先序明確，不隱性合併設定檔。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'dashboard.toml'
+            path.write_text('peers = ["from-config"]\n', encoding='utf-8')
+            self.assertEqual(dashboard.resolve_peers(None, False, path)[0], ['from-config'])
+            self.assertEqual(dashboard.resolve_peers(['from-cli'], False, path)[0], ['from-cli'])
+            self.assertEqual(dashboard.resolve_peers(None, True, path)[0], [])
+
     def test_write_token_replaces_file_atomically(self):
         """重新產生時以完整內容替換檔案，不留下半寫入狀態。"""
         with tempfile.TemporaryDirectory() as temporary:
