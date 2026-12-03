@@ -24,7 +24,16 @@ CLI 送出 `{"operation":"diagnostics"}`。以下為 Arch 實測回覆節錄。
 }
 ```
 
-欄位與型別由程式註釋生成，見 [DiagnosticsReply](../reference/api/openbuildnet_peer.html#DiagnosticsReply)。這頁只記錄操作上的判讀：
+較新版本的接收端另會回報程式版本：
+
+```json
+"worker_version": {"commit": "9dbbeeb…", "dirty": false,
+                   "built_at": "2026-12-03T…", "source": "bundle"}
+```
+
+部署時讀取打包根目錄的 `version.json`；直接從 git 目錄執行時會查詢目前的 commit。`python scripts/openbuildnet_peer.py status <peer>` 會用 `capabilities` 比對本機與 worker；commit 不同、worker 未回報或本機 scripts／schemas 有未提交變更時回傳 1。
+
+欄位與型別由程式註釋生成，見 [DiagnosticsReply](../reference/api/openbuildnet_peer.html#DiagnosticsReply) 與 [WorkerVersion](../reference/api/version_info.html#WorkerVersion)。這頁只記錄操作上的判讀：
 
 - 派工前讀 `admission.accepting` 與 `admission.reason`。即使 `available` 有名額，資源保留線或配額仍可能阻止接單；提交時 worker 會在鎖內重新判定。
 - `busy` 表示接單鎖被占用。

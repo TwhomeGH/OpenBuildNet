@@ -6,8 +6,10 @@ const date = value => value ? new Date(value).toLocaleString('zh-TW', {hour12:fa
 const bytes = value => typeof value === 'number' ? `${(value / 1024 ** 3).toFixed(2)} GiB` : '未知';
 const STATUS_MS = 3000; // 設備狀態只讀記憶體快照，比任務索引更頻繁同步。
 const clock = value => value ? new Date(value).toLocaleTimeString('zh-TW',{hour12:false}) : '尚無讀值';
-function relative(value, zero='現在') { if(!value) return '—'; const seconds=Math.round((new Date(value)-Date.now())/1000); return seconds>0 ? `${seconds} 秒後` : zero; }
-function countdown(value, zero) { const span=el('span'); span.dataset.countdown=value; span.dataset.zero=zero||'現在'; span.textContent=relative(value,span.dataset.zero); return span; }
+const shortVersion = version => version?.commit ? `${version.commit.slice(0,7)}${version.dirty?' · dirty':''}` : '未知';
+const versionNote = version => version?.commit ? `${shortVersion(version)}（${version.source||'unknown'}）` : '未知（後端未回報）';
+function relative(value, zero='即將') { if(!value) return '—'; const seconds=Math.round((new Date(value)-Date.now())/1000); return seconds>0 ? `${seconds} 秒後` : zero; }
+function countdown(value, zero) { const span=el('span'); span.dataset.countdown=value; span.dataset.zero=zero||'即將'; span.textContent=relative(value,span.dataset.zero); return span; }
 function tickCountdowns() { for(const node of document.querySelectorAll('[data-countdown]')) node.textContent=relative(node.dataset.countdown,node.dataset.zero); }
 function el(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if(className) node.className=className; return node; }
 function badge(status) { const [label, tone] = statuses[status] || ['? 狀態未知', '']; return el('span', label, `badge ${tone}`); }
@@ -59,11 +61,12 @@ function renderDetail(task) {
 function metric(label, value, percent) { const box=el('div',undefined,'metric');const line=el('div',undefined,'metric-label');line.append(el('span',label),el('span',value));box.append(line);if(Number.isFinite(percent)){const bar=el('progress');bar.max=100;bar.value=Math.min(100,Math.max(0,percent));bar.setAttribute('aria-label',label);box.append(bar);}return box; }
 function renderNodes(snapshot) {
   if(snapshot.sample_seconds)$('#cadence').textContent=`設備狀態每 ${STATUS_MS/1000} 秒同步 · worker 每 ${snapshot.sample_seconds} 秒取樣 · 僅涵蓋已索引資料`;
+  const localVersion=snapshot.local_version;
   // 狀態每 3 秒重繪，保留已展開的診斷面板，避免使用者閱讀時被收合。
   const expanded=new Set([...document.querySelectorAll('#nodes .node')].filter(card=>card.querySelector('details[open]')).map(card=>card.querySelector('h2').textContent));
   const nodes=$('#nodes'); nodes.replaceChildren();const local=snapshot.local, card=el('section',undefined,'panel node');
   const head=el('div',undefined,'node-header');head.append(el('h2',local?.name||'本機設備'),el('span','本機 Windows / 主機','badge'));card.append(head);
-  if(local){const stale=Date.now()-new Date(local.measured_at)>20000;card.append(el('p',`${stale?'讀值已過期 · ':''}${date(local.measured_at)}`,'muted'),metric('CPU',`${local.cpu_percent}%`,local.cpu_percent),metric('可用 RAM',`${bytes(local.memory_available)} / ${bytes(local.memory_total)}`,100*(1-local.memory_available/local.memory_total)),metric('專案磁碟剩餘',`${bytes(local.disk_free)} / ${bytes(local.disk_total)}`,100*(1-local.disk_free/local.disk_total)),el('p',`${local.source} · CPU 取樣 ${local.interval_seconds} 秒\nGPU、溫度：尚未接入；不以 0 代替未知。`,'muted'));}else card.append(el('p','等待本機取樣。','muted'));nodes.append(card);
+  if(local){const stale=Date.now()-new Date(local.measured_at)>20000;card.append(el('p',`${stale?'讀值已過期 · ':''}${date(local.measured_at)}`,'muted'),metric('CPU',`${local.cpu_percent}%`,local.cpu_percent),metric('可用 RAM',`${bytes(local.memory_available)} / ${bytes(local.memory_total)}`,100*(1-local.memory_available/local.memory_total)),metric('專案磁碟剩餘',`${bytes(local.disk_free)} / ${bytes(local.disk_total)}`,100*(1-local.disk_free/local.disk_total)),el('p',`${local.source} · CPU 取樣 ${local.interval_seconds} 秒 · 本機版本 ${shortVersion(localVersion)}`,'muted'),el('p','GPU、溫度：尚未接入；不以 0 代替未知。','muted'));}else card.append(el('p','等待本機取樣。','muted'));nodes.append(card);
   for(const [peer, node] of Object.entries(snapshot.peers)) {
     const card=el('section',undefined,'panel node'), head=el('div',undefined,'node-header');
     const pending=!node.checked_at, stale=!pending&&(node.state!=='online'||Date.now()-new Date(node.last_success)>30000);
@@ -79,7 +82,7 @@ function renderNodes(snapshot) {
     card.append(el('p',`最後有效：${date(node.last_success)}`,'muted'));
     if(node.error)card.append(el('p',node.error,'callout'));
     const data=node.data;
-    if(data){const facts=el('div',undefined,'facts');facts.append(fact('接單',stale?'未知（下列為最後有效讀值）':data.admission.accepting?'可接單':'暫停接單'),fact('原因',data.admission.reason||'無'),fact(stale?'名額（最後讀值）':'可用名額',data.available),fact('執行中任務',data.active_task?.task_id||'未回報活動任務'));card.append(facts); const memory=data.resources?.memory;card.append(metric('可用 RAM',bytes(memory?.available_bytes)));for(const [scope,pool] of Object.entries(data.resource_pools||{})){card.append(el('h3',pool.resources.join(' / ')),el('p',`有效可派工容量 ${bytes(pool.effective_available_bytes)} · 已保留 ${bytes(pool.reserved_bytes)}`,'muted'));} const raw=el('details');raw.open=expanded.has(peer);raw.append(el('summary','完整 worker 診斷'),el('pre',JSON.stringify(data,null,2)));card.append(raw);}else card.append(el('p','尚未取得 worker 診斷。','muted'));nodes.append(card);
+    if(data){const facts=el('div',undefined,'facts');facts.append(fact('接單',stale?'未知（下列為最後有效讀值）':data.admission.accepting?'可接單':'暫停接單'),fact('原因',data.admission.reason||'無'),fact(stale?'名額（最後讀值）':'可用名額',data.available),fact('執行中任務',data.active_task?.task_id||'未回報活動任務'));card.append(facts); const workerVersion=data.worker_version;card.append(el('p',`worker 版本 ${versionNote(workerVersion)}`,'muted'));if(!workerVersion?.commit)card.append(el('p','worker 未回報版本；可能是尚未更新到支援版本回報的後端。','callout'));else if(localVersion?.commit&&workerVersion.commit!==localVersion.commit)card.append(el('p',`版本與本機不同：本機 ${shortVersion(localVersion)}，worker ${shortVersion(workerVersion)}。`,'callout'));else if(localVersion?.dirty)card.append(el('p','commit 相同，但本機有未提交的 scripts／schemas 變更；worker 未必包含。','callout'));const memory=data.resources?.memory;card.append(metric('可用 RAM',bytes(memory?.available_bytes)));for(const [scope,pool] of Object.entries(data.resource_pools||{})){card.append(el('h3',pool.resources.join(' / ')),el('p',`有效可派工容量 ${bytes(pool.effective_available_bytes)} · 已保留 ${bytes(pool.reserved_bytes)}`,'muted'));} const raw=el('details');raw.open=expanded.has(peer);raw.append(el('summary','完整 worker 診斷'),el('pre',JSON.stringify(data,null,2)));card.append(raw);}else card.append(el('p','尚未取得 worker 診斷。','muted'));nodes.append(card);
   }
   if(!Object.keys(snapshot.peers).length)nodes.append(el('p','未設定遠端節點；啟動時加入 --peer build-arch。','callout'));
 }

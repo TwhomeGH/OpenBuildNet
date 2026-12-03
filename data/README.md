@@ -6,8 +6,9 @@
 
 ## 現有成果入口
 
-- [設備監控取樣狀態驗收](runs/20261203T110219Z-dashboard-ui/README.md)
-  - [頁面截圖](runs/20261203T110219Z-dashboard-ui/screenshot.png)
+- [設備監控取樣與版本顯示驗收](runs/20261203T114336Z-dashboard-ui/README.md)
+  - [頁面截圖](runs/20261203T114336Z-dashboard-ui/screenshot.png)
+- [worker 封裝批次（含 version.json）](runs/20261203T114400Z-worker-bundle/payload/version.json)
 - [單節點 smoke 輸出](runs/20261203T111641Z-single-node-success-dca792bd/result.txt)
 - [串流運鏡與編碼批次](runs/openbuildnet-clip-20261203/acceptance.json)
   - [Arch S20 成片](runs/openbuildnet-clip-20261203/render1-arch/clip.mp4)
@@ -25,6 +26,7 @@
 
 三支 `examples/accept_*.py` 驗收腳本預設建立 `runs/<UTC時間>-<類型>/`，啟動時印出絕對路徑。
 `Testing/integration/Test-SingleNodeDocker.ps1` 預設把 `input.txt`、`build.log`、`result.txt` 寫到 `data/runs/<UTC>-single-node-<案例>-<id>/`；統一測試入口以 `-OutputRoot` 指向暫存目錄，結束後清除，不留在系統暫存。
+`scripts/Send-ArchDevelopmentSnapshot.ps1` 每次上傳保留 `data/runs/<UTC>-worker-bundle/`，內含 `payload/`、`payload/version.json` 與上傳用的壓縮檔，供部署後比對版本及日後回滾。
 qa.frame 可用 `--output` 指定新目錄；qa.sequence 與 clip 保留可選的最後一個輸出目錄參數。
 明確指定的驗收目錄必須不存在，不會清空或覆寫舊批次。
 

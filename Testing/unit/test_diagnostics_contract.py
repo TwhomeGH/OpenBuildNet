@@ -23,7 +23,19 @@ class DiagnosticsContractTests(unittest.TestCase):
         self.assertEqual(set(reply), set(peer.DiagnosticsReply.__annotations__))
         self.assertEqual(set(reply['admission']), set(peer.Admission.__annotations__))
         self.assertEqual(set(reply['workspace_policy']), set(peer.WorkspacePolicy.__annotations__))
+        self.assertEqual(set(reply['worker_version']), set(peer.WorkerVersion.__annotations__))
         json.dumps(reply)
+
+    def test_capabilities_reports_version_without_resources(self):
+        """capabilities 較便宜，仍需回報版本供 status 比對。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            with (
+                patch.object(openbuildnet, 'STATE', Path(temporary)),
+                patch.object(openbuildnet, 'docker', return_value=SimpleNamespace(stdout='linux/amd64')),
+            ):
+                reply = peer._receive({'operation': 'capabilities'})
+        self.assertEqual(set(reply['worker_version']), set(peer.WorkerVersion.__annotations__))
+        self.assertNotIn('resources', reply)
 
     def test_active_task_documents_cleanup_field(self):
         """cleanup_error 只在清理失敗時出現，仍是契約的一部分。"""

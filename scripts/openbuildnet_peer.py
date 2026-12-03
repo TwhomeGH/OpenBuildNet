@@ -19,6 +19,7 @@ from typing import Any, TypedDict
 import uuid
 
 import openbuildnet
+from version_info import WorkerVersion, read_version
 from worker_events import LinuxResourceEvents
 
 MAX_REQUEST = 1024 * 1024
@@ -542,6 +543,9 @@ class DiagnosticsReply(TypedDict):
     active_task: ActiveTask | None
     """目前保留的任務；沒有時為 None。"""
 
+    worker_version: WorkerVersion
+    """接收端程式版本；部署時讀 version.json，開發目錄則由 git 推導。"""
+
 
 def _receive(request, *, before_accept=None):
     """依接收端容量政策處理一筆請求。
@@ -598,7 +602,8 @@ def _receive(request, *, before_accept=None):
                 active_path.unlink()
 
         if operation in ("capabilities", "diagnostics"):
-            response = {"platform": platform, "image": openbuildnet.IMAGE, "available": available}
+            response = {"platform": platform, "image": openbuildnet.IMAGE, "available": available,
+                        "worker_version": read_version(Path(__file__).resolve().parent)}
             if operation == "diagnostics":
                 response["workspace_policy"] = {"path": "/tmp", "backend": "tmpfs",
                                                 "limit_bytes": openbuildnet.WORKSPACE_BYTES,
@@ -709,6 +714,42 @@ def _exchange(peer, request):
     return json.loads(reply.stdout)
 
 
+def _describe_version(version):
+    """將版本資訊轉成單行描述；缺欄位時標示未知。"""
+    version = version or {}
+    commit = version.get('commit')
+    if not commit:
+        return '版本未知（後端未回報）'
+    flags = [version.get('source') or 'unknown']
+    if version.get('dirty'):
+        flags.append('dirty')
+    return f'{commit[:7]}（{" · ".join(flags)}）'
+
+
+def version_status(local, remote):
+    """比對本機與 worker 版本，回傳 (是否一致, 說明)。
+
+    Args:
+        local: 本機 scripts 的版本資訊。
+        remote: worker 回報的 worker_version。
+
+    Returns:
+        (True, 一致說明) 或 (False, 需更新或無法判定的原因)。"""
+    local_commit = (local or {}).get('commit')
+    remote_commit = (remote or {}).get('commit')
+    if not remote_commit:
+        return False, 'worker 未回報版本，可能是尚未更新到支援版本回報的後端。'
+    if not local_commit:
+        return False, '本機不是 git 工作樹，無法比對版本。'
+    if local_commit != remote_commit:
+        return False, f'版本不同：本機 {local_commit[:7]}，worker {remote_commit[:7]}。'
+    if remote.get('dirty'):
+        return False, f'worker 版本 {remote_commit[:7]} 含未提交變更。'
+    if local.get('dirty'):
+        return False, f'commit 相同（{local_commit[:7]}），但本機有未提交的 scripts／schemas 變更。'
+    return True, f'版本一致：{local_commit[:7]}。'
+
+
 def _save(reply, output):
     """在新的本機目錄保存對端日誌、產物與結果，供後續查閱。"""
     result = reply["result"]
@@ -735,6 +776,7 @@ def main():
     receive.add_argument("--schema-directory", type=Path)
     commands.add_parser("capabilities").add_argument("peer")
     commands.add_parser("diagnostics").add_argument("peer")
+    commands.add_parser("status").add_argument("peer")
     commands.add_parser("monitor")
     submit = commands.add_parser("submit")
     submit.add_argument("peer")
@@ -781,6 +823,14 @@ def main():
         else:
             if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@-]*", args.peer):
                 raise ValueError("expected an SSH host alias or user@host")
+            if args.action == "status":
+                reply = _exchange(args.peer, {"operation": "capabilities"})
+                local = read_version(Path(__file__).resolve().parent)
+                consistent, message = version_status(local, reply.get("worker_version"))
+                print(f'本機 {_describe_version(local)}')
+                print(f'worker {_describe_version(reply.get("worker_version"))}')
+                print(message)
+                return int(not consistent)
             request = {"operation": args.action}
             if args.action in ("submit", "invoke"):
                 if args.output is None:

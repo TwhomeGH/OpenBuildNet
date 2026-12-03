@@ -66,6 +66,9 @@ function summary({ url, output, checks, observations }) {
     record('頁尾揭露取樣週期', /worker 每 \d+ 秒取樣/.test(cadence), cadence);
     record('每個 worker 都有取樣狀態', peers.length > 0 &&
       peers.every(text => /下次取樣|取樣失敗|取樣中|等待首次取樣/.test(text)), `${peers.length} 張卡片`);
+    record('worker 卡片顯示版本', peers.length > 0 &&
+      peers.every(text => /worker 版本/.test(text)), `${peers.length} 張卡片`);
+    record('本機卡片顯示版本', /本機版本/.test(cards[0] || ''), '本機版本列');
 
     const countdown = page.locator('#nodes .node [data-countdown]').first();
     let before = null;

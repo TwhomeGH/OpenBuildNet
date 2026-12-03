@@ -132,8 +132,14 @@
                         <li>
                                 <a class="variable" href="#DiagnosticsReply.active_task">active_task</a>
                         </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.worker_version">worker_version</a>
+                        </li>
                 </ul>
 
+            </li>
+            <li>
+                    <a class="function" href="#version_status">version_status</a>
             </li>
             <li>
                     <a class="function" href="#main">main</a>
@@ -573,6 +579,41 @@ openbuildnet_peer    </h1>
 
 
                             </div>
+                            <div id="DiagnosticsReply.worker_version" class="classattr">
+                                <div class="attr variable">
+            <span class="name">worker_version</span><span class="annotation">: <a href="version_info.html#WorkerVersion">version_info.WorkerVersion</a></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.worker_version"></a>
+    
+            <div class="docstring"><p>接收端程式版本；部署時讀 version.json，開發目錄則由 git 推導。</p>
+</div>
+
+
+                            </div>
+                </section>
+                <section id="version_status">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">version_status</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">local</span>, </span><span class="param"><span class="n">remote</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#version_status"></a>
+    
+            <div class="docstring"><p>比對本機與 worker 版本，回傳 (是否一致, 說明)。</p>
+
+<p>Args:
+    local: 本機 scripts 的版本資訊。
+    remote: worker 回報的 worker_version。</p>
+
+<p>Returns:
+    (True, 一致說明) 或 (False, 需更新或無法判定的原因)。</p>
+</div>
+
+
                 </section>
                 <section id="main">
                     <div class="attr function">

@@ -57,7 +57,7 @@ ssh build-arch 'hostname; python --version; docker info'
 .\scripts\Send-ArchDevelopmentSnapshot.ps1
 ```
 
-Docker 尚未就緒時，使用 `-UploadOnly` 先驗證上傳與解包。若尚未設定 `build-arch`，先在 Arch 終端執行 `whoami` 確認帳號，再用 `ip -br -4 address` 查詢 IPv4。選擇和 Windows 連到同一區網的 Wi-Fi 或有線介面。例如輸出為 `192.168.0.103/24`，SSH 位址只填 `192.168.0.103`。
+只驗證封裝內容時使用 `-PackageOnly`，不連線遠端。Docker 尚未就緒時，使用 `-UploadOnly` 先驗證上傳與解包。若尚未設定 `build-arch`，先在 Arch 終端執行 `whoami` 確認帳號，再用 `ip -br -4 address` 查詢 IPv4。選擇和 Windows 連到同一區網的 Wi-Fi 或有線介面。例如輸出為 `192.168.0.103/24`，SSH 位址只填 `192.168.0.103`。
 
 回到 Windows PowerShell 執行以下範例，將 `user332` 和 `192.168.0.103` 換成自己的 Arch 帳號與區網 IPv4。
 
@@ -65,7 +65,7 @@ Docker 尚未就緒時，使用 `-UploadOnly` 先驗證上傳與解包。若尚�
 .\scripts\Send-ArchDevelopmentSnapshot.ps1 -UploadOnly -SshHost user332@192.168.0.103
 ```
 
-命令會印出遠端目錄，測試輸出直接回到 Windows。封裝檔保留在 Windows 暫存目錄與 Arch 登入帳號的家目錄。筆電需要保持開機與連網。腳本若連不上 Docker，先透過 SSH 確認 `id -nG` 包含 `docker`，以及 `systemctl is-active docker` 回傳 `active`。
+命令會印出遠端目錄，測試輸出直接回到 Windows。封裝批次保留在 `data/runs/<UTC>-worker-bundle/`，含 `payload/version.json` 與壓縮檔；Arch 端解壓在登入帳號的家目錄。筆電需要保持開機與連網。腳本若連不上 Docker，先透過 SSH 確認 `id -nG` 包含 `docker`，以及 `systemctl is-active docker` 回傳 `active`。
 
 ## 合蓋、睡眠與休眠
 
@@ -125,7 +125,8 @@ Intel MacBook Pro 2014 可在啟動時按住 **Option（⌥）** 進入 Apple �
 
 ```bash
 mkdir -p ~/.local/bin ~/.local/share/openbuildnet
-install -m 600 scripts/openbuildnet.py scripts/openbuildnet_peer.py scripts/worker_events.py scripts/bounded_process.py ~/.local/share/openbuildnet/
+install -m 600 scripts/openbuildnet.py scripts/openbuildnet_peer.py scripts/worker_events.py scripts/bounded_process.py scripts/version_info.py ~/.local/share/openbuildnet/
+install -m 600 version.json ~/.local/share/openbuildnet/
 cat > ~/.local/bin/openbuildnet-peer <<'EOF'
 #!/bin/sh
 exec python "$HOME/.local/share/openbuildnet/openbuildnet_peer.py" "$@"
@@ -133,7 +134,13 @@ EOF
 chmod 700 ~/.local/bin/openbuildnet-peer
 ```
 
-之後更新接收端時，在新的遠端版本目錄重新執行上面的 `install` 指令。回到 Windows 查詢能力，再依回報的平台提交範例。其他操作見[開發手冊](Development.md#雙節點協作)。
+之後更新接收端時，在新的遠端版本目錄重新執行上面的 `install` 指令。接收端會從 `version.json` 回報 `worker_version`；回到 Windows 用 `status` 比對，未回報版本、commit 不同或本機 scripts／schemas 有未提交變更時回傳 1。
+
+```powershell
+python scripts/openbuildnet_peer.py status build-arch
+```
+
+版本一致後再查詢能力，並依回報的平台提交範例。其他操作見[開發手冊](Development.md#雙節點協作)。
 
 ```powershell
 python scripts/openbuildnet_peer.py capabilities build-arch
@@ -163,7 +170,7 @@ systemctl --user status openbuildnet-monitor.service --no-pager
 新入口使用獨立 SSH 金鑰，在 authorized_keys 的強制命令中綁定 caller_id，並引用接收端私有政策檔。先從 Arch 的專案版本目錄安裝授權程式及 Schema。
 
 ```bash
-install -m 600 scripts/authorized_receiver.py scripts/build_authorization.py scripts/contract_validation.py ~/.local/share/openbuildnet/
+install -m 600 scripts/authorized_receiver.py scripts/build_authorization.py scripts/contract_validation.py scripts/version_info.py ~/.local/share/openbuildnet/
 mkdir -p ~/.local/share/openbuildnet/schemas
 install -m 600 schemas/*.schema.json ~/.local/share/openbuildnet/schemas/
 python -m venv ~/.local/share/openbuildnet/contracts-venv

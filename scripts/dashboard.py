@@ -17,6 +17,7 @@ import psutil
 import openbuildnet
 from openbuildnet_peer import RECEIVE_COMMAND
 from dashboard_data import TaskIndex
+from version_info import WorkerVersion, read_version
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -71,6 +72,9 @@ class StatusSnapshot(TypedDict):
     peers: dict[str, PeerStatus]
     """以 SSH 別名為鍵的 worker 狀態。"""
 
+    local_version: WorkerVersion
+    """本機 dashboard 讀取的程式版本，用來與 worker 回報值比對。"""
+
 
 def peer_diagnostics(peer):
     """向既有 SSH 別名查詢 worker 診斷，回傳已驗證的 JSON 物件。
@@ -105,6 +109,7 @@ class Monitor:
         self.lock = threading.Lock()
         self.snapshot: StatusSnapshot = {
             'sample_seconds': SAMPLE_SECONDS,
+            'local_version': read_version(ROOT / 'scripts'),
             'local': None,
             'peers': {peer: {'state': 'pending', 'checking': False, 'checked_at': None,
                              'next_check_at': None, 'last_success': None, 'failures': 0,

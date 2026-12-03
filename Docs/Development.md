@@ -140,6 +140,8 @@ python scripts/openbuildnet_peer.py submit build-node-b examples/single-node-tas
 
 `--platform` 使用目標節點回報的值。每個接收端提供一個遠端執行名額，滿載或平台與映像標籤不符時拒絕派工。接受的任務同步回傳狀態、退出碼、日誌及指定產物，並在提交端目前目錄建立結果資料夾。可用 `--output` 指定既有資料夾。請求上限為 1 MiB，回傳日誌上限為 1 MiB，完整日誌留在執行節點。
 
+更新接收端後執行 `python scripts/openbuildnet_peer.py status build-arch` 比對版本；worker 未回報、commit 不同或本機 scripts／schemas 有未提交變更時回傳 1。
+
 驗收時先由 A 提交到 B，再由 B 提交到 A。每次核對本機收到的 `result.json`、日誌及產物，另以不相符的平台提交一次，確認節點拒絕。
 
 ### Worker 唯讀診斷

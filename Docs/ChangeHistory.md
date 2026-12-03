@@ -1,5 +1,25 @@
 # ChangeHistory
 
+## 2026.12.3 加入 worker 版本識別與 status 比對
+
+**類型**: 功能 · **檔案**: `scripts/version_info.py`、`scripts/openbuildnet_peer.py`、`scripts/dashboard.py`、`web/app.js`、`scripts/Send-ArchDevelopmentSnapshot.ps1`、`Docs/`、`Testing/`
+
+### 修改
+
+- 新增 `version_info.py`：部署目錄讀取 `version.json`，開發目錄回退到 git；未提交變更只看 `scripts`／`schemas`。
+- `capabilities` 與 `diagnostics` 回報 `worker_version`；`DiagnosticsReply` 新增欄位與公開的 `WorkerVersion` 型別。
+- CLI 新增 `status <peer>`，比對本機與 worker；commit 不同、worker 未回報或本機有未提交變更時回傳 1。
+- dashboard 顯示本機與 worker 版本；worker 未回報或 commit 不同時在卡片提示。
+- 快照腳本改在 `data/runs/<UTC>-worker-bundle/` 保留 payload 與 `version.json`，新增 `-PackageOnly` 只做本機封裝。
+- 安裝文件補上 `version_info.py`、`version.json` 與 `status` 用法。
+
+### 驗收
+
+- `status build-arch`：本機 `4a1dbae`（dirty）、worker 未回報版本，回傳 1；符合目前 Arch 仍是舊後端的狀態。
+- `-PackageOnly` 封裝：`payload/version.json` 記錄 commit、dirty 與建置時間，壓縮檔根目錄含 `version.json` 與 `scripts/version_info.py`。
+- dashboard 實測：`/api/status` 回報本機版本，worker 無版本時顯示「未回報版本」提示；UI 檢查 7 項通過。
+- `pytest Testing`：44 passed、1 skipped；pdoc 生成與 `--check` 一致。
+
 ## 2026.12.3 加入 VS Code 建置 API 參考工作
 
 **類型**: 工具 · **檔案**: `.vscode/tasks.json`、`Docs/Development.md`、`Docs/reference/README.md`
