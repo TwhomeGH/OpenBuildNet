@@ -15,7 +15,8 @@
 ### 驗收
 
 - 單元測試涵蓋多節點成功、單節點失敗隔離、dirty 中止、批次回滾與設定解析；全套 96 passed、1 skipped。
-- 實機批次部署另次記錄。
+- 實機 build-arch：部署前 `status --all` 為 FAIL（本機 a723e43、worker bbd7813，退出碼 1）；`deploy --all` 部署 release `a723e43feb88-159ee0dbac3b` 成功；部署後 status OK、第二次 deploy 略過；worker 的 version.json、manifest 與 nodes_config 均存在。
+- 證據：`data/runs/20261203T234437Z-batch-operations/`。
 
 ## 2026.12.4 本地時間標示
 
