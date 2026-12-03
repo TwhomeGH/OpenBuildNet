@@ -163,6 +163,8 @@ class RollbackTests(unittest.TestCase):
         self.assertIn('__ROLLED_BACK__', output)
         self.assertIn('legacy-', transport.scripts[0])
         self.assertIn('mv -T', transport.scripts[0])
+        self.assertIn('ln -sfn "$target"', transport.scripts[0])
+        self.assertNotIn('ln -sfn "releases/$target"', transport.scripts[0])
 
     def test_rollback_without_previous_release_fails(self):
         """沒有其他 release 時明確失敗，不切換。"""

@@ -253,7 +253,7 @@ for id in $(ls -1 "$base/releases" | grep -vEx 'current|current[.]tmp|legacy-.*'
   if [ "$id" != "$current" ]; then target="$id"; break; fi
 done
 [ -n "$target" ] || {{ echo "__NO_PREVIOUS__"; exit 1; }}
-ln -sfn "releases/$target" "$base/releases/current.tmp"
+ln -sfn "$target" "$base/releases/current.tmp"
 mv -T "$base/releases/current.tmp" "$base/releases/current"
 if systemctl --user is-enabled openbuildnet-monitor.service >/dev/null 2>&1; then
   systemctl --user restart openbuildnet-monitor.service
