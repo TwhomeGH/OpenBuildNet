@@ -14,6 +14,7 @@ import secrets
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from typing import Any, TypedDict
@@ -107,6 +108,12 @@ class ServerInfo(TypedDict):
     lan: bool
     """是否綁定非 loopback；LAN 存取需要 token。"""
 
+    lan_url: str | None
+    """LAN 首次連線網址（含 token）；只回給 loopback 請求，其他來源為 None。"""
+
+    token_managed: bool
+    """token 是否由 dashboard 的檔案管理；True 時頁面可重新產生。"""
+
 
 class StatusSnapshot(TypedDict):
     """唯讀頁面使用的本機與 worker 快照。"""
@@ -174,6 +181,51 @@ def load_or_create_token(path=_TOKEN_FILE):
         return path.read_text(encoding='utf-8').strip()
     with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
         stream.write(token + '\n')
+    return token
+
+
+def write_token(token, path=_TOKEN_FILE):
+    """以原子替換寫入 token 檔，避免讀取端看到半寫入內容。
+
+    Args:
+        token: 新的共享 token。
+        path: token 檔案位置。
+
+    Raises:
+        OSError: 目錄或檔案無法寫入。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(prefix='.dashboard-token.', dir=str(path.parent))
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+            stream.write(token + '\n')
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def rotate_token(server):
+    """產生新 token、寫入檔案並更新執行中的服務設定。
+
+    Why: 憑證輪替要立即讓其他裝置失效，不必重啟 dashboard；先寫檔成功
+    才切換記憶體中的值，避免檔案與實際接受的值不一致。
+
+    Args:
+        server: 具有 token、lan、token_managed、base_url 與 token_lock 的伺服器。
+
+    Returns:
+        新的 token 字串。
+
+    Raises:
+        OSError: token 檔無法寫入；此時舊 token 仍有效。"""
+    token = secrets.token_urlsafe(32)
+    write_token(token)
+    with server.token_lock:
+        server.token = token
+        server.lan_url = f'{server.base_url}/?token={token}' if server.lan else None
     return token
 
 
@@ -246,6 +298,8 @@ class Monitor:
                        'port': port or 0,
                        'host': host,
                        'lan': lan,
+                       'lan_url': None,
+                       'token_managed': False,
                        'python': sys.version.split()[0],
                        'executable': sys.executable,
                        'script': str(Path(__file__).resolve()),
@@ -328,6 +382,11 @@ class DashboardServer(ThreadingHTTPServer):
     index_lock: threading.Lock
     monitor: Monitor
     token: str | None = None
+    token_managed: bool = False
+    lan: bool = False
+    lan_url: str | None = None
+    base_url: str = ''
+    token_lock: threading.Lock
     allowed_hosts: set[str]
     trust_loopback: bool = True
 
@@ -384,7 +443,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     result = self.server.index.scan()
                 self.json_response(result)
             elif path == '/api/status':
-                self.json_response(self.server.monitor.read())
+                data = self.server.monitor.read()
+                loopback = self.server.trust_loopback and is_loopback(self.client_address[0])
+                # token 只回給 loopback：LAN 裝置不需要、也不該取得共享密鑰。
+                data['server'].update(
+                    lan_url=self.server.lan_url if loopback else None,
+                    token_managed=bool(loopback and self.server.token_managed),
+                )
+                self.json_response(data)
             elif match := re.fullmatch(r'/api/tasks/([0-9a-f]{32})(?:/files/([a-z]+))?', path):
                 task_id, key = match.groups()
                 with self.server.index_lock:
@@ -408,6 +474,39 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self.send_error(404)
         except (OSError, ValueError):
             self.send_error(404, 'File unavailable')
+
+    def do_POST(self):
+        """只允許 LAN token 輪替；其他寫入一律拒絕，維持唯讀服務邊界。"""
+        allowed = self.server.allowed_hosts
+        origin = self.headers.get('Origin')
+        if self.headers.get('Host') not in allowed or (origin and urlparse(origin).netloc not in allowed):
+            self.send_error(403)
+            return
+        if not self.authorized():
+            self.send_error(401, 'Unauthorized', '需要存取 token')
+            return
+        if urlparse(self.path).path != '/api/token/rotate':
+            self.send_error(404)
+            return
+        if not self.server.lan:
+            self.send_error(409, 'Conflict', 'loopback 模式不使用 token')
+            return
+        if not (self.server.token_managed and self.server.token):
+            self.send_error(409, 'Conflict', 'token 由 --token 或環境變數管理，無法從頁面重新產生')
+            return
+        length = int(self.headers.get('Content-Length') or 0)
+        if length:
+            self.rfile.read(min(length, 65536))
+        try:
+            token = rotate_token(self.server)
+        except OSError as error:
+            self.send_error(500, 'Token write failed', str(error))
+            return
+        body = json.dumps({'url': self.server.lan_url}, ensure_ascii=False).encode('utf-8')
+        self.headers_for(200, 'application/json; charset=utf-8', len(body))
+        self.send_header('Set-Cookie', f'obn_token={token}; HttpOnly; SameSite=Strict; Path=/')
+        self.end_headers()
+        self.wfile.write(body)
 
     def headers_for(self, code, content_type, length):
         """送出唯讀本機服務共用安全標頭。"""
@@ -476,26 +575,32 @@ def main():
     if any(not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*', peer) for peer in args.peer):
         parser.error('invalid SSH alias')
     lan = args.host not in LOOPBACK_HOSTS
+    token_managed = False
     if lan and not args.token:
         try:
             args.token = load_or_create_token()
         except OSError as error:
             parser.error(f'無法建立 dashboard token：{error}')
+        token_managed = True
         print(f'已自動產生 LAN token：{_TOKEN_FILE.relative_to(ROOT)}', flush=True)
     server = DashboardServer((args.host, args.port), DashboardHandler)
     server.token = args.token
+    server.token_managed = token_managed
+    server.lan = lan
+    server.token_lock = threading.Lock()
     server.allowed_hosts = allowed_hosts(args.host, server.server_port)
     server.index = TaskIndex([ROOT / 'data/runs', openbuildnet.STATE])
     server.index.scan()
     server.index_lock = threading.Lock()
     host = display_host(args.host)
+    server.base_url = f'http://{host}:{server.server_port}'
+    server.lan_url = f'{server.base_url}/?token={args.token}' if lan else None
     server.monitor = Monitor(args.peer, server.server_port, host, lan)
     threading.Thread(target=server.monitor.run, daemon=True).start()
     suffix = '（LAN 存取需 token）' if lan else ''
     print(f'OpenBuildNet dashboard: http://{host}:{server.server_port}{suffix}', flush=True)
     if lan:
-        print(f'LAN 首次開啟：http://{host}:{server.server_port}/?token={args.token}',
-              flush=True)
+        print(f'LAN 首次開啟：{server.lan_url}', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

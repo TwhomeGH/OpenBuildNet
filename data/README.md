@@ -10,6 +10,9 @@
   - [頁面截圖](runs/20261203T121125Z-dashboard-ui/screenshot.png)
   - [版本差異提示](runs/20261203T121105Z-dashboard-ui/README.md)
   - [LAN 存取與 token 驗收](runs/20261203T122712Z-dashboard-ui/README.md)
+  - [LAN 首次連線與 token 輪替](runs/20261203T212913Z-dashboard-lan/README.md)
+    - [主機頁面（token 已遮蔽）](runs/20261203T212913Z-dashboard-lan/host.png)
+    - [平板頁面](runs/20261203T212913Z-dashboard-lan/client.png)
 - [worker 封裝批次（含 version.json）](runs/20261203T114400Z-worker-bundle/payload/version.json)
 - [單節點 smoke 輸出](runs/20261203T111641Z-single-node-success-dca792bd/result.txt)
 - [串流運鏡與編碼批次](runs/openbuildnet-clip-20261203/acceptance.json)
@@ -29,7 +32,7 @@
 三支 `examples/accept_*.py` 驗收腳本預設建立 `runs/<UTC時間>-<類型>/`，啟動時印出絕對路徑。
 `Testing/integration/Test-SingleNodeDocker.ps1` 預設把 `input.txt`、`build.log`、`result.txt` 寫到 `data/runs/<UTC>-single-node-<案例>-<id>/`；統一測試入口以 `-OutputRoot` 指向暫存目錄，結束後清除，不留在系統暫存。
 `scripts/Send-ArchDevelopmentSnapshot.ps1` 每次上傳保留 `data/runs/<UTC>-worker-bundle/`，內含 `payload/`、`payload/version.json` 與上傳用的壓縮檔，供部署後比對版本及日後回滾。
-`data/dashboard-token` 是 LAN 存取的共享密鑰，首次以非 loopback 位址啟動 dashboard 時自動產生，由 Git 忽略；刪除後下次啟動會換新。
+`data/dashboard-token` 是 LAN 存取的共享密鑰，首次以非 loopback 位址啟動 dashboard 時自動產生，由 Git 忽略；刪除後下次啟動會換新。也可在 loopback 的「設備監控 → LAN 存取」面板重新產生，舊 cookie 立即失效。
 qa.frame 可用 `--output` 指定新目錄；qa.sequence 與 clip 保留可選的最後一個輸出目錄參數。
 明確指定的驗收目錄必須不存在，不會清空或覆寫舊批次。
 

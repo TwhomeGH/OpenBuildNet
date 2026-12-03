@@ -1,5 +1,37 @@
 # ChangeHistory
 
+## 2026.12.4 監看快照寫入失敗不終止監看
+
+**類型**: 修正 · **檔案**: `scripts/openbuildnet_peer.py`、`Testing/unit/test_peer_resources.py`
+
+### 修改
+
+- `_monitor_resources.record` 在原子發布快照遇到 `OSError`（Windows 讀取端暫時鎖住檔案）時記錄 `publish_error`，下一輪繼續嘗試，不再讓整個資源監看停止。
+- 新增測試：第二次寫入注入 `PermissionError`，確認後續仍會發布讀值並留下快照。
+
+### 驗收
+
+- 資源監看測試 10 passed、1 skipped；壓力測試 50 次 0 失敗。
+- 全套連續兩次 70 passed、1 skipped。
+
+## 2026.12.4 LAN 首次連線面板與 token 輪替
+
+**類型**: 功能 · **檔案**: `scripts/dashboard.py`、`web/app.js`、`web/style.css`、`Testing/unit/test_dashboard.py`、`Testing/ui/dashboard_lan_check.js`、`Testing/ui/README.md`、`Docs/Development.md`、`data/README.md`
+
+### 修改
+
+- `/api/status` 只對 loopback 回傳含 token 的 `lan_url` 與 `token_managed`；LAN 來源一律取得 `null`／`false`，平板不需要也不可能從狀態 API 取得密鑰。
+- 「設備監控 → 本機設備」新增 **LAN 存取** 面板：完整網址、複製按鈕與「重新產生 token」；網址輸入框佔滿整列，按鈕置於下一列。
+- `POST /api/token/rotate` 只接受已授權來源；原子替換 `data/dashboard-token` 後才切換記憶體中的值，舊 cookie 立即失效，呼叫端取得新 cookie 與新網址。寫檔失敗回 500 並保留舊 token。
+- 只有 dashboard 管理的檔案 token 可輪替；以 `--token`／環境變數提供時回 409，頁面不顯示按鈕。
+- 新增 `Testing/ui/dashboard_lan_check.js`：主機頁面顯示網址與按鈕、輪替後更新、平板頁面不再看到網址；輪替請求由瀏覽器攔截，不動實際 token，證據中的 token 已遮蔽。
+
+### 驗收
+
+- `pytest Testing/unit/test_dashboard.py`：15 passed（含輪替、寫檔失敗、409、狀態 API 只回 loopback）；全套 70 passed、1 skipped。
+- 實機 18630（`--host 0.0.0.0`）：loopback 取得 `lan_url`；LAN 無 token 回 401、帶 cookie 取得 `lan_url: null`。
+- UI 檢查 8 項通過：`data/runs/20261203T212913Z-dashboard-lan/`（主機頁面與平板頁面截圖）。
+
 ## 2026.12.4 LAN token 自動產生並保存
 
 **類型**: 功能 · **檔案**: `scripts/dashboard.py`、`data/README.md`、`.gitignore`、`Docs/Development.md`、`Testing/unit/test_dashboard.py`

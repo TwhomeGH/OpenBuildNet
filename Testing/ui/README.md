@@ -9,3 +9,12 @@ node Testing/ui/dashboard_sampling_check.js --url http://127.0.0.1:18621
 ```
 
 檢查頁首的畫面讀取時間、頁尾取樣週期、每個 worker 的取樣狀態與版本列、本機版本列、倒數遞減，以及展開的診斷面板能否撐過 3 秒重繪。證據包含 `screenshot.png`、`observations.json` 與摘要 `README.md`，預設寫到 `data/runs/<UTC>-dashboard-ui/`，保留在本機供事後追查；需要其他位置時加 `--output`。
+
+LAN token 面板另外用 `dashboard_lan_check.js` 驗證；需要以 `--host 0.0.0.0` 啟動的 dashboard，腳本會從主機頁面取得含 token 的網址，再用它開第二個瀏覽器分頁模擬平板：
+
+```powershell
+python scripts/dashboard.py --port 18630 --host 0.0.0.0 --peer build-arch
+node Testing/ui/dashboard_lan_check.js --url http://127.0.0.1:18630
+```
+
+它檢查主機頁面的網址、複製與重新產生按鈕、輪替後網址更新與提示，以及平板頁面不再取得 token 或輪替按鈕。重新產生的 POST 由瀏覽器攔截回覆，不會改動實際 token；截圖與紀錄中的 token 已遮蔽。

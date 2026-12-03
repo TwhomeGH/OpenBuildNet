@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from http.client import HTTPConnection
@@ -102,6 +103,97 @@ class DashboardTests(unittest.TestCase):
                               side_effect=AssertionError('不應重新產生')):
                 token = dashboard.load_or_create_token(path)
         self.assertEqual(token, 'custom-token')
+
+    def test_write_token_replaces_file_atomically(self):
+        """重新產生時以完整內容替換檔案，不留下半寫入狀態。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'dashboard-token'
+            dashboard.write_token('first', path)
+            dashboard.write_token('second', path)
+            self.assertEqual(path.read_text(encoding='utf-8').strip(), 'second')
+
+    def start_token_server(self, managed=True, trust_loopback=False):
+        """建立只測 token 路徑的伺服器，避免啟動 SSH 或本機取樣。"""
+        server = DashboardServer(('127.0.0.1', 0), DashboardHandler)
+        server.index, server.index_lock = self.index, threading.Lock()
+        server.allowed_hosts = {f'127.0.0.1:{server.server_port}'}
+        server.token = 'secret'
+        server.token_managed = managed
+        server.lan = True
+        server.base_url = f'http://127.0.0.1:{server.server_port}'
+        server.lan_url = f'{server.base_url}/?token=secret'
+        server.token_lock = threading.Lock()
+        server.trust_loopback = trust_loopback
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+        return server
+
+    def request(self, server, method, path, headers=None):
+        """送出一次請求並回傳狀態、標頭與內容。"""
+        connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+        connection.request(method, path, headers=headers or {})
+        response = connection.getresponse()
+        body = response.read()
+        result = response.status, dict(response.getheaders()), body
+        connection.close()
+        return result
+
+    def test_rotation_invalidates_old_cookie_and_sets_new_one(self):
+        """輪替後舊 cookie 立即失效，呼叫端取得新 cookie 與新網址。"""
+        server = self.start_token_server()
+        self.assertEqual(self.request(server, 'POST', '/api/token/rotate')[0], 401)
+        with (
+            patch.object(dashboard, 'write_token') as write,
+            patch.object(dashboard.secrets, 'token_urlsafe', return_value='rotated'),
+        ):
+            status, headers, body = self.request(
+                server, 'POST', '/api/token/rotate', {'Cookie': 'obn_token=secret'})
+        write.assert_called_once_with('rotated')
+        self.assertEqual(status, 200)
+        self.assertIn('obn_token=rotated', headers['Set-Cookie'])
+        self.assertEqual(json.loads(body)['url'], f'{server.base_url}/?token=rotated')
+        self.assertEqual(server.token, 'rotated')
+        self.assertEqual(self.request(server, 'GET', '/', {'Cookie': 'obn_token=secret'})[0], 401)
+        self.assertEqual(self.request(server, 'GET', '/', {'Cookie': 'obn_token=rotated'})[0], 200)
+        self.assertEqual(
+            self.request(server, 'POST', '/api/token/rotate', {'Cookie': 'obn_token=secret'})[0], 401)
+
+    def test_rotation_failure_keeps_old_token(self):
+        """寫檔失敗時回 500，舊 token 繼續有效。"""
+        server = self.start_token_server()
+        with patch.object(dashboard, 'write_token', side_effect=OSError('disk full')):
+            status, _, _ = self.request(
+                server, 'POST', '/api/token/rotate', {'Cookie': 'obn_token=secret'})
+        self.assertEqual(status, 500)
+        self.assertEqual(server.token, 'secret')
+        self.assertEqual(self.request(server, 'GET', '/', {'Cookie': 'obn_token=secret'})[0], 200)
+
+    def test_rotation_rejects_explicit_token(self):
+        """以 --token／環境變數提供時，頁面不可重新產生。"""
+        server = self.start_token_server(managed=False, trust_loopback=True)
+        status, _, _ = self.request(server, 'POST', '/api/token/rotate')
+        self.assertEqual(status, 409)
+        self.assertEqual(server.token, 'secret')
+
+    def test_status_exposes_lan_url_only_to_loopback(self):
+        """LAN 網址含 token，只回給 loopback；其他來源拿到 None。"""
+        server = self.start_token_server(managed=True, trust_loopback=True)
+        server.monitor = SimpleNamespace(read=lambda: {'server': {'pid': 1}, 'peers': {}})
+        status, _, body = self.request(server, 'GET', '/api/status')
+        self.assertEqual(status, 200)
+        payload = json.loads(body)['server']
+        self.assertEqual(payload['lan_url'], server.lan_url)
+        self.assertTrue(payload['token_managed'])
+        server.trust_loopback = False
+        status, _, body = self.request(
+            server, 'GET', '/api/status', {'Cookie': 'obn_token=secret'})
+        self.assertEqual(status, 200)
+        payload = json.loads(body)['server']
+        self.assertIsNone(payload['lan_url'])
+        self.assertFalse(payload['token_managed'])
 
     def test_lan_requests_require_token_and_exchange_cookie(self):
         """非 loopback 需要 token；以 query 換 cookie 後才能讀取。"""

@@ -1,6 +1,6 @@
 /** 本機唯讀觀測台；所有任務文字以 textContent 呈現。 */
 const $ = selector => document.querySelector(selector);
-const state = {tasks: [], selected: null, detail: null, busy: false};
+const state = {tasks: [], selected: null, detail: null, busy: false, lanNotice: ''};
 const statuses = {succeeded: ['✓ 執行成功', 'good'], failed: ['× 執行失敗', 'bad'], timed_out: ['◷ 執行逾時', 'wait'], running: ['◌ 執行中', 'wait']};
 const date = value => value ? new Date(value).toLocaleString('zh-TW', {hour12:false}) : '尚無讀值';
 const bytes = value => typeof value === 'number' ? `${(value / 1024 ** 3).toFixed(2)} GiB` : '未知';
@@ -68,10 +68,31 @@ function renderNodes(snapshot) {
   const nodes=$('#nodes'); nodes.replaceChildren();const local=snapshot.local, card=el('section',undefined,'panel node');
   const head=el('div',undefined,'node-header');head.append(el('h2',local?.name||'本機設備'),el('span','本機 Windows / 主機','badge'));card.append(head);
   const server=snapshot.server;
-  if(local){const stale=Date.now()-new Date(local.measured_at)>20000;card.append(el('p',`${stale?'讀值已過期 · ':''}${date(local.measured_at)}`,'muted'),metric('CPU',`${local.cpu_percent}%`,local.cpu_percent),metric('可用 RAM',`${bytes(local.memory_available)} / ${bytes(local.memory_total)}`,100*(1-local.memory_available/local.memory_total)),metric('專案磁碟剩餘',`${bytes(local.disk_free)} / ${bytes(local.disk_total)}`,100*(1-local.disk_free/local.disk_total)),el('p',`${local.source} · CPU 取樣 ${local.interval_seconds} 秒 · 本機版本 ${shortVersion(server?.version_at_start||localVersion)}`,'muted'));
-    if(server){card.append(el('p',`PID ${server.pid} · 啟動 ${clock(server.started_at)} · http://${server.host}:${server.port}${server.lan?'（LAN · 需 token）':''}`,'muted'),el('p',`Python ${server.python} · ${server.script}`,'muted'));
-      if(!sameVersion(server.version_at_start,server.version_on_disk))card.append(el('p',`本機程式已更新（磁碟 ${shortVersion(server.version_on_disk)}），重啟 dashboard 才會套用。`,'callout'));}
-    card.append(el('p','GPU、溫度：尚未接入；不以 0 代替未知。','muted'));}else card.append(el('p','等待本機取樣。','muted'));nodes.append(card);
+  if(local){const stale=Date.now()-new Date(local.measured_at)>20000;card.append(el('p',`${stale?'讀值已過期 · ':''}${date(local.measured_at)}`,'muted'),metric('CPU',`${local.cpu_percent}%`,local.cpu_percent),metric('可用 RAM',`${bytes(local.memory_available)} / ${bytes(local.memory_total)}`,100*(1-local.memory_available/local.memory_total)),metric('專案磁碟剩餘',`${bytes(local.disk_free)} / ${bytes(local.disk_total)}`,100*(1-local.disk_free/local.disk_total)),el('p',`${local.source} · CPU 取樣 ${local.interval_seconds} 秒 · 本機版本 ${shortVersion(server?.version_at_start||localVersion)}`,'muted'));}
+  else card.append(el('p','等待本機取樣。','muted'));
+  if(server){card.append(el('p',`PID ${server.pid} · 啟動 ${clock(server.started_at)} · http://${server.host}:${server.port}${server.lan?'（LAN · 需 token）':''}`,'muted'),el('p',`Python ${server.python} · ${server.script}`,'muted'));
+    if(!sameVersion(server.version_at_start,server.version_on_disk))card.append(el('p',`本機程式已更新（磁碟 ${shortVersion(server.version_on_disk)}），重啟 dashboard 才會套用。`,'callout'));
+    if(server.lan_url){
+      const lan=el('div',undefined,'lan-access');lan.append(el('h3','LAN 存取'));
+      const input=el('input');input.type='text';input.readOnly=true;input.value=server.lan_url;input.className='lan-url';input.setAttribute('aria-label','LAN 連線網址');input.addEventListener('focus',()=>input.select());
+      const copy=el('button','複製網址');copy.type='button';
+      copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(input.value);}catch{input.select();document.execCommand('copy');}copy.textContent='已複製';setTimeout(()=>{copy.textContent='複製網址';},1500);});
+      lan.append(input,copy);
+      if(server.token_managed){
+        const rotate=el('button','重新產生 token');rotate.type='button';
+        rotate.addEventListener('click',async()=>{
+          if(!confirm('重新產生後，其他裝置的 cookie 會立即失效，需要用新網址重新開啟。'))return;
+          rotate.disabled=true;
+          try{const response=await fetch('/api/token/rotate',{method:'POST'});if(!response.ok)throw Error(`HTTP ${response.status}`);const data=await response.json();input.value=data.url;state.lanNotice='已重新產生；其他裝置需用新網址重新開啟。';setTimeout(()=>{state.lanNotice='';},10000);}
+          catch(error){state.lanNotice=`重新產生失敗：${error.message}`;}
+          finally{rotate.disabled=false;}
+        });
+        lan.append(rotate);
+      }else lan.append(el('p','token 由 --token／環境變數管理，頁面不提供重新產生。','muted'));
+      lan.append(el('p',state.lanNotice||'其他裝置開啟此網址一次後改用 cookie；不要把網址留在共用訊息中。',state.lanNotice?'callout':'muted'));
+      card.append(lan);
+    }}
+  card.append(el('p','GPU、溫度：尚未接入；不以 0 代替未知。','muted'));nodes.append(card);
   for(const [peer, node] of Object.entries(snapshot.peers)) {
     const card=el('section',undefined,'panel node'), head=el('div',undefined,'node-header');
     const pending=!node.checked_at, stale=!pending&&(node.state!=='online'||Date.now()-new Date(node.last_success)>30000);

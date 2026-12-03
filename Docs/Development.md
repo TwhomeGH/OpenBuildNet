@@ -129,7 +129,11 @@ python -B scripts/dashboard.py --port 18620 --host 0.0.0.0 --peer build-arch
 
 第一次啟動會自動產生 token 並寫入 `data/dashboard-token`（Git 忽略；POSIX 以 0600 建立，Windows 依使用者設定檔 ACL），終端印出 `http://<區網IP>:18620/?token=<字串>`。平板開一次後由 HttpOnly、SameSite=Strict cookie 接手，303 導向 `/`；之後直接開 `http://<區網IP>:18620/`。loopback 不受影響、不需要 token；非 loopback 未帶 token 回 401。Host 標頭只接受實際綁定位址、hostname 與本機 IPv4，避免 DNS rebinding。
 
-要自訂 token 可用 `--token` 或 `OPENBUILDNET_DASHBOARD_TOKEN`；刪除 `data/dashboard-token` 後，下次啟動會換新。沒有裝置清單或配對流程。Windows 防火牆需允許該連接埠的私人網路 inbound，例如以系統管理員執行：
+主機端開 `http://127.0.0.1:18620/`（loopback 免 token），到「設備監控 → 本機設備」的 **LAN 存取** 面板可看到含 token 的完整網址，按「複製網址」帶到平板即可，不必手動輸入。含 token 的網址只回給 loopback；LAN 來源的 `/api/status` 不會取得 token。
+
+面板的「重新產生 token」會原子替換 `data/dashboard-token`，舊 cookie 立即失效，其他裝置需用新網址重開；寫檔失敗時保留舊 token。只有 dashboard 自己管理的檔案 token 能從頁面輪替；以 `--token` 或 `OPENBUILDNET_DASHBOARD_TOKEN` 提供時不顯示按鈕，需改設定後重啟。terminal 先前印出的網址在輪替後會過期，以頁面顯示的為準。
+
+沒有裝置清單或配對流程；首次連線本質上仍是把單一共用密鑰交給平板，輪替就是讓舊密鑰失效。Windows 防火牆需允許該連接埠的私人網路 inbound，例如以系統管理員執行：
 
 ```powershell
 New-NetFirewallRule -DisplayName "OpenBuildNet dashboard" -Direction Inbound -Protocol TCP -LocalPort 18620 -Action Allow -Profile Private

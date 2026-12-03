@@ -108,6 +108,12 @@
                         <li>
                                 <a class="variable" href="#ServerInfo.lan">lan</a>
                         </li>
+                        <li>
+                                <a class="variable" href="#ServerInfo.lan_url">lan_url</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#ServerInfo.token_managed">token_managed</a>
+                        </li>
                 </ul>
 
             </li>
@@ -137,6 +143,12 @@
             </li>
             <li>
                     <a class="function" href="#load_or_create_token">load_or_create_token</a>
+            </li>
+            <li>
+                    <a class="function" href="#write_token">write_token</a>
+            </li>
+            <li>
+                    <a class="function" href="#rotate_token">rotate_token</a>
             </li>
             <li>
                     <a class="function" href="#display_host">display_host</a>
@@ -199,6 +211,21 @@
                                 <a class="variable" href="#DashboardServer.token">token</a>
                         </li>
                         <li>
+                                <a class="variable" href="#DashboardServer.token_managed">token_managed</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.lan">lan</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.lan_url">lan_url</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.base_url">base_url</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.token_lock">token_lock</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#DashboardServer.allowed_hosts">allowed_hosts</a>
                         </li>
                         <li>
@@ -224,6 +251,9 @@
                         </li>
                         <li>
                                 <a class="function" href="#DashboardHandler.do_GET">do_GET</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#DashboardHandler.do_POST">do_POST</a>
                         </li>
                         <li>
                                 <a class="function" href="#DashboardHandler.headers_for">headers_for</a>
@@ -598,6 +628,32 @@ dashboard    </h1>
 
 
                             </div>
+                            <div id="ServerInfo.lan_url" class="classattr">
+                                <div class="attr variable">
+            <span class="name">lan_url</span><span class="annotation">: str | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ServerInfo.lan_url"></a>
+    
+            <div class="docstring"><p>LAN 首次連線網址（含 token）；只回給 loopback 請求，其他來源為 None。</p>
+</div>
+
+
+                            </div>
+                            <div id="ServerInfo.token_managed" class="classattr">
+                                <div class="attr variable">
+            <span class="name">token_managed</span><span class="annotation">: bool</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ServerInfo.token_managed"></a>
+    
+            <div class="docstring"><p>token 是否由 dashboard 的檔案管理；True 時頁面可重新產生。</p>
+</div>
+
+
+                            </div>
                 </section>
                 <section id="StatusSnapshot">
                     <div class="attr class">
@@ -721,6 +777,55 @@ dashboard    </h1>
 
 <p>Returns:
     可直接放入 cookie 或查詢參數的 token 字串。</p>
+</div>
+
+
+                </section>
+                <section id="write_token">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">write_token</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">token</span>, </span><span class="param"><span class="n">path</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/data/dashboard-token'</span><span class="p">)</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#write_token"></a>
+    
+            <div class="docstring"><p>以原子替換寫入 token 檔，避免讀取端看到半寫入內容。</p>
+
+<p>Args:
+    token: 新的共享 token。
+    path: token 檔案位置。</p>
+
+<p>Raises:
+    OSError: 目錄或檔案無法寫入。</p>
+</div>
+
+
+                </section>
+                <section id="rotate_token">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">rotate_token</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">server</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#rotate_token"></a>
+    
+            <div class="docstring"><p>產生新 token、寫入檔案並更新執行中的服務設定。</p>
+
+<p>Why: 憑證輪替要立即讓其他裝置失效，不必重啟 dashboard；先寫檔成功
+才切換記憶體中的值，避免檔案與實際接受的值不一致。</p>
+
+<p>Args:
+    server: 具有 token、lan、token_managed、base_url 與 token_lock 的伺服器。</p>
+
+<p>Returns:
+    新的 token 字串。</p>
+
+<p>Raises:
+    OSError: token 檔無法寫入；此時舊 token 仍有效。</p>
 </div>
 
 
@@ -975,6 +1080,65 @@ GET /api/status 看到取樣中，而不是被當成失敗。</p>
     
 
                             </div>
+                            <div id="DashboardServer.token_managed" class="classattr">
+                                <div class="attr variable">
+            <span class="name">token_managed</span><span class="annotation">: bool</span>        =
+<span class="default_value">False</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.token_managed"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.lan" class="classattr">
+                                <div class="attr variable">
+            <span class="name">lan</span><span class="annotation">: bool</span>        =
+<span class="default_value">False</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.lan"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.lan_url" class="classattr">
+                                <div class="attr variable">
+            <span class="name">lan_url</span><span class="annotation">: str | None</span>        =
+<span class="default_value">None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.lan_url"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.base_url" class="classattr">
+                                <div class="attr variable">
+            <span class="name">base_url</span><span class="annotation">: str</span>        =
+<span class="default_value">&#39;&#39;</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.base_url"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.token_lock" class="classattr">
+                                <div class="attr variable">
+            <span class="name">token_lock</span><span class="annotation">: _thread.lock</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.token_lock"></a>
+    
+    
+
+                            </div>
                             <div id="DashboardServer.allowed_hosts" class="classattr">
                                 <div class="attr variable">
             <span class="name">allowed_hosts</span><span class="annotation">: set[str]</span>
@@ -1080,6 +1244,21 @@ GET /api/status 看到取樣中，而不是被當成失敗。</p>
     <a class="headerlink" href="#DashboardHandler.do_GET"></a>
     
             <div class="docstring"><p>讀取任務／診斷或串流產物；拒絕任意路徑、第三方 Origin 與未授權來源。</p>
+</div>
+
+
+                            </div>
+                            <div id="DashboardHandler.do_POST" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">do_POST</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardHandler.do_POST"></a>
+    
+            <div class="docstring"><p>只允許 LAN token 輪替；其他寫入一律拒絕，維持唯讀服務邊界。</p>
 </div>
 
 
