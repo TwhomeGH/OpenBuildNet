@@ -49,6 +49,93 @@
                     <a class="variable" href="#RECEIVE_COMMAND">RECEIVE_COMMAND</a>
             </li>
             <li>
+                    <a class="class" href="#WorkspacePolicy">WorkspacePolicy</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="variable" href="#WorkspacePolicy.path">path</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#WorkspacePolicy.backend">backend</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#WorkspacePolicy.limit_bytes">limit_bytes</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#WorkspacePolicy.read_only_root">read_only_root</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
+                    <a class="class" href="#Admission">Admission</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="variable" href="#Admission.accepting">accepting</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Admission.reason">reason</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
+                    <a class="class" href="#ActiveTask">ActiveTask</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="variable" href="#ActiveTask.task_id">task_id</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#ActiveTask.status">status</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#ActiveTask.started_at">started_at</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#ActiveTask.cleanup_error">cleanup_error</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
+                    <a class="class" href="#DiagnosticsReply">DiagnosticsReply</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.platform">platform</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.image">image</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.available">available</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.workspace_policy">workspace_policy</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.resources">resources</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.resource_pools">resource_pools</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.resource_health">resource_health</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.admission">admission</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.admission_gate">admission_gate</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.worker_monitor">worker_monitor</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.active_task">active_task</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
                     <a class="function" href="#main">main</a>
             </li>
     </ul>
@@ -148,6 +235,344 @@ openbuildnet_peer    </h1>
     
     
 
+                </section>
+                <section id="WorkspacePolicy">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">WorkspacePolicy</span><wbr>(<span class="base">typing.TypedDict</span>):
+
+        
+    </div>
+    <a class="headerlink" href="#WorkspacePolicy"></a>
+    
+            <div class="docstring"><p>容器內建構工作區的掛載與大小限制。</p>
+</div>
+
+
+                            <div id="WorkspacePolicy.path" class="classattr">
+                                <div class="attr variable">
+            <span class="name">path</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WorkspacePolicy.path"></a>
+    
+            <div class="docstring"><p>工作區掛載路徑。</p>
+</div>
+
+
+                            </div>
+                            <div id="WorkspacePolicy.backend" class="classattr">
+                                <div class="attr variable">
+            <span class="name">backend</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WorkspacePolicy.backend"></a>
+    
+            <div class="docstring"><p>儲存後端；tmpfs 表示只存在記憶體且受大小限制。</p>
+</div>
+
+
+                            </div>
+                            <div id="WorkspacePolicy.limit_bytes" class="classattr">
+                                <div class="attr variable">
+            <span class="name">limit_bytes</span><span class="annotation">: int</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WorkspacePolicy.limit_bytes"></a>
+    
+            <div class="docstring"><p>工作區大小上限（byte）。</p>
+</div>
+
+
+                            </div>
+                            <div id="WorkspacePolicy.read_only_root" class="classattr">
+                                <div class="attr variable">
+            <span class="name">read_only_root</span><span class="annotation">: bool</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WorkspacePolicy.read_only_root"></a>
+    
+            <div class="docstring"><p>根檔案系統是否唯讀。</p>
+</div>
+
+
+                            </div>
+                </section>
+                <section id="Admission">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">Admission</span><wbr>(<span class="base">typing.TypedDict</span>):
+
+        
+    </div>
+    <a class="headerlink" href="#Admission"></a>
+    
+            <div class="docstring"><p>是否接受新任務及拒絕原因。</p>
+</div>
+
+
+                            <div id="Admission.accepting" class="classattr">
+                                <div class="attr variable">
+            <span class="name">accepting</span><span class="annotation">: bool</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Admission.accepting"></a>
+    
+            <div class="docstring"><p>名額、資源保留線與清理狀態都通過才為 True。</p>
+</div>
+
+
+                            </div>
+                            <div id="Admission.reason" class="classattr">
+                                <div class="attr variable">
+            <span class="name">reason</span><span class="annotation">: str | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Admission.reason"></a>
+    
+            <div class="docstring"><p>拒絕原因；可接單時為 None。</p>
+</div>
+
+
+                            </div>
+                </section>
+                <section id="ActiveTask">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">ActiveTask</span><wbr>(<span class="base">typing.TypedDict</span>):
+
+        
+    </div>
+    <a class="headerlink" href="#ActiveTask"></a>
+    
+            <div class="docstring"><p>接收端保留的活動任務；沒有活動任務時為 None。</p>
+
+<p>task_id、status 與 started_at 一定存在；cleanup_error 只在清理失敗時出現。</p>
+</div>
+
+
+                            <div id="ActiveTask.task_id" class="classattr">
+                                <div class="attr variable">
+            <span class="name">task_id</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ActiveTask.task_id"></a>
+    
+            <div class="docstring"><p>32 位十六進位任務 ID；容器名稱固定為 openbuildnet-<task_id>。</p>
+</div>
+
+
+                            </div>
+                            <div id="ActiveTask.status" class="classattr">
+                                <div class="attr variable">
+            <span class="name">status</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ActiveTask.status"></a>
+    
+            <div class="docstring"><p>running 或 cleanup_pending。</p>
+</div>
+
+
+                            </div>
+                            <div id="ActiveTask.started_at" class="classattr">
+                                <div class="attr variable">
+            <span class="name">started_at</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ActiveTask.started_at"></a>
+    
+            <div class="docstring"><p>任務開始時間（UTC ISO 8601）。</p>
+</div>
+
+
+                            </div>
+                            <div id="ActiveTask.cleanup_error" class="classattr">
+                                <div class="attr variable">
+            <span class="name">cleanup_error</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ActiveTask.cleanup_error"></a>
+    
+            <div class="docstring"><p>清理失敗原因；cleanup_pending 時用來核對殘留容器。</p>
+</div>
+
+
+                            </div>
+                </section>
+                <section id="DiagnosticsReply">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">DiagnosticsReply</span><wbr>(<span class="base">typing.TypedDict</span>):
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply"></a>
+    
+            <div class="docstring"><p>diagnostics 操作的完整回覆，由 _receive 在接單鎖內組出。</p>
+
+<p><code><a href="#DiagnosticsReply.resources">resources</a></code>、<code><a href="#DiagnosticsReply.resource_pools">resource_pools</a></code> 等量測欄位在非 Linux 或量測失敗時為 None；
+<code><a href="#DiagnosticsReply.worker_monitor">worker_monitor</a></code> 在監看服務尚未寫入報告時為 None。</p>
+</div>
+
+
+                            <div id="DiagnosticsReply.platform" class="classattr">
+                                <div class="attr variable">
+            <span class="name">platform</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.platform"></a>
+    
+            <div class="docstring"><p>worker 的 Docker 映像平台，例如 linux/amd64。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.image" class="classattr">
+                                <div class="attr variable">
+            <span class="name">image</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.image"></a>
+    
+            <div class="docstring"><p>worker 使用的建構映像標籤。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.available" class="classattr">
+                                <div class="attr variable">
+            <span class="name">available</span><span class="annotation">: int</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.available"></a>
+    
+            <div class="docstring"><p>目前可用執行名額（0 或 1）。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.workspace_policy" class="classattr">
+                                <div class="attr variable">
+            <span class="name">workspace_policy</span><span class="annotation">: <a href="#WorkspacePolicy">WorkspacePolicy</a></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.workspace_policy"></a>
+    
+            <div class="docstring"><p>建構工作區的掛載與大小限制。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.resources" class="classattr">
+                                <div class="attr variable">
+            <span class="name">resources</span><span class="annotation">: dict[str, dict[str, typing.Any]] | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.resources"></a>
+    
+            <div class="docstring"><p>各容量來源的實測讀值，以 memory、state_disk 等鍵區分。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.resource_pools" class="classattr">
+                                <div class="attr variable">
+            <span class="name">resource_pools</span><span class="annotation">: dict[str, dict[str, typing.Any]] | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.resource_pools"></a>
+    
+            <div class="docstring"><p>以容量池彙整的保留量、配額與有效可派工容量。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.resource_health" class="classattr">
+                                <div class="attr variable">
+            <span class="name">resource_health</span><span class="annotation">: dict[str, typing.Any] | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.resource_health"></a>
+    
+            <div class="docstring"><p>系統保留線健康狀態；pressure 或 warning 時附帶原因。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.admission" class="classattr">
+                                <div class="attr variable">
+            <span class="name">admission</span><span class="annotation">: <a href="#Admission">Admission</a></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.admission"></a>
+    
+            <div class="docstring"><p>接單判定與原因。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.admission_gate" class="classattr">
+                                <div class="attr variable">
+            <span class="name">admission_gate</span><span class="annotation">: dict[str, typing.Any] | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.admission_gate"></a>
+    
+            <div class="docstring"><p>停接與恢復觀察狀態；非 Linux 時為 None。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.worker_monitor" class="classattr">
+                                <div class="attr variable">
+            <span class="name">worker_monitor</span><span class="annotation">: dict[str, typing.Any] | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.worker_monitor"></a>
+    
+            <div class="docstring"><p>worker 資源監看服務的最後報告；尚未寫入時為 None。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.active_task" class="classattr">
+                                <div class="attr variable">
+            <span class="name">active_task</span><span class="annotation">: <a href="#ActiveTask">ActiveTask</a> | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.active_task"></a>
+    
+            <div class="docstring"><p>目前保留的任務；沒有時為 None。</p>
+</div>
+
+
+                            </div>
                 </section>
                 <section id="main">
                     <div class="attr function">

@@ -24,8 +24,10 @@ CLI 送出 `{"operation":"diagnostics"}`。以下為 Arch 實測回覆節錄。
 }
 ```
 
-`available` 是可用執行名額。派工前讀取 `admission.accepting` 與 `admission.reason`，即使有名額，資源保留線也可能阻止接單。提交時 worker 會在鎖內重新判定。
+欄位與型別由程式註釋生成，見 [DiagnosticsReply](../reference/api/openbuildnet_peer.html#DiagnosticsReply)。這頁只記錄操作上的判讀：
 
-`busy` 表示接單鎖被占用。`cleanup_pending` 表示接收程序取得鎖後仍有前次任務紀錄，而且容器仍存在或無法確認已清除。使用 `active_task.task_id` 核對容器名稱 `openbuildnet-<task_id>`，並查看可用的清理錯誤。確認容器消失後，下次查詢或派工會重新判定容量。
+- 派工前讀 `admission.accepting` 與 `admission.reason`。即使 `available` 有名額，資源保留線或配額仍可能阻止接單；提交時 worker 會在鎖內重新判定。
+- `busy` 表示接單鎖被占用。
+- `cleanup_pending` 表示接收程序取得鎖後仍有前次任務紀錄，而且容器仍存在或無法確認已清除。使用 `active_task.task_id` 核對容器名稱 `openbuildnet-<task_id>`，並查看 `cleanup_error`；確認容器消失後，下次查詢或派工會重新判定容量。
 
 2026-11-29 在 Arch 隔離目錄對測試任務注入移除失敗，保留真正的 Docker 容器。在另一條 SSH 連線啟動新的接收程序，診斷得到上述結果，新建構也收到 `{"accepted":false,"reason":"cleanup_pending"}`。移除該測試容器後，診斷回報一個名額、可接單及空的拒絕原因。再次提交成功並取得內容為 `OpenBuildNet` 加換行的 result.txt。本次涵蓋接收程序重啟，整機重開機另待驗收。

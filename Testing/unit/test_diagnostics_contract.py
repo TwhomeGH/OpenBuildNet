@@ -1,0 +1,31 @@
+"""確認 diagnostics 回覆與生成的欄位契約一致。"""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import openbuildnet
+import openbuildnet_peer as peer
+
+
+class DiagnosticsContractTests(unittest.TestCase):
+    def test_reply_keys_are_declared_in_diagnostics_reply(self):
+        """回覆的每個鍵都必須在 DiagnosticsReply 宣告，新增欄位時同步更新文件。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            with (
+                patch.object(openbuildnet, 'STATE', Path(temporary)),
+                patch.object(peer, '_measure_resources', return_value=None),
+                patch.object(openbuildnet, 'docker', return_value=SimpleNamespace(stdout='linux/amd64')),
+            ):
+                reply = peer._receive({'operation': 'diagnostics'})
+        self.assertEqual(set(reply), set(peer.DiagnosticsReply.__annotations__))
+        self.assertEqual(set(reply['admission']), set(peer.Admission.__annotations__))
+        self.assertEqual(set(reply['workspace_policy']), set(peer.WorkspacePolicy.__annotations__))
+        json.dumps(reply)
+
+    def test_active_task_documents_cleanup_field(self):
+        """cleanup_error 只在清理失敗時出現，仍是契約的一部分。"""
+        self.assertIn('cleanup_error', peer.ActiveTask.__annotations__)
+        self.assertIn('task_id', peer.ActiveTask.__annotations__)

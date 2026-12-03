@@ -15,7 +15,7 @@ import sys
 import tempfile
 import threading
 import time
-from typing import Any
+from typing import Any, TypedDict
 import uuid
 
 import openbuildnet
@@ -453,6 +453,94 @@ def _monitor_resources(active_path, active, resources, reserves, *, idle=False) 
         if wake_source:
             wake_source[0].wake()
         monitor.join()
+
+
+# diagnostics 回覆的欄位契約由 _receive 組出；測試會比對實際鍵集合，
+# 新增欄位時必須同步更新這些 TypedDict，否則生成文件與實際回覆會不一致。
+class WorkspacePolicy(TypedDict):
+    """容器內建構工作區的掛載與大小限制。"""
+
+    path: str
+    """工作區掛載路徑。"""
+
+    backend: str
+    """儲存後端；tmpfs 表示只存在記憶體且受大小限制。"""
+
+    limit_bytes: int
+    """工作區大小上限（byte）。"""
+
+    read_only_root: bool
+    """根檔案系統是否唯讀。"""
+
+
+class Admission(TypedDict):
+    """是否接受新任務及拒絕原因。"""
+
+    accepting: bool
+    """名額、資源保留線與清理狀態都通過才為 True。"""
+
+    reason: str | None
+    """拒絕原因；可接單時為 None。"""
+
+
+class ActiveTask(TypedDict, total=False):
+    """接收端保留的活動任務；沒有活動任務時為 None。
+
+    task_id、status 與 started_at 一定存在；cleanup_error 只在清理失敗時出現。
+    """
+
+    task_id: str
+    """32 位十六進位任務 ID；容器名稱固定為 openbuildnet-<task_id>。"""
+
+    status: str
+    """running 或 cleanup_pending。"""
+
+    started_at: str
+    """任務開始時間（UTC ISO 8601）。"""
+
+    cleanup_error: str
+    """清理失敗原因；cleanup_pending 時用來核對殘留容器。"""
+
+
+class DiagnosticsReply(TypedDict):
+    """diagnostics 操作的完整回覆，由 _receive 在接單鎖內組出。
+
+    `resources`、`resource_pools` 等量測欄位在非 Linux 或量測失敗時為 None；
+    `worker_monitor` 在監看服務尚未寫入報告時為 None。
+    """
+
+    platform: str
+    """worker 的 Docker 映像平台，例如 linux/amd64。"""
+
+    image: str
+    """worker 使用的建構映像標籤。"""
+
+    available: int
+    """目前可用執行名額（0 或 1）。"""
+
+    workspace_policy: WorkspacePolicy
+    """建構工作區的掛載與大小限制。"""
+
+    resources: dict[str, dict[str, Any]] | None
+    """各容量來源的實測讀值，以 memory、state_disk 等鍵區分。"""
+
+    resource_pools: dict[str, dict[str, Any]] | None
+    """以容量池彙整的保留量、配額與有效可派工容量。"""
+
+    resource_health: dict[str, Any] | None
+    """系統保留線健康狀態；pressure 或 warning 時附帶原因。"""
+
+    admission: Admission
+    """接單判定與原因。"""
+
+    admission_gate: dict[str, Any] | None
+    """停接與恢復觀察狀態；非 Linux 時為 None。"""
+
+    worker_monitor: dict[str, Any] | None
+    """worker 資源監看服務的最後報告；尚未寫入時為 None。"""
+
+    active_task: ActiveTask | None
+    """目前保留的任務；沒有時為 None。"""
 
 
 def _receive(request, *, before_accept=None):

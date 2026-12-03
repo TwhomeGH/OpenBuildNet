@@ -1,5 +1,20 @@
 # ChangeHistory
 
+## 2026.12.3 診斷回覆欄位收進型別契約
+
+**類型**: 重構 · **檔案**: `scripts/openbuildnet_peer.py`、`Docs/reference/`、`Testing/unit/test_diagnostics_contract.py`
+
+### 修改
+
+- 新增公開的 `DiagnosticsReply`、`Admission`、`ActiveTask` 與 `WorkspacePolicy` TypedDict，欄位說明寫在 docstring，隨 API 參考生成。
+- `Testing/unit/test_diagnostics_contract.py` 比對 diagnostics 實際回覆的鍵集合與型別宣告；新增欄位未同步時測試失敗。
+- `worker-diagnostics.md` 不再複述欄位清單，只保留操作判讀與實測，欄位連結到生成的 `DiagnosticsReply`。
+
+### 驗收
+
+- `pytest Testing`：33 passed、1 skipped；pdoc 漂移檢查通過。
+- 生成頁面已包含 `DiagnosticsReply` 錨點，`worker-diagnostics.md` 的連結可直接定位。
+
 ## 2026.12.3 補上 worker 取樣狀態與生成式 API 參考
 
 **類型**: 功能 · **檔案**: `scripts/dashboard.py`、`web/app.js`、`web/index.html`、`scripts/render_reference_docs.py`、`Docs/reference/`、`Testing/unit/`、`Testing/ui/`
