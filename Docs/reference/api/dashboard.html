@@ -34,6 +34,12 @@
                     <a class="variable" href="#ROOT">ROOT</a>
             </li>
             <li>
+                    <a class="variable" href="#LOOPBACK_HOSTS">LOOPBACK_HOSTS</a>
+            </li>
+            <li>
+                    <a class="variable" href="#TOKEN_ENV">TOKEN_ENV</a>
+            </li>
+            <li>
                     <a class="variable" href="#SAMPLE_SECONDS">SAMPLE_SECONDS</a>
             </li>
             <li>
@@ -96,6 +102,12 @@
                         <li>
                                 <a class="variable" href="#ServerInfo.version_on_disk">version_on_disk</a>
                         </li>
+                        <li>
+                                <a class="variable" href="#ServerInfo.host">host</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#ServerInfo.lan">lan</a>
+                        </li>
                 </ul>
 
             </li>
@@ -122,6 +134,15 @@
             </li>
             <li>
                     <a class="function" href="#peer_diagnostics">peer_diagnostics</a>
+            </li>
+            <li>
+                    <a class="function" href="#display_host">display_host</a>
+            </li>
+            <li>
+                    <a class="function" href="#allowed_hosts">allowed_hosts</a>
+            </li>
+            <li>
+                    <a class="function" href="#is_loopback">is_loopback</a>
             </li>
             <li>
                     <a class="class" href="#Monitor">Monitor</a>
@@ -160,10 +181,43 @@
 
             </li>
             <li>
+                    <a class="class" href="#DashboardServer">DashboardServer</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="variable" href="#DashboardServer.index">index</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.index_lock">index_lock</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.monitor">monitor</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.token">token</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.allowed_hosts">allowed_hosts</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.trust_loopback">trust_loopback</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
                     <a class="class" href="#DashboardHandler">DashboardHandler</a>
                             <ul class="memberlist">
                         <li>
+                                <a class="variable" href="#DashboardHandler.server">server</a>
+                        </li>
+                        <li>
                                 <a class="function" href="#DashboardHandler.log_message">log_message</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#DashboardHandler.token_from_request">token_from_request</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#DashboardHandler.authorized">authorized</a>
                         </li>
                         <li>
                                 <a class="function" href="#DashboardHandler.do_GET">do_GET</a>
@@ -217,6 +271,34 @@ dashboard    </h1>
     <a class="headerlink" href="#ROOT"></a>
     
     
+
+                </section>
+                <section id="LOOPBACK_HOSTS">
+                    <div class="attr variable">
+            <span class="name">LOOPBACK_HOSTS</span>        =
+<span class="default_value">(&#39;127.0.0.1&#39;, &#39;::1&#39;, &#39;localhost&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#LOOPBACK_HOSTS"></a>
+    
+            <div class="docstring"><p>不需要 token 的綁定位址；其他位址一律要求 token。</p>
+</div>
+
+
+                </section>
+                <section id="TOKEN_ENV">
+                    <div class="attr variable">
+            <span class="name">TOKEN_ENV</span>        =
+<span class="default_value">&#39;OPENBUILDNET_DASHBOARD_TOKEN&#39;</span>
+
+        
+    </div>
+    <a class="headerlink" href="#TOKEN_ENV"></a>
+    
+            <div class="docstring"><p>LAN 存取共用的單一 token 環境變數。</p>
+</div>
+
 
                 </section>
                 <section id="SAMPLE_SECONDS">
@@ -487,6 +569,32 @@ dashboard    </h1>
 
 
                             </div>
+                            <div id="ServerInfo.host" class="classattr">
+                                <div class="attr variable">
+            <span class="name">host</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ServerInfo.host"></a>
+    
+            <div class="docstring"><p>畫面上顯示的存取位址；綁定 0.0.0.0 時使用區網 IP。</p>
+</div>
+
+
+                            </div>
+                            <div id="ServerInfo.lan" class="classattr">
+                                <div class="attr variable">
+            <span class="name">lan</span><span class="annotation">: bool</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ServerInfo.lan"></a>
+    
+            <div class="docstring"><p>是否綁定非 loopback；LAN 存取需要 token。</p>
+</div>
+
+
+                            </div>
                 </section>
                 <section id="StatusSnapshot">
                     <div class="attr class">
@@ -593,6 +701,51 @@ dashboard    </h1>
 
 
                 </section>
+                <section id="display_host">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">display_host</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">bind_host</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#display_host"></a>
+    
+            <div class="docstring"><p>決定畫面上顯示的存取位址；綁定 0.0.0.0 時優先用預設路由 IP。</p>
+</div>
+
+
+                </section>
+                <section id="allowed_hosts">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">allowed_hosts</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">bind_host</span>, </span><span class="param"><span class="n">port</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#allowed_hosts"></a>
+    
+            <div class="docstring"><p>建立 Host 標頭白名單；只放實際綁定位址與本機名稱，不用萬用字元。</p>
+</div>
+
+
+                </section>
+                <section id="is_loopback">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">is_loopback</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">address</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#is_loopback"></a>
+    
+            <div class="docstring"><p>判斷連線來源是否為 loopback，含 IPv4-mapped IPv6。</p>
+</div>
+
+
+                </section>
                 <section id="Monitor">
                     <div class="attr class">
             
@@ -610,7 +763,7 @@ dashboard    </h1>
                             <div id="Monitor.__init__" class="classattr">
                                 <div class="attr function">
             
-        <span class="name">Monitor</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">peers</span>, </span><span class="param"><span class="n">port</span><span class="o">=</span><span class="kc">None</span></span>)</span>
+        <span class="name">Monitor</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">peers</span>, </span><span class="param"><span class="n">port</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="n">host</span><span class="o">=</span><span class="s1">'127.0.0.1'</span>, </span><span class="param"><span class="n">lan</span><span class="o">=</span><span class="kc">False</span></span>)</span>
 
         
     </div>
@@ -739,6 +892,89 @@ GET /api/status 看到取樣中，而不是被當成失敗。</p>
 
                             </div>
                 </section>
+                <section id="DashboardServer">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">DashboardServer</span><wbr>(<span class="base">http.server.ThreadingHTTPServer</span>):
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer"></a>
+    
+            <div class="docstring"><p>唯讀 dashboard 伺服器；集中索引、監看器與存取控制設定。</p>
+</div>
+
+
+                            <div id="DashboardServer.index" class="classattr">
+                                <div class="attr variable">
+            <span class="name">index</span><span class="annotation">: <a href="dashboard_data.html#TaskIndex">dashboard_data.TaskIndex</a></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.index"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.index_lock" class="classattr">
+                                <div class="attr variable">
+            <span class="name">index_lock</span><span class="annotation">: _thread.lock</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.index_lock"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.monitor" class="classattr">
+                                <div class="attr variable">
+            <span class="name">monitor</span><span class="annotation">: <a href="#Monitor">Monitor</a></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.monitor"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.token" class="classattr">
+                                <div class="attr variable">
+            <span class="name">token</span><span class="annotation">: str | None</span>        =
+<span class="default_value">None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.token"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.allowed_hosts" class="classattr">
+                                <div class="attr variable">
+            <span class="name">allowed_hosts</span><span class="annotation">: set[str]</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.allowed_hosts"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.trust_loopback" class="classattr">
+                                <div class="attr variable">
+            <span class="name">trust_loopback</span><span class="annotation">: bool</span>        =
+<span class="default_value">True</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.trust_loopback"></a>
+    
+    
+
+                            </div>
+                </section>
                 <section id="DashboardHandler">
                     <div class="attr class">
             
@@ -749,36 +985,62 @@ GET /api/status 看到取樣中，而不是被當成失敗。</p>
     </div>
     <a class="headerlink" href="#DashboardHandler"></a>
     
-            <div class="docstring"><p>只服務白名單 API／靜態資產，限定 loopback Host 並支援影片 Range。</p>
+            <div class="docstring"><p>只服務白名單 API／靜態資產；LAN 來源需 token，並支援影片 Range。</p>
 </div>
 
 
+                            <div id="DashboardHandler.server" class="classattr">
+                                <div class="attr variable">
+            <span class="name">server</span><span class="annotation">: <a href="#DashboardServer">DashboardServer</a></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardHandler.server"></a>
+    
+    
+
+                            </div>
                             <div id="DashboardHandler.log_message" class="classattr">
                                 <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">log_message</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">*</span><span class="n">_</span></span><span class="return-annotation">):</span></span>
+        <span class="name">log_message</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="nb">format</span>, </span><span class="param"><span class="o">*</span><span class="n">args</span></span><span class="return-annotation">):</span></span>
 
         
     </div>
     <a class="headerlink" href="#DashboardHandler.log_message"></a>
     
-            <div class="docstring"><p>Log an arbitrary message.</p>
+            <div class="docstring"><p>停用內建 access log；狀態由 /api/status 呈現。</p>
+</div>
 
-<p>This is used by all other logging functions.  Override
-it if you have specific logging wishes.</p>
 
-<p>The first argument, FORMAT, is a format string for the
-message to be logged.  If the format string contains
-any % escapes requiring parameters, they should be
-specified as subsequent arguments (it's just like
-printf!).</p>
+                            </div>
+                            <div id="DashboardHandler.token_from_request" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">token_from_request</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span></span><span class="return-annotation">) -> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>:</span></span>
 
-<p>The client ip and current date/time are prefixed to
-every message.</p>
+        
+    </div>
+    <a class="headerlink" href="#DashboardHandler.token_from_request"></a>
+    
+            <div class="docstring"><p>依序從 Authorization、cookie、query 取出 token。</p>
+</div>
 
-<p>Unicode control characters are replaced with escaped hex
-before writing the output to stderr.</p>
+
+                            </div>
+                            <div id="DashboardHandler.authorized" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">authorized</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardHandler.authorized"></a>
+    
+            <div class="docstring"><p>loopback 免 token；其他來源必須與設定的 token 相符。</p>
 </div>
 
 
@@ -793,7 +1055,7 @@ before writing the output to stderr.</p>
     </div>
     <a class="headerlink" href="#DashboardHandler.do_GET"></a>
     
-            <div class="docstring"><p>讀取任務／診斷或串流產物；拒絕任意路徑與第三方 Origin。</p>
+            <div class="docstring"><p>讀取任務／診斷或串流產物；拒絕任意路徑、第三方 Origin 與未授權來源。</p>
 </div>
 
 
@@ -854,7 +1116,7 @@ before writing the output to stderr.</p>
     </div>
     <a class="headerlink" href="#main"></a>
     
-            <div class="docstring"><p>啟動僅綁定 127.0.0.1 的唯讀服務；連線埠占用時明確失敗。</p>
+            <div class="docstring"><p>啟動唯讀服務；預設 loopback，對外綁定時要求共用 token。</p>
 </div>
 
 

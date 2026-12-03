@@ -75,6 +75,26 @@
       "problemMatcher": []
     },
     {
+      "label": "OpenBuildNet: Start dashboard (LAN)",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "linux": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "osx": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "args": ["-B", "scripts/dashboard.py", "--port", "18620", "--host", "0.0.0.0"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "OpenBuildNet: Build API reference",
       "type": "process",
       "command": "${workspaceFolder}/.venv/Scripts/python.exe",

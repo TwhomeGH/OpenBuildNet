@@ -1,5 +1,24 @@
 # ChangeHistory
 
+## 2026.12.3 加入可選的 LAN 存取與共用 token
+
+**類型**: 功能 · **檔案**: `scripts/dashboard.py`、`.vscode/tasks.json`、`Docs/Development.md`、`Testing/unit/test_dashboard.py`
+
+### 修改
+
+- dashboard 新增 `--host`（預設 `127.0.0.1`）與 `--token`／`OPENBUILDNET_DASHBOARD_TOKEN`；非 loopback 未設 token 時拒絕啟動。
+- 非 loopback 請求需 Bearer、cookie 或 query token；首次 `/?token=` 設定 HttpOnly、SameSite=Strict cookie 並以 303 導向 `/`。
+- Host 白名單由實際綁定位址、hostname 與本機 IPv4 組成，不使用萬用字元；UI 顯示實際存取網址與 LAN 提示。
+- 綁定 `0.0.0.0` 時優先以預設路由 IP 顯示網址，避免列到 VPN 或 WSL 介面。
+- `LOOPBACK_HOSTS` 使用 tuple，避免 pdoc 對 set repr 的順序不穩定而造成生成文件漂移。
+- VS Code 新增 **OpenBuildNet: Start dashboard (LAN)** 工作；文件補上防火牆與 token 設定。
+
+### 驗收
+
+- LAN 實測：`http://127.0.0.1:18624/` 無 token 回 200；`http://192.168.0.102:18624/` 無 token 回 401；`?token=secret` 回 303 並設定 cookie；帶 cookie 回 200；錯誤 token 回 401；`Host: evil.test` 回 403；靜態資產同樣受保護。
+- `server.host=192.168.0.102`、`lan=true`；本機卡片顯示「http://192.168.0.102:18624（LAN · 需 token）」。
+- `pytest Testing`：57 passed、1 skipped；UI 檢查 10 項通過，證據在 `data/runs/20261203T122712Z-dashboard-ui/`。
+
 ## 2026.12.3 顯示診斷 process、執行環境與版本狀態
 
 **類型**: 功能 · **檔案**: `scripts/openbuildnet_peer.py`、`scripts/dashboard.py`、`web/app.js`、`Docs/`、`Testing/`

@@ -9,10 +9,9 @@ import threading
 import unittest
 from unittest.mock import patch
 from http.client import HTTPConnection
-from http.server import ThreadingHTTPServer
 
 import dashboard
-from dashboard import DashboardHandler, Monitor
+from dashboard import DashboardHandler, DashboardServer, Monitor
 from dashboard_data import TaskIndex
 
 
@@ -54,8 +53,9 @@ class DashboardTests(unittest.TestCase):
         video.write_bytes(b'0123456789')
         (self.runs / 'result.json').write_text(json.dumps(dict(task_id=self.task_id, status='succeeded')))
         self.index.scan()
-        server = ThreadingHTTPServer(('127.0.0.1', 0), DashboardHandler)
+        server = DashboardServer(('127.0.0.1', 0), DashboardHandler)
         server.index, server.index_lock = self.index, threading.Lock()
+        server.allowed_hosts = {f'127.0.0.1:{server.server_port}'}
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -77,6 +77,40 @@ class DashboardTests(unittest.TestCase):
             connection.request('GET', '/../../private.txt')
             self.assertEqual(connection.getresponse().status, 404)
             connection.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_lan_requests_require_token_and_exchange_cookie(self):
+        """非 loopback 需要 token；以 query 換 cookie 後才能讀取。"""
+        server = DashboardServer(('127.0.0.1', 0), DashboardHandler)
+        server.index, server.index_lock = self.index, threading.Lock()
+        server.allowed_hosts = {f'127.0.0.1:{server.server_port}'}
+        server.token = 'secret'
+        server.trust_loopback = False
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def request(path, headers=None):
+            connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+            connection.request('GET', path, headers=headers or {})
+            response = connection.getresponse()
+            body = response.read()
+            result = response.status, dict(response.getheaders()), body
+            connection.close()
+            return result
+
+        try:
+            self.assertEqual(request('/')[0], 401)
+            self.assertEqual(request('/?token=wrong')[0], 401)
+            status, headers, _ = request('/?token=secret')
+            self.assertEqual(status, 303)
+            self.assertEqual(headers['Location'], '/')
+            self.assertIn('obn_token=secret', headers['Set-Cookie'])
+            status, _, body = request('/', {'Cookie': 'obn_token=secret'})
+            self.assertEqual(status, 200)
+            self.assertIn(b'OpenBuildNet', body)
         finally:
             server.shutdown()
             server.server_close()
@@ -128,6 +162,8 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(server['python'], sys.version.split()[0])
         self.assertTrue(server['script'].endswith('dashboard.py'))
         self.assertEqual(server['version_at_start'], server['version_on_disk'])
+        self.assertEqual(server['host'], '127.0.0.1')
+        self.assertFalse(server['lan'])
         self.assertEqual(set(server), set(dashboard.ServerInfo.__annotations__))
 
     def test_checking_is_visible_during_sampling(self):

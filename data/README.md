@@ -9,6 +9,7 @@
 - [設備監控 process 與版本狀態驗收](runs/20261203T121125Z-dashboard-ui/README.md)
   - [頁面截圖](runs/20261203T121125Z-dashboard-ui/screenshot.png)
   - [版本差異提示](runs/20261203T121105Z-dashboard-ui/README.md)
+  - [LAN 存取與 token 驗收](runs/20261203T122712Z-dashboard-ui/README.md)
 - [worker 封裝批次（含 version.json）](runs/20261203T114400Z-worker-bundle/payload/version.json)
 - [單節點 smoke 輸出](runs/20261203T111641Z-single-node-success-dca792bd/result.txt)
 - [串流運鏡與編碼批次](runs/openbuildnet-clip-20261203/acceptance.json)

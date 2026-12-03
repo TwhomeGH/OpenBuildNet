@@ -69,7 +69,7 @@ function renderNodes(snapshot) {
   const head=el('div',undefined,'node-header');head.append(el('h2',local?.name||'本機設備'),el('span','本機 Windows / 主機','badge'));card.append(head);
   const server=snapshot.server;
   if(local){const stale=Date.now()-new Date(local.measured_at)>20000;card.append(el('p',`${stale?'讀值已過期 · ':''}${date(local.measured_at)}`,'muted'),metric('CPU',`${local.cpu_percent}%`,local.cpu_percent),metric('可用 RAM',`${bytes(local.memory_available)} / ${bytes(local.memory_total)}`,100*(1-local.memory_available/local.memory_total)),metric('專案磁碟剩餘',`${bytes(local.disk_free)} / ${bytes(local.disk_total)}`,100*(1-local.disk_free/local.disk_total)),el('p',`${local.source} · CPU 取樣 ${local.interval_seconds} 秒 · 本機版本 ${shortVersion(server?.version_at_start||localVersion)}`,'muted'));
-    if(server){card.append(el('p',`PID ${server.pid} · 啟動 ${clock(server.started_at)} · 127.0.0.1:${server.port}`,'muted'),el('p',`Python ${server.python} · ${server.script}`,'muted'));
+    if(server){card.append(el('p',`PID ${server.pid} · 啟動 ${clock(server.started_at)} · http://${server.host}:${server.port}${server.lan?'（LAN · 需 token）':''}`,'muted'),el('p',`Python ${server.python} · ${server.script}`,'muted'));
       if(!sameVersion(server.version_at_start,server.version_on_disk))card.append(el('p',`本機程式已更新（磁碟 ${shortVersion(server.version_on_disk)}），重啟 dashboard 才會套用。`,'callout'));}
     card.append(el('p','GPU、溫度：尚未接入；不以 0 代替未知。','muted'));}else card.append(el('p','等待本機取樣。','muted'));nodes.append(card);
   for(const [peer, node] of Object.entries(snapshot.peers)) {

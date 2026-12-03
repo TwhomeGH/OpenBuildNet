@@ -118,6 +118,25 @@ python scripts/openbuildnet.py show <task_id>
 
 同一個連接埠同時只能有一個實例。除錯啟動前先停止已開著的 dashboard，否則會因位址占用失敗。
 
+### 平板或區網存取（選填）
+
+預設只綁 `127.0.0.1`。要在同一區網的平板開啟，先設定共用 token，再綁定 `0.0.0.0`：
+
+```powershell
+$env:OPENBUILDNET_DASHBOARD_TOKEN = '<隨機字串>'
+python -B scripts/dashboard.py --port 18620 --host 0.0.0.0 --peer build-arch
+```
+
+平板第一次開 `http://<區網IP>:18620/?token=<字串>`，伺服器設定 HttpOnly、SameSite=Strict cookie 後以 303 導向 `/`；之後直接開 `http://<區網IP>:18620/`。loopback 不受影響、不需要 token；非 loopback 未帶 token 回 401。Host 標頭只接受實際綁定位址、hostname 與本機 IPv4，避免 DNS rebinding。
+
+token 放環境變數，避免留在 shell history；換 token 後重啟即可，沒有裝置清單或配對流程。Windows 防火牆需允許該連接埠的私人網路 inbound，例如以系統管理員執行：
+
+```powershell
+New-NetFirewallRule -DisplayName "OpenBuildNet dashboard" -Direction Inbound -Protocol TCP -LocalPort 18620 -Action Allow -Profile Private
+```
+
+VS Code 工作 **OpenBuildNet: Start dashboard (LAN)** 會用 `--host 0.0.0.0` 啟動，token 必須在 VS Code 繼承的環境變數中；沒有設定時服務會拒絕啟動。
+
 ## 文件站
 
 `.changelog.toml` 驅動 changelogkit 文件站；API 參考由 pdoc 生成到 `Docs/reference/api`，掛在 `/api-docs/pydoc/`。

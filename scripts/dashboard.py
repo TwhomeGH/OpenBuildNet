@@ -1,7 +1,10 @@
 """本機唯讀 dashboard：任務索引、產物串流與本機／SSH worker 診斷。"""
 import argparse
 from datetime import datetime, timedelta, timezone
+import hmac
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ipaddress
 import json
 import mimetypes
 import os
@@ -13,7 +16,7 @@ import sys
 import threading
 import time
 from typing import Any, TypedDict
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import psutil
 import openbuildnet
@@ -22,6 +25,12 @@ from dashboard_data import TaskIndex
 from version_info import WorkerVersion, read_version
 
 ROOT = Path(__file__).resolve().parents[1]
+
+LOOPBACK_HOSTS = ('127.0.0.1', '::1', 'localhost')
+"""不需要 token 的綁定位址；其他位址一律要求 token。"""
+
+TOKEN_ENV = 'OPENBUILDNET_DASHBOARD_TOKEN'
+"""LAN 存取共用的單一 token 環境變數。"""
 
 SAMPLE_SECONDS = 15
 """worker 診斷的取樣週期；前端依 next_check_at 顯示下次取樣時間。"""
@@ -89,6 +98,12 @@ class ServerInfo(TypedDict):
     version_on_disk: WorkerVersion
     """目前磁碟上的本機版本，每 30 秒重新檢查。"""
 
+    host: str
+    """畫面上顯示的存取位址；綁定 0.0.0.0 時使用區網 IP。"""
+
+    lan: bool
+    """是否綁定非 loopback；LAN 存取需要 token。"""
+
 
 class StatusSnapshot(TypedDict):
     """唯讀頁面使用的本機與 worker 快照。"""
@@ -133,10 +148,65 @@ def peer_diagnostics(peer):
     return data
 
 
+def _ipv4_addresses():
+    """列出本機 IPv4 位址；psutil 不可用時回傳空集合。"""
+    try:
+        entries = psutil.net_if_addrs().values()
+    except (OSError, AttributeError):
+        return set()
+    return {entry.address for group in entries for entry in group
+            if entry.family == socket.AF_INET}
+
+
+def _outbound_ipv4():
+    """以預設路由取得主要對外 IPv4；不實際送出封包。"""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(('192.0.2.1', 80))  # TEST-NET-1，只查路由。
+            return probe.getsockname()[0]
+    except OSError:
+        return None
+
+
+def display_host(bind_host):
+    """決定畫面上顯示的存取位址；綁定 0.0.0.0 時優先用預設路由 IP。"""
+    if bind_host in LOOPBACK_HOSTS:
+        return '127.0.0.1'
+    if bind_host not in ('0.0.0.0', '::'):
+        return bind_host
+    return _outbound_ipv4() or next(
+        (address for address in sorted(_ipv4_addresses())
+         if not address.startswith('127.')), '127.0.0.1')
+
+
+def allowed_hosts(bind_host, port):
+    """建立 Host 標頭白名單；只放實際綁定位址與本機名稱，不用萬用字元。"""
+    names = {'127.0.0.1', 'localhost', '[::1]'}
+    if bind_host not in ('0.0.0.0', '::'):
+        names.add(bind_host)
+    try:
+        names.add(socket.gethostname())
+    except OSError:
+        pass
+    names.update(_ipv4_addresses())
+    return {f'{name}:{port}' for name in names}
+
+
+def is_loopback(address):
+    """判斷連線來源是否為 loopback，含 IPv4-mapped IPv6。"""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_loopback
+
+
 class Monitor:
     """背景取樣本機與明確設定的 SSH 節點，失聯時保留最後有效資料。"""
 
-    def __init__(self, peers, port=None):
+    def __init__(self, peers, port=None, host='127.0.0.1', lan=False):
         """建立快照容器；取樣與磁碟版本檢查由 run() 的單一背景執行緒推進。"""
         self.peers = peers
         self.lock = threading.Lock()
@@ -145,6 +215,8 @@ class Monitor:
             'server': {'pid': os.getpid(),
                        'started_at': datetime.now(timezone.utc).isoformat(),
                        'port': port or 0,
+                       'host': host,
+                       'lan': lan,
                        'python': sys.version.split()[0],
                        'executable': sys.executable,
                        'script': str(Path(__file__).resolve()),
@@ -220,20 +292,63 @@ class Monitor:
             return json.loads(json.dumps(self.snapshot))
 
 
-class DashboardHandler(BaseHTTPRequestHandler):
-    """只服務白名單 API／靜態資產，限定 loopback Host 並支援影片 Range。"""
+class DashboardServer(ThreadingHTTPServer):
+    """唯讀 dashboard 伺服器；集中索引、監看器與存取控制設定。"""
 
-    def log_message(self, *_):
-        pass
+    index: TaskIndex
+    index_lock: threading.Lock
+    monitor: Monitor
+    token: str | None = None
+    allowed_hosts: set[str]
+    trust_loopback: bool = True
+
+
+class DashboardHandler(BaseHTTPRequestHandler):
+    """只服務白名單 API／靜態資產；LAN 來源需 token，並支援影片 Range。"""
+
+    server: DashboardServer  # type: ignore[override]
+
+    def log_message(self, format, *args):
+        """停用內建 access log；狀態由 /api/status 呈現。"""
+
+    def token_from_request(self) -> str | None:
+        """依序從 Authorization、cookie、query 取出 token。"""
+        header = self.headers.get('Authorization', '')
+        if header.startswith('Bearer '):
+            return header[7:].strip()
+        cookies = SimpleCookie(self.headers.get('Cookie'))
+        if 'obn_token' in cookies:
+            return cookies['obn_token'].value
+        return (parse_qs(urlparse(self.path).query).get('token') or [None])[0]
+
+    def authorized(self):
+        """loopback 免 token；其他來源必須與設定的 token 相符。"""
+        if self.server.trust_loopback and is_loopback(self.client_address[0]):
+            return True
+        provided = self.token_from_request()
+        if not provided or not self.server.token:
+            return False
+        return hmac.compare_digest(provided, self.server.token)
 
     def do_GET(self):
-        """讀取任務／診斷或串流產物；拒絕任意路徑與第三方 Origin。"""
-        allowed_hosts = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
+        """讀取任務／診斷或串流產物；拒絕任意路徑、第三方 Origin 與未授權來源。"""
+        allowed = self.server.allowed_hosts
         origin = self.headers.get('Origin')
-        if self.headers.get('Host') not in allowed_hosts or (origin and urlparse(origin).netloc not in allowed_hosts):
+        if self.headers.get('Host') not in allowed or (origin and urlparse(origin).netloc not in allowed):
             self.send_error(403)
             return
-        path = urlparse(self.path).path
+        if not self.authorized():
+            self.send_error(401, 'Unauthorized', '需要存取 token')
+            return
+        parsed = urlparse(self.path)
+        path = parsed.path
+        token = (parse_qs(parsed.query).get('token') or [None])[0]
+        if path == '/' and token and self.server.token and hmac.compare_digest(token, self.server.token):
+            self.headers_for(303, 'text/plain; charset=utf-8', 0)
+            self.send_header('Location', '/')
+            self.send_header('Set-Cookie', f'obn_token={token}; HttpOnly; SameSite=Strict; Path=/')
+            self.end_headers()
+            return
         try:
             if path == '/api/tasks':
                 with self.server.index_lock:
@@ -321,20 +436,30 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    """啟動僅綁定 127.0.0.1 的唯讀服務；連線埠占用時明確失敗。"""
+    """啟動唯讀服務；預設 loopback，對外綁定時要求共用 token。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=18620)
+    parser.add_argument('--host', default='127.0.0.1', help='綁定位址；非 loopback 需 token')
+    parser.add_argument('--token', default=os.environ.get(TOKEN_ENV),
+                        help=f'LAN 存取 token；預設讀 {TOKEN_ENV}')
     parser.add_argument('--peer', action='append', default=[], help='既有 SSH 管理別名，可重複')
     args = parser.parse_args()
     if any(not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*', peer) for peer in args.peer):
         parser.error('invalid SSH alias')
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), DashboardHandler)
+    lan = args.host not in LOOPBACK_HOSTS
+    if lan and not args.token:
+        parser.error(f'--host {args.host} 需要 --token 或設定 {TOKEN_ENV}')
+    server = DashboardServer((args.host, args.port), DashboardHandler)
+    server.token = args.token
+    server.allowed_hosts = allowed_hosts(args.host, server.server_port)
     server.index = TaskIndex([ROOT / 'data/runs', openbuildnet.STATE])
     server.index.scan()
     server.index_lock = threading.Lock()
-    server.monitor = Monitor(args.peer, server.server_port)
+    host = display_host(args.host)
+    server.monitor = Monitor(args.peer, server.server_port, host, lan)
     threading.Thread(target=server.monitor.run, daemon=True).start()
-    print(f'OpenBuildNet dashboard: http://127.0.0.1:{server.server_port}', flush=True)
+    suffix = '（LAN 存取需 token）' if lan else ''
+    print(f'OpenBuildNet dashboard: http://{host}:{server.server_port}{suffix}', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
