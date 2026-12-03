@@ -1,5 +1,25 @@
 # ChangeHistory
 
+## 2026.12.3 顯示診斷 process、執行環境與版本狀態
+
+**類型**: 功能 · **檔案**: `scripts/openbuildnet_peer.py`、`scripts/dashboard.py`、`web/app.js`、`Docs/`、`Testing/`
+
+### 修改
+
+- diagnostics 新增 `runtime`（本次請求 PID、Python、executable、hostname、machine、cwd、containerized）與 `monitor_service`（state、pid、since）。
+- `/api/status` 新增 `server`：PID、啟動時間、連接埠、Python、script、啟動版本與磁碟版本（每 30 秒重查）。
+- 本機卡片顯示 process 資訊；啟動後磁碟版本改變時提示重啟。
+- worker 卡片顯示「診斷：主機原生／容器內」、本次請求 PID、監看服務狀態，以及執行中任務的 Docker 容器名稱。
+- 監看服務時間由 systemd unix timestamp 轉成 UTC ISO，前端以 zh-TW 格式顯示。
+- 資源監看測試的 2 秒等待期限放寬到 5 秒，避免滿載時誤判逾時。
+
+### 驗收
+
+- `pytest Testing`：56 passed、1 skipped。
+- 實機 build-arch 部署後，診斷回報 runtime 與 monitor_service；監看服務顯示 PID 與 `2026/12/3 20:10:22`。
+- 執行中的 dashboard（啟動版本 `f2baa62`）在磁碟更新到 `149f0da` 後顯示「本機程式已更新」；worker 顯示版本不同。重啟 dashboard 後兩個提示消失，兩邊同為 `149f0da`。
+- UI 檢查 10 項通過，證據在 `data/runs/20261203T121125Z-dashboard-ui/`；版本差異提示的證據在 `20261203T121105Z-dashboard-ui/`。
+
 ## 2026.12.3 加入 worker 原子部署與回滾
 
 **類型**: 功能 · **檔案**: `scripts/deploy_worker.py`、`.vscode/`、`Docs/`、`Testing/unit/test_deploy_worker.py`
