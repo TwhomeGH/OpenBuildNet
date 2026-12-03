@@ -48,6 +48,14 @@ def worker_version(release=RELEASE_ID, commit=COMMIT, protocol=1):
                                'protocol_version': protocol}}
 
 
+def sample_release():
+    """產生測試用的封裝結果。"""
+    data = manifest()
+    return {'name': '20261203T120000Z-aaaaaaa', 'archive': Path('release.tar.gz'),
+            'manifest_path': Path('manifest.json'), 'manifest': data,
+            'version': {**data['worker']}}
+
+
 class FakeTransport:
     """記錄上傳與腳本，並依序回傳預設輸出。"""
 
@@ -127,10 +135,7 @@ class ReleaseTests(unittest.TestCase):
 class DeployTests(unittest.TestCase):
     def release(self):
         """測試用的封裝結果。"""
-        data = manifest()
-        return {'name': '20261203T120000Z-aaaaaaa', 'archive': Path('release.tar.gz'),
-                'manifest_path': Path('manifest.json'), 'manifest': data,
-                'version': {**data['worker']}}
+        return sample_release()
 
     def test_deploy_refuses_dirty_tree(self):
         """未提交的 scripts／schemas 預設不部署。"""
@@ -227,9 +232,7 @@ class DeployFailureTests(unittest.TestCase):
     def test_install_failure_rolls_back_after_previous_marker(self):
         """切換前已印出 previous，安裝失敗時仍會嘗試切回。"""
         transport = FailingTransport('__PREVIOUS__releases/20261203T110000Z-bbbbbbb\n')
-        release = {'name': '20261203T120000Z-aaaaaaa', 'archive': Path('release.tar.gz'),
-                   'manifest_path': Path('manifest.json'), 'manifest': manifest(),
-                   'version': {**manifest()['worker']}}
+        release = sample_release()
         with (
             patch.object(deployer.version_info, 'read_version', return_value=clean_version()),
             patch.object(deployer, 'package_release', return_value=release),
@@ -238,6 +241,78 @@ class DeployFailureTests(unittest.TestCase):
                 deployer.deploy('build-arch', transport=transport)
         self.assertTrue(any('20261203T110000Z-bbbbbbb' in script
                             for script in transport.scripts))
+
+
+class BatchDeployTests(unittest.TestCase):
+    def test_deploy_all_packages_once_and_deploys_each_node(self):
+        """批次只封裝一次，逐節點部署並各自驗證。"""
+        transports = {
+            'a': FakeTransport([
+                json.dumps(worker_version('old')),
+                '__PREVIOUS__releases/20261203T110000Z-bbbbbbb\n',
+                '',
+                json.dumps(worker_version()),
+            ]),
+            'b': FakeTransport([
+                json.dumps(worker_version('old')),
+                '__PREVIOUS__releases/20261203T110000Z-bbbbbbb\n',
+                '',
+                json.dumps(worker_version()),
+            ]),
+        }
+        with (
+            patch.object(deployer.version_info, 'read_version', return_value=clean_version()),
+            patch.object(deployer, 'package_release', return_value=sample_release()) as package,
+        ):
+            release, results = deployer.deploy_all(
+                ['a', 'b'], transport_factory=lambda peer: transports[peer])
+        self.assertEqual(package.call_count, 1)
+        self.assertEqual([item['status'] for item in results], ['deployed', 'deployed'])
+        self.assertEqual(len(transports['a'].uploads), 2)
+        self.assertEqual(len(transports['b'].uploads), 2)
+        self.assertEqual(release['manifest']['release_id'], RELEASE_ID)
+
+    def test_deploy_all_continues_after_node_failure(self):
+        """單一節點安裝失敗不阻止其他節點，結果明確標示。"""
+        transports = {
+            'a': FakeTransport([
+                json.dumps(worker_version('old')),
+                '__PREVIOUS__releases/20261203T110000Z-bbbbbbb\n',
+                '',
+                json.dumps(worker_version()),
+            ]),
+            'b': FailingTransport('__PREVIOUS__releases/20261203T110000Z-bbbbbbb\n'),
+        }
+        with (
+            patch.object(deployer.version_info, 'read_version', return_value=clean_version()),
+            patch.object(deployer, 'package_release', return_value=sample_release()),
+        ):
+            _, results = deployer.deploy_all(
+                ['a', 'b'], transport_factory=lambda peer: transports[peer])
+        self.assertEqual(results[0]['status'], 'deployed')
+        self.assertEqual(results[1]['status'], 'failed')
+        self.assertIn('安裝腳本失敗', results[1]['message'])
+
+    def test_deploy_all_aborts_before_packaging_when_dirty(self):
+        """dirty 工作樹在批次封裝前就拒絕。"""
+        with (
+            patch.object(deployer.version_info, 'read_version',
+                         return_value={**clean_version(), 'dirty': True}),
+            patch.object(deployer, 'package_release') as package,
+        ):
+            with self.assertRaises(SystemExit):
+                deployer.deploy_all(['a'])
+        package.assert_not_called()
+
+    def test_rollback_all_continues_after_failure(self):
+        """批次回滾逐節點執行，失敗不掩蓋其他結果。"""
+        with patch.object(deployer, 'rollback', side_effect=['old-a', SystemExit('boom')]):
+            results = deployer.rollback_all(
+                ['a', 'b'], transport_factory=lambda peer: object())
+        self.assertEqual(results[0]['status'], 'rolled_back')
+        self.assertEqual(results[0]['target'], 'old-a')
+        self.assertEqual(results[1]['status'], 'failed')
+        self.assertIn('boom', results[1]['message'])
 
 
 class RollbackTests(unittest.TestCase):

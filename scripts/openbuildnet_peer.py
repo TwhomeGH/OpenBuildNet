@@ -20,6 +20,7 @@ import time
 from typing import Any, TypedDict
 import uuid
 
+import nodes_config
 import openbuildnet
 from version_info import WorkerVersion, read_version
 from worker_events import LinuxResourceEvents
@@ -845,6 +846,40 @@ def version_status(local, remote):
     return True, f'版本一致：{local_commit[:7]}。'
 
 
+def status_rows(peers):
+    """查詢多個節點的版本，單一節點失敗不中止其他人。
+
+    Args:
+        peers: SSH 管理別名清單。
+
+    Returns:
+        (本機版本, rows)；rows 每項含 peer、worker、consistent、message 與 error。"""
+    local = read_version(Path(__file__).resolve().parent)
+    rows = []
+    for peer in peers:
+        try:
+            reply = _exchange(peer, {"operation": "capabilities"})
+            worker = reply.get("worker_version")
+            consistent, message = version_status(local, worker)
+            rows.append({"peer": peer, "worker": worker, "consistent": consistent,
+                         "message": message, "error": None})
+        except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as error:
+            rows.append({"peer": peer, "worker": None, "consistent": False,
+                         "message": f"查詢失敗：{error}", "error": type(error).__name__})
+    return local, rows
+
+
+def print_status_table(local, rows):
+    """以可掃讀的格式輸出批次版本狀態。"""
+    print(f"本機 {_describe_version(local)}")
+    width = max([len("節點")] + [len(row["peer"]) for row in rows])
+    print(f"{'節點':<{width}}  結果  worker")
+    for row in rows:
+        state = "OK" if row["consistent"] else "FAIL"
+        print(f"{row['peer']:<{width}}  {state:<4}  {_describe_version(row['worker'])}")
+        print(f"{'':<{width}}        {row['message']}")
+
+
 def _save(reply, output):
     """在新的本機目錄保存對端日誌、產物與結果，供後續查閱。"""
     result = reply["result"]
@@ -871,7 +906,12 @@ def main():
     receive.add_argument("--schema-directory", type=Path)
     commands.add_parser("capabilities").add_argument("peer")
     commands.add_parser("diagnostics").add_argument("peer")
-    commands.add_parser("status").add_argument("peer")
+    status = commands.add_parser("status")
+    status.add_argument("peer", nargs="?")
+    status.add_argument("--all", action="store_true",
+                        help="查詢 config/dashboard.toml 的全部節點")
+    status.add_argument("--config", default=str(nodes_config.CONFIG))
+    status.add_argument("--json", action="store_true")
     commands.add_parser("monitor")
     submit = commands.add_parser("submit")
     submit.add_argument("peer")
@@ -916,16 +956,21 @@ def main():
             else:
                 reply = _receive(request)
         else:
+            if args.action == "status":
+                peers = nodes_config.command_peers(args.peer, args.all, args.config)
+                local, rows = status_rows(peers)
+                if args.json:
+                    print(json.dumps({"local": local, "nodes": rows},
+                                     ensure_ascii=False, indent=2))
+                elif len(rows) == 1 and not args.all:
+                    print(f'本機 {_describe_version(local)}')
+                    print(f'worker {_describe_version(rows[0]["worker"])}')
+                    print(rows[0]["message"])
+                else:
+                    print_status_table(local, rows)
+                return 1 if any(not row["consistent"] for row in rows) else 0
             if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@-]*", args.peer):
                 raise ValueError("expected an SSH host alias or user@host")
-            if args.action == "status":
-                reply = _exchange(args.peer, {"operation": "capabilities"})
-                local = read_version(Path(__file__).resolve().parent)
-                consistent, message = version_status(local, reply.get("worker_version"))
-                print(f'本機 {_describe_version(local)}')
-                print(f'worker {_describe_version(reply.get("worker_version"))}')
-                print(message)
-                return int(not consistent)
             request = {"operation": args.action}
             if args.action in ("submit", "invoke"):
                 if args.output is None:

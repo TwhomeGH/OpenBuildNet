@@ -190,6 +190,12 @@
                     <a class="function" href="#version_status">version_status</a>
             </li>
             <li>
+                    <a class="function" href="#status_rows">status_rows</a>
+            </li>
+            <li>
+                    <a class="function" href="#print_status_table">print_status_table</a>
+            </li>
+            <li>
                     <a class="function" href="#main">main</a>
             </li>
     </ul>
@@ -845,6 +851,42 @@ openbuildnet_peer    </h1>
 
 <p>Returns:
     (True, 一致說明) 或 (False, 需更新或無法判定的原因)。</p>
+</div>
+
+
+                </section>
+                <section id="status_rows">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">status_rows</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">peers</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#status_rows"></a>
+    
+            <div class="docstring"><p>查詢多個節點的版本，單一節點失敗不中止其他人。</p>
+
+<p>Args:
+    peers: SSH 管理別名清單。</p>
+
+<p>Returns:
+    (本機版本, rows)；rows 每項含 peer、worker、consistent、message 與 error。</p>
+</div>
+
+
+                </section>
+                <section id="print_status_table">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">print_status_table</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">local</span>, </span><span class="param"><span class="n">rows</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#print_status_table"></a>
+    
+            <div class="docstring"><p>以可掃讀的格式輸出批次版本狀態。</p>
 </div>
 
 

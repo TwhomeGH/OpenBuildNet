@@ -17,12 +17,12 @@ import sys
 import tempfile
 import threading
 import time
-import tomllib
 from typing import Any, TypedDict
 from urllib.parse import parse_qs, urlparse
 
 import psutil
 import openbuildnet
+from nodes_config import CONFIG, load_peers, resolve_peers, validate_aliases
 from openbuildnet_peer import RECEIVE_COMMAND
 from dashboard_data import TaskIndex
 from version_info import WorkerVersion, read_version
@@ -37,8 +37,7 @@ TOKEN_ENV = 'OPENBUILDNET_DASHBOARD_TOKEN'
 
 _TOKEN_FILE = ROOT / 'data' / 'dashboard-token'  # LAN token；Git 忽略的本機檔案。
 
-CONFIG = ROOT / 'config' / 'dashboard.toml'
-"""預設的節點設定檔；`peers` 列出 SSH 管理別名。"""
+
 
 SAMPLE_SECONDS = 15
 """worker 診斷的取樣週期；前端依 next_check_at 顯示下次取樣時間。"""
@@ -186,53 +185,6 @@ def load_or_create_token(path=_TOKEN_FILE):
     with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
         stream.write(token + '\n')
     return token
-
-
-def load_peers(path=CONFIG):
-    """讀取設定檔中的 SSH 別名。
-
-    Args:
-        path: TOML 設定檔；`peers` 必須是字串陣列。
-
-    Returns:
-        別名清單；檔案不存在時為空。
-
-    Raises:
-        OSError: 檔案存在但無法讀取。
-        ValueError: `peers` 型別錯誤或 TOML 無法解析。"""
-    path = Path(path)
-    if not path.exists():
-        return []
-    data = tomllib.loads(path.read_text(encoding='utf-8'))
-    peers = data.get('peers', [])
-    if not isinstance(peers, list) or any(not isinstance(peer, str) for peer in peers):
-        raise ValueError('peers 必須是字串陣列')
-    return peers
-
-
-def _display_path(path):
-    """盡量以專案相對路徑顯示設定檔位置。"""
-    try:
-        return str(Path(path).relative_to(ROOT))
-    except ValueError:
-        return str(path)
-
-
-def resolve_peers(cli_peers=None, no_peers=False, config=CONFIG):
-    """決定本次監控的 SSH 別名；CLI 明確指定時覆寫設定檔。
-
-    Args:
-        cli_peers: `--peer` 提供的別名；None 表示未指定。
-        no_peers: 是否只顯示本機。
-        config: 設定檔路徑。
-
-    Returns:
-        (別名清單, 來源說明)。"""
-    if no_peers:
-        return [], '--no-peers'
-    if cli_peers is not None:
-        return list(cli_peers), '--peer'
-    return load_peers(config), _display_path(config)
 
 
 def write_token(token, path=_TOKEN_FILE):
@@ -633,8 +585,10 @@ def main():
         peers, peer_source = resolve_peers(args.peer, args.no_peers, args.config)
     except (OSError, ValueError) as error:
         parser.error(f'無法讀取節點設定 {args.config}：{error}')
-    if any(not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*', peer) for peer in peers):
-        parser.error(f'invalid SSH alias（來源：{peer_source}）')
+    try:
+        validate_aliases(peers, source=peer_source)
+    except ValueError as error:
+        parser.error(str(error))
     lan = args.host not in LOOPBACK_HOSTS
     token_managed = False
     if lan and not args.token:

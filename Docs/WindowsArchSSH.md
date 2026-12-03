@@ -182,6 +182,19 @@ python scripts/deploy_worker.py rollback build-arch
 - scripts／schemas 有未提交變更時預設拒絕。
 - monitor 服務若已啟用會自動重啟；重啟失敗只警告，不影響已完成切換的接收端。
 
+### 批次狀態與部署
+
+```powershell
+python -B scripts/openbuildnet_peer.py status --all
+python -B scripts/deploy_worker.py deploy --all
+python -B scripts/deploy_worker.py rollback --all
+```
+
+- 節點清單讀 `config/dashboard.toml`；`--config` 可指定其他 TOML。
+- `deploy --all` 只封裝一次，逐節點部署；已是同一 `release_id` 的節點略過，其他節點照常處理。
+- 單一節點失敗不中止其他節點；批次結束以退出碼 1 表示有節點失敗，並列出每個節點的結果。
+- `--force` 可對全部節點重裝；`--allow-dirty` 只在明確要部署未提交內容時使用。
+
 ## Arch 常駐資源監看
 
 先依上一節更新接收程式，再從 Arch 的專案版本目錄安裝使用者服務。

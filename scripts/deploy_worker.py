@@ -9,14 +9,15 @@ import shutil
 import subprocess
 import sys
 
+import nodes_config
 import release_manifest
 import version_info
 
 ROOT = Path(__file__).resolve().parents[1]
 REMOTE_BASE = '$HOME/.local/share/openbuildnet'
 CODE_FILES = ('openbuildnet.py', 'openbuildnet_peer.py', 'worker_events.py',
-              'bounded_process.py', 'version_info.py', 'authorized_receiver.py',
-              'build_authorization.py', 'contract_validation.py')
+              'bounded_process.py', 'version_info.py', 'nodes_config.py',
+              'authorized_receiver.py', 'build_authorization.py', 'contract_validation.py')
 SSH_OPTIONS = ('-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes')
 ALIAS = re.compile(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*')
 
@@ -233,27 +234,29 @@ printf '%s' '{{"operation":"capabilities"}}' | "$py" -B "$base/openbuildnet_peer
     return reply
 
 
-def deploy(peer, *, transport=None, root=ROOT, allow_dirty=False, force=False, now=None):
-    """封裝並部署到 worker，驗證失敗時回滾到上一個 release。
+def _prepare_release(root=ROOT, allow_dirty=False, now=None):
+    """檢查工作樹並封裝一次，供單節點與批次共用。"""
+    version = version_info.read_version(root / 'scripts')
+    if version.get('dirty') and not allow_dirty:
+        raise SystemExit('本機 scripts／schemas 有未提交變更；先提交或加 --allow-dirty。')
+    return package_release(root, now)
+
+
+def deploy_release(peer, release, *, transport=None, force=False):
+    """把已封裝的 release 部署到單一 worker，驗證失敗時回滾。
 
     Args:
         peer: 管理用 SSH 別名。
+        release: package_release 的結果；批次時可重複使用。
         transport: 測試可注入的傳輸物件。
-        root: repo 根目錄。
-        allow_dirty: 允許部署未提交的 scripts／schemas。
         force: 即使 worker 已在同一 release 仍重新安裝。
-        now: 測試用的固定時間。
 
     Returns:
         部署成功的 release 資訊；已是最新時帶 ``skipped=True``。
 
     Raises:
-        SystemExit: 工作樹有未提交變更，或部署後版本／協定不符且已回滾。"""
-    version = version_info.read_version(root / 'scripts')
-    if version.get('dirty') and not allow_dirty:
-        raise SystemExit('本機 scripts／schemas 有未提交變更；先提交或加 --allow-dirty。')
+        SystemExit: 部署後版本／協定不符且已回滾。"""
     transport = transport or SshTransport(peer)
-    release = package_release(root, now)
     manifest = release['manifest']
     release_id = manifest['release_id']
     remote_archive = f'openbuildnet-{release["name"]}.tar.gz'
@@ -303,6 +306,43 @@ def deploy(peer, *, transport=None, root=ROOT, allow_dirty=False, force=False, n
     return release
 
 
+def deploy(peer, *, transport=None, root=ROOT, allow_dirty=False, force=False, now=None,
+           release=None):
+    """封裝並部署到單一 worker；批次時可傳入共用的 release。"""
+    release = release or _prepare_release(root, allow_dirty, now)
+    return deploy_release(peer, release, transport=transport, force=force)
+
+
+def _error_message(error):
+    """取出 SystemExit 的字串訊息，否則用一般例外文字。"""
+    if isinstance(error, SystemExit) and isinstance(error.code, str):
+        return error.code
+    return str(error)
+
+
+def deploy_all(peers, *, root=ROOT, allow_dirty=False, force=False, now=None,
+               transport_factory=None):
+    """封裝一次並逐節點部署；單一節點失敗不中止其他節點。
+
+    Returns:
+        (release, results)；results 每項含 peer、status 與 message。"""
+    release = _prepare_release(root, allow_dirty, now)
+    factory = transport_factory or SshTransport
+    results = []
+    for peer in peers:
+        try:
+            result = deploy_release(peer, release, transport=factory(peer), force=force)
+            status = 'skipped' if result.get('skipped') else 'deployed'
+            message = '已是最新' if status == 'skipped' else '已部署'
+        except (SystemExit, OSError, ValueError, RuntimeError,
+                subprocess.SubprocessError) as error:
+            status, message = 'failed', _error_message(error)
+        results.append({'peer': peer, 'status': status,
+                        'release_id': release['manifest']['release_id'],
+                        'message': message})
+    return release, results
+
+
 def rollback(peer, *, transport=None):
     """切換到最近一個不是目前版本的 release，並確認接收入口可用。"""
     transport = transport or SshTransport(peer)
@@ -332,18 +372,40 @@ echo "__ROLLED_BACK__$target"
     return target
 
 
+def rollback_all(peers, *, transport_factory=None):
+    """逐節點回滾；單一節點失敗不中止其他節點。"""
+    factory = transport_factory or SshTransport
+    results = []
+    for peer in peers:
+        try:
+            target = rollback(peer, transport=factory(peer))
+            results.append({'peer': peer, 'status': 'rolled_back', 'target': target,
+                            'message': f'已切換到 {target}'})
+        except (SystemExit, OSError, ValueError, RuntimeError,
+                subprocess.SubprocessError) as error:
+            results.append({'peer': peer, 'status': 'failed', 'target': None,
+                            'message': _error_message(error)})
+    return results
+
+
 def main():
     """CLI：package／deploy／rollback，失敗時回傳 2。"""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
     commands.add_parser('package')
     deploy_parser = commands.add_parser('deploy')
-    deploy_parser.add_argument('peer')
+    deploy_parser.add_argument('peer', nargs='?')
+    deploy_parser.add_argument('--all', action='store_true',
+                               help='部署 config/dashboard.toml 的全部節點')
+    deploy_parser.add_argument('--config', default=str(nodes_config.CONFIG))
     deploy_parser.add_argument('--allow-dirty', action='store_true')
     deploy_parser.add_argument('--force', action='store_true',
                                help='即使 worker 已是同一 release 也重新部署')
     rollback_parser = commands.add_parser('rollback')
-    rollback_parser.add_argument('peer')
+    rollback_parser.add_argument('peer', nargs='?')
+    rollback_parser.add_argument('--all', action='store_true',
+                                 help='回滾 config/dashboard.toml 的全部節點')
+    rollback_parser.add_argument('--config', default=str(nodes_config.CONFIG))
     args = parser.parse_args()
     try:
         if args.action == 'package':
@@ -352,19 +414,42 @@ def main():
                               for key, value in release.items()}, ensure_ascii=False, indent=2))
             return 0
         if args.action == 'deploy':
-            release = deploy(args.peer, allow_dirty=args.allow_dirty, force=args.force)
+            peers = nodes_config.command_peers(args.peer, args.all, args.config)
+            if args.all:
+                release, results = deploy_all(
+                    peers, allow_dirty=args.allow_dirty, force=args.force)
+                print(f"release {release['manifest']['release_id']}（{len(peers)} 節點）")
+                labels = {'deployed': '已部署', 'skipped': '略過', 'failed': '失敗'}
+                width = max(len(item['peer']) for item in results)
+                for item in results:
+                    print(f"{item['peer']:<{width}}  {labels[item['status']]:<3}  "
+                          f"{item['message']}")
+                print(f"封裝時間：{local_time(release['manifest']['worker']['built_at'])}；"
+                      f"目錄名 {release['name']} 使用 UTC。")
+                return 1 if any(item['status'] == 'failed' for item in results) else 0
+            release = deploy(peers[0], allow_dirty=args.allow_dirty, force=args.force)
             if release.get('skipped'):
                 print(f"worker 已在 {release['manifest']['release_id']}；略過部署"
                       '（--force 可重裝）。')
             else:
-                print(f"已部署 {release['name']} 到 {args.peer}；版本 "
+                print(f"已部署 {release['name']} 到 {peers[0]}；版本 "
                       f"{release['version']['commit']}，release "
                       f"{release['manifest']['release_id']}。")
                 print(f"封裝時間：{local_time(release['manifest']['worker']['built_at'])}；"
                       f"目錄名 {release['name']} 使用 UTC。")
             return 0
-        print(f'已回滾：{rollback(args.peer)}')
-        return 0
+        if args.action == 'rollback':
+            peers = nodes_config.command_peers(args.peer, args.all, args.config)
+            if args.all:
+                results = rollback_all(peers)
+                labels = {'rolled_back': '已回滾', 'failed': '失敗'}
+                width = max(len(item['peer']) for item in results)
+                for item in results:
+                    print(f"{item['peer']:<{width}}  {labels[item['status']]:<3}  "
+                          f"{item['message']}")
+                return 1 if any(item['status'] == 'failed' for item in results) else 0
+            print(f'已回滾：{rollback(peers[0])}')
+            return 0
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(2, f'{error}\n')
 

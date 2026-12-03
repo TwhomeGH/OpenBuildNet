@@ -40,9 +40,6 @@
                     <a class="variable" href="#TOKEN_ENV">TOKEN_ENV</a>
             </li>
             <li>
-                    <a class="variable" href="#CONFIG">CONFIG</a>
-            </li>
-            <li>
                     <a class="variable" href="#SAMPLE_SECONDS">SAMPLE_SECONDS</a>
             </li>
             <li>
@@ -146,12 +143,6 @@
             </li>
             <li>
                     <a class="function" href="#load_or_create_token">load_or_create_token</a>
-            </li>
-            <li>
-                    <a class="function" href="#load_peers">load_peers</a>
-            </li>
-            <li>
-                    <a class="function" href="#resolve_peers">resolve_peers</a>
             </li>
             <li>
                     <a class="function" href="#write_token">write_token</a>
@@ -339,20 +330,6 @@ dashboard    </h1>
     <a class="headerlink" href="#TOKEN_ENV"></a>
     
             <div class="docstring"><p>LAN 存取共用的單一 token 環境變數。</p>
-</div>
-
-
-                </section>
-                <section id="CONFIG">
-                    <div class="attr variable">
-            <span class="name">CONFIG</span>        =
-<span class="default_value">Path(&#39;<repo>/config/dashboard.toml&#39;)</span>
-
-        
-    </div>
-    <a class="headerlink" href="#CONFIG"></a>
-    
-            <div class="docstring"><p>預設的節點設定檔；<code>peers</code> 列出 SSH 管理別名。</p>
 </div>
 
 
@@ -800,54 +777,6 @@ dashboard    </h1>
 
 <p>Returns:
     可直接放入 cookie 或查詢參數的 token 字串。</p>
-</div>
-
-
-                </section>
-                <section id="load_peers">
-                    <div class="attr function">
-            
-        <span class="def">def</span>
-        <span class="name">load_peers</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">path</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/config/dashboard.toml'</span><span class="p">)</span></span><span class="return-annotation">):</span></span>
-
-        
-    </div>
-    <a class="headerlink" href="#load_peers"></a>
-    
-            <div class="docstring"><p>讀取設定檔中的 SSH 別名。</p>
-
-<p>Args:
-    path: TOML 設定檔；<code>peers</code> 必須是字串陣列。</p>
-
-<p>Returns:
-    別名清單；檔案不存在時為空。</p>
-
-<p>Raises:
-    OSError: 檔案存在但無法讀取。
-    ValueError: <code>peers</code> 型別錯誤或 TOML 無法解析。</p>
-</div>
-
-
-                </section>
-                <section id="resolve_peers">
-                    <div class="attr function">
-            
-        <span class="def">def</span>
-        <span class="name">resolve_peers</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">cli_peers</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">no_peers</span><span class="o">=</span><span class="kc">False</span>,</span><span class="param">	<span class="n">config</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/config/dashboard.toml'</span><span class="p">)</span></span><span class="return-annotation">):</span></span>
-
-        
-    </div>
-    <a class="headerlink" href="#resolve_peers"></a>
-    
-            <div class="docstring"><p>決定本次監控的 SSH 別名；CLI 明確指定時覆寫設定檔。</p>
-
-<p>Args:
-    cli_peers: <code>--peer</code> 提供的別名；None 表示未指定。
-    no_peers: 是否只顯示本機。
-    config: 設定檔路徑。</p>
-
-<p>Returns:
-    (別名清單, 來源說明)。</p>
 </div>
 
 

@@ -1,5 +1,22 @@
 # ChangeHistory
 
+## 2026.12.4 批次節點狀態與部署
+
+**類型**: 功能 · **檔案**: `scripts/nodes_config.py`、`scripts/openbuildnet_peer.py`、`scripts/deploy_worker.py`、`scripts/dashboard.py`、`Testing/unit/test_status_batch.py`、`Testing/unit/test_nodes_config.py`、`Testing/unit/test_deploy_worker.py`、`Docs/Development.md`、`Docs/WindowsArchSSH.md`、`TODO.md`
+
+### 修改
+
+- 抽出 `nodes_config.py`，dashboard、批次 status 與 deploy 共用 `config/dashboard.toml` 的節點解析與別名驗證。
+- `openbuildnet_peer.py status --all` 逐節點查詢版本，單一節點失敗不中止；支援 `--json` 與批次退出碼。
+- `deploy_worker.py deploy --all` 只封裝一次，逐節點部署；已是同一 release 的節點略過；單一節點失敗不中止其他節點，批次結果明確列出。
+- `rollback --all` 逐節點回滾；同樣保留其他節點結果。
+- 批次命令支援 `--config`；deploy 保留 `--force` 與 `--allow-dirty`。
+
+### 驗收
+
+- 單元測試涵蓋多節點成功、單節點失敗隔離、dirty 中止、批次回滾與設定解析；全套 96 passed、1 skipped。
+- 實機批次部署另次記錄。
+
 ## 2026.12.4 本地時間標示
 
 **類型**: UI／文件 · **檔案**: `web/index.html`、`web/app.js`、`scripts/deploy_worker.py`、`Testing/ui/dashboard_sampling_check.js`、`Testing/unit/test_deploy_worker.py`、`Docs/Development.md`、`Docs/WindowsArchSSH.md`、`data/README.md`
