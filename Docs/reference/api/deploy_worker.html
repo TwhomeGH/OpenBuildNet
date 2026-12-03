@@ -336,6 +336,9 @@ deploy_worker    </h1>
     <a class="headerlink" href="#SshTransport.script"></a>
     
             <div class="docstring"><p>以 stdin 傳送 bash 腳本並回傳 stdout；失敗時帶回已產生的輸出。</p>
+
+<p>使用 bytes 傳送，避免 Windows 文字模式把換行轉成 CRLF；
+遠端 bash 會把多餘的 \r 當成語法錯誤。</p>
 </div>
 
 

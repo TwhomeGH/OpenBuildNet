@@ -6,8 +6,8 @@
 
 ## 現有成果入口
 
-- [設備監控取樣與版本顯示驗收](runs/20261203T114336Z-dashboard-ui/README.md)
-  - [頁面截圖](runs/20261203T114336Z-dashboard-ui/screenshot.png)
+- [設備監控取樣與版本顯示驗收](runs/20261203T115427Z-dashboard-ui/README.md)
+  - [頁面截圖](runs/20261203T115427Z-dashboard-ui/screenshot.png)
 - [worker 封裝批次（含 version.json）](runs/20261203T114400Z-worker-bundle/payload/version.json)
 - [單節點 smoke 輸出](runs/20261203T111641Z-single-node-success-dca792bd/result.txt)
 - [串流運鏡與編碼批次](runs/openbuildnet-clip-20261203/acceptance.json)

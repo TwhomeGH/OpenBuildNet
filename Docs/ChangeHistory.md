@@ -14,9 +14,11 @@
 
 ### 驗收
 
-- `pytest Testing`：含新增的 9 項部署測試。
-- `.vscode/tasks.json`、`launch.json` 以 `json.load` 驗證。
-- 部署腳本以假傳輸測試成功、版本不符回滾與安裝失敗回滾；實機部署另於 Arch 驗收。
+- `pytest Testing`：含新增的 9 項部署測試；`.vscode` 兩個 JSON 以 `json.load` 驗證。
+- 實機 `deploy build-arch` 成功，`status` 回報本機與 worker 都是 `2cbf04c`；monitor 服務於部署時間重啟（ActiveEnterTimestamp 19:54:15）。
+- 實機 `rollback build-arch` 切到 `261214d` 並通過 capabilities 驗證；`status` 正確回傳 1。再次部署後回到 `2cbf04c`。
+- 首次部署發現 `releases/current` 的相對連結目標多寫了 `releases/`，rollback 也有同樣問題；修正後重新部署。期間接收端短暫無法執行，修復後恢復。另修正 Windows 傳送 bash 腳本時的 CRLF 問題。
+- dashboard 顯示 `worker 版本 2cbf04c（bundle）`，無版本差異提示。
 
 ## 2026.12.3 加入 worker 版本識別與 status 比對
 
