@@ -402,7 +402,13 @@ def _monitor_resources(active_path, active, resources, reserves, *, idle=False) 
             name for name in subscriptions.sources.values() if name != "wakeup"
         ]
         report["last_trigger"] = trigger
-        _write_json(active_path, {**active, "resource_monitor": report})
+        try:
+            _write_json(active_path, {**active, "resource_monitor": report})
+        except OSError as error:
+            # 讀取端暫時鎖住快照檔時不終止監看，下一輪再嘗試發布。
+            report["publish_error"] = str(error)
+        else:
+            report.pop("publish_error", None)
 
     def sample():
         """依事件、容量檢查及完整核對期限排程，結束時釋放訂閱。"""

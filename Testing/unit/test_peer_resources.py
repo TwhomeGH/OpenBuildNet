@@ -285,6 +285,38 @@ class ResourceMonitoringTests(unittest.TestCase):
             self.assertEqual(report["latest"]["status"], "unknown")
             self.assertEqual(report["latest"]["reason"], "monitor_failed")
 
+    def test_transient_snapshot_write_failure_keeps_monitoring(self):
+        """快照檔短暫被鎖住時不終止監看，下一輪仍會發布讀值。"""
+        current = {"readings": resources()}
+        original_write = peer._write_json
+        attempts = {"count": 0}
+
+        def flaky_write(path, value):
+            """第二次寫入模擬 Windows 讀取端暫時禁止替換。"""
+            attempts["count"] += 1
+            if attempts["count"] == 2:
+                raise PermissionError("snapshot locked")
+            original_write(path, value)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "active.json"
+            with (
+                patch.object(peer, "_measure_resources", side_effect=lambda: current["readings"]),
+                patch.object(peer, "_refresh_resources", side_effect=lambda previous: current["readings"]),
+                patch.object(peer, "_monitor_settings", return_value=TEST_SETTINGS),
+                patch.object(peer, "_write_json", side_effect=flaky_write),
+                peer._monitor_resources(path, {"task_id": "test"}, resources(),
+                                        peer.DEFAULT_RESERVES) as report,
+            ):
+                assert report is not None, "此案例應建立監看報告"
+                deadline = time.monotonic() + 5
+                while attempts["count"] < 3 and time.monotonic() < deadline:
+                    time.sleep(0.005)
+                self.assertGreaterEqual(attempts["count"], 3)
+                self.assertNotIn("error", report)
+                self.assertIsNotNone(report.get("latest"))
+            self.assertTrue(path.exists(), "後續寫入應恢復並留下快照")
+
     def test_recovery_requires_margin_and_stable_time(self):
         """確認新的 SSH 請求仍遵守持久保存的資源恢復觀察期。"""
         settings = {**TEST_SETTINGS, "recovery_seconds": 30, "recovery_margin_bytes": 64 * peer.MIB}
