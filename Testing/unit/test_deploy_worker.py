@@ -47,6 +47,7 @@ class ReleaseTests(unittest.TestCase):
                        '__PREVIOUS__', '__MONITOR__', 'systemctl --user restart'):
             self.assertIn(marker, script)
         self.assertIn('bundle.tar.gz', script)
+        self.assertIn('ln -sfn "20261203T120000Z-aaaaaaa"', script)
 
     def test_package_release_writes_flat_payload(self):
         """封裝結果是扁平程式檔、schemas 與 bundle 來源的 version.json。"""
@@ -116,7 +117,7 @@ class DeployTests(unittest.TestCase):
         ):
             with self.assertRaises(SystemExit):
                 deployer.deploy('build-arch', transport=transport)
-        self.assertTrue(any('releases/20261203T110000Z-bbbbbbb' in script
+        self.assertTrue(any('20261203T110000Z-bbbbbbb' in script
                             and 'current.tmp' in script for script in transport.scripts))
 
 
@@ -147,7 +148,7 @@ class DeployFailureTests(unittest.TestCase):
         ):
             with self.assertRaises(SystemExit):
                 deployer.deploy('build-arch', transport=transport)
-        self.assertTrue(any('releases/20261203T110000Z-bbbbbbb' in script
+        self.assertTrue(any('20261203T110000Z-bbbbbbb' in script
                             for script in transport.scripts))
 
 

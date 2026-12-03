@@ -136,7 +136,7 @@ for f in {files}; do ln -sfn "releases/current/$f" "$base/$f"; done
 ln -sfn releases/current/schemas "$base/schemas"
 previous=$(readlink "$base/releases/current" 2>/dev/null || true)
 echo "__PREVIOUS__$previous"
-ln -sfn "releases/{name}" "$base/releases/current.tmp"
+ln -sfn "{name}" "$base/releases/current.tmp"
 mv -T "$base/releases/current.tmp" "$base/releases/current"
 monitor="skipped"
 if systemctl --user is-enabled openbuildnet-monitor.service >/dev/null 2>&1; then
@@ -151,7 +151,7 @@ def switch_script(target):
     """切換 releases/current 並重啟監看服務。"""
     return f"""set -eu
 base={REMOTE_BASE}
-ln -sfn "releases/{target}" "$base/releases/current.tmp"
+ln -sfn "{target}" "$base/releases/current.tmp"
 mv -T "$base/releases/current.tmp" "$base/releases/current"
 monitor="skipped"
 if systemctl --user is-enabled openbuildnet-monitor.service >/dev/null 2>&1; then
@@ -160,6 +160,11 @@ fi
 echo "__MONITOR__$monitor"
 echo "__SWITCHED__{target}"
 """
+
+
+def _release_id(value):
+    """把 ``releases/<id>`` 或 ``<id>`` 正規化為 release 名稱。"""
+    return Path(value).name if value else None
 
 
 def _marker(output, prefix):
@@ -209,14 +214,14 @@ def deploy(peer, *, transport=None, root=ROOT, allow_dirty=False, now=None):
     try:
         output = transport.script(install_script(release['name'], remote_archive))
     except RemoteScriptError as error:
-        previous = _marker(error.output, '__PREVIOUS__')
+        previous = _release_id(_marker(error.output, '__PREVIOUS__'))
         if previous:
             try:
                 transport.script(switch_script(Path(previous).name))
             except (OSError, ValueError, subprocess.SubprocessError):
                 pass
         raise SystemExit(f'安裝腳本失敗：{error}；已嘗試回滾到 {previous or "無"}。')
-    previous = _marker(output, '__PREVIOUS__')
+    previous = _release_id(_marker(output, '__PREVIOUS__'))
     monitor = _marker(output, '__MONITOR__')
     transport.script(f'rm -f "$HOME/{remote_archive}"')
     if monitor == 'failed':
@@ -230,7 +235,7 @@ def deploy(peer, *, transport=None, root=ROOT, allow_dirty=False, now=None):
         mismatch, reported = True, f'無法讀取（{error}）'
     if mismatch:
         if previous:
-            transport.script(switch_script(Path(previous).name))
+            transport.script(switch_script(previous))
         raise SystemExit(f"部署後版本不符：預期 {release['version']['commit']}，"
                          f"worker 回報 {reported}；已回滾到 {previous or '無'}。")
     return release
@@ -242,9 +247,10 @@ def rollback(peer, *, transport=None):
     script = f"""set -eu
 base={REMOTE_BASE}
 current=$(readlink "$base/releases/current")
+current=${{current##*/}}
 target=""
 for id in $(ls -1 "$base/releases" | grep -vEx 'current|current[.]tmp|legacy-.*' | sort -r); do
-  if [ "releases/$id" != "$current" ]; then target="$id"; break; fi
+  if [ "$id" != "$current" ]; then target="$id"; break; fi
 done
 [ -n "$target" ] || {{ echo "__NO_PREVIOUS__"; exit 1; }}
 ln -sfn "releases/$target" "$base/releases/current.tmp"
