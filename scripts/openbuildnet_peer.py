@@ -7,8 +7,10 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -233,6 +235,31 @@ def _capacity_budget(resources, reserves, occupied=False):
     except (OSError, ValueError, KeyError):
         return None, {"accepted": False, "reason": "resource_unavailable", "resource": "worker_budget"}
     return report, rejection
+
+
+def _runtime_info():
+    """收集本次 process 與主機資訊，區分主機原生與容器執行。"""
+    return {'pid': os.getpid(), 'python': sys.version.split()[0],
+            'executable': sys.executable, 'hostname': socket.gethostname(),
+            'machine': platform.machine(), 'cwd': os.getcwd(),
+            'containerized': Path('/.dockerenv').exists()}
+
+
+def _monitor_service():
+    """查詢 systemd 使用者服務的 PID 與啟動時間；不可用時回報 unknown。"""
+    try:
+        result = subprocess.run(
+            ['systemctl', '--user', 'show', 'openbuildnet-monitor.service',
+             '-p', 'ActiveState', '-p', 'MainPID', '-p', 'ActiveEnterTimestamp'],
+            capture_output=True, text=True, timeout=5, check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {'state': 'unknown', 'pid': None, 'since': None}
+    values = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+    pid = values.get('MainPID', '0')
+    return {'state': values.get('ActiveState') or 'unknown',
+            'pid': int(pid) if pid.isdigit() and int(pid) > 0 else None,
+            'since': values.get('ActiveEnterTimestamp') or None}
 
 
 def _write_json(path, value):
@@ -503,6 +530,44 @@ class ActiveTask(TypedDict, total=False):
     """清理失敗原因；cleanup_pending 時用來核對殘留容器。"""
 
 
+class RuntimeInfo(TypedDict):
+    """本次診斷請求的執行環境；接收端是每次 SSH 連線的短命 process。"""
+
+    pid: int
+    """本次請求的 process ID；不是長駐服務。"""
+
+    python: str
+    """執行接收端的 Python 版本。"""
+
+    executable: str
+    """實際使用的 Python 執行檔。"""
+
+    hostname: str
+    """主機名稱。"""
+
+    machine: str
+    """CPU 架構，例如 x86_64。"""
+
+    cwd: str
+    """接收端的工作目錄。"""
+
+    containerized: bool
+    """是否在容器內執行；主機原生診斷為 False。"""
+
+
+class MonitorService(TypedDict):
+    """資源監看使用者服務狀態；systemctl 不可用時 state 為 unknown。"""
+
+    state: str
+    """active、inactive、failed 或 unknown。"""
+
+    pid: int | None
+    """服務主 process；沒有或不可用時為 None。"""
+
+    since: str | None
+    """服務進入目前狀態的時間；不可用時為 None。"""
+
+
 class DiagnosticsReply(TypedDict):
     """diagnostics 操作的完整回覆，由 _receive 在接單鎖內組出。
 
@@ -545,6 +610,12 @@ class DiagnosticsReply(TypedDict):
 
     worker_version: WorkerVersion
     """接收端程式版本；部署時讀 version.json，開發目錄則由 git 推導。"""
+
+    runtime: RuntimeInfo
+    """本次診斷 process 的執行環境，用來區分主機原生與容器。"""
+
+    monitor_service: MonitorService
+    """資源監看使用者服務狀態；接收端本身沒有長駐 PID。"""
 
 
 def _receive(request, *, before_accept=None):
@@ -605,6 +676,8 @@ def _receive(request, *, before_accept=None):
             response = {"platform": platform, "image": openbuildnet.IMAGE, "available": available,
                         "worker_version": read_version(Path(__file__).resolve().parent)}
             if operation == "diagnostics":
+                response["runtime"] = _runtime_info()
+                response["monitor_service"] = _monitor_service()
                 response["workspace_policy"] = {"path": "/tmp", "backend": "tmpfs",
                                                 "limit_bytes": openbuildnet.WORKSPACE_BYTES,
                                                 "read_only_root": True}

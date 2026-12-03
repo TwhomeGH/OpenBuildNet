@@ -97,6 +97,48 @@
 
             </li>
             <li>
+                    <a class="class" href="#RuntimeInfo">RuntimeInfo</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="variable" href="#RuntimeInfo.pid">pid</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#RuntimeInfo.python">python</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#RuntimeInfo.executable">executable</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#RuntimeInfo.hostname">hostname</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#RuntimeInfo.machine">machine</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#RuntimeInfo.cwd">cwd</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#RuntimeInfo.containerized">containerized</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
+                    <a class="class" href="#MonitorService">MonitorService</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="variable" href="#MonitorService.state">state</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#MonitorService.pid">pid</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#MonitorService.since">since</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
                     <a class="class" href="#DiagnosticsReply">DiagnosticsReply</a>
                             <ul class="memberlist">
                         <li>
@@ -134,6 +176,12 @@
                         </li>
                         <li>
                                 <a class="variable" href="#DiagnosticsReply.worker_version">worker_version</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.runtime">runtime</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.monitor_service">monitor_service</a>
                         </li>
                 </ul>
 
@@ -419,6 +467,166 @@ openbuildnet_peer    </h1>
 
                             </div>
                 </section>
+                <section id="RuntimeInfo">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">RuntimeInfo</span><wbr>(<span class="base">typing.TypedDict</span>):
+
+        
+    </div>
+    <a class="headerlink" href="#RuntimeInfo"></a>
+    
+            <div class="docstring"><p>本次診斷請求的執行環境；接收端是每次 SSH 連線的短命 process。</p>
+</div>
+
+
+                            <div id="RuntimeInfo.pid" class="classattr">
+                                <div class="attr variable">
+            <span class="name">pid</span><span class="annotation">: int</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RuntimeInfo.pid"></a>
+    
+            <div class="docstring"><p>本次請求的 process ID；不是長駐服務。</p>
+</div>
+
+
+                            </div>
+                            <div id="RuntimeInfo.python" class="classattr">
+                                <div class="attr variable">
+            <span class="name">python</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RuntimeInfo.python"></a>
+    
+            <div class="docstring"><p>執行接收端的 Python 版本。</p>
+</div>
+
+
+                            </div>
+                            <div id="RuntimeInfo.executable" class="classattr">
+                                <div class="attr variable">
+            <span class="name">executable</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RuntimeInfo.executable"></a>
+    
+            <div class="docstring"><p>實際使用的 Python 執行檔。</p>
+</div>
+
+
+                            </div>
+                            <div id="RuntimeInfo.hostname" class="classattr">
+                                <div class="attr variable">
+            <span class="name">hostname</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RuntimeInfo.hostname"></a>
+    
+            <div class="docstring"><p>主機名稱。</p>
+</div>
+
+
+                            </div>
+                            <div id="RuntimeInfo.machine" class="classattr">
+                                <div class="attr variable">
+            <span class="name">machine</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RuntimeInfo.machine"></a>
+    
+            <div class="docstring"><p>CPU 架構，例如 x86_64。</p>
+</div>
+
+
+                            </div>
+                            <div id="RuntimeInfo.cwd" class="classattr">
+                                <div class="attr variable">
+            <span class="name">cwd</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RuntimeInfo.cwd"></a>
+    
+            <div class="docstring"><p>接收端的工作目錄。</p>
+</div>
+
+
+                            </div>
+                            <div id="RuntimeInfo.containerized" class="classattr">
+                                <div class="attr variable">
+            <span class="name">containerized</span><span class="annotation">: bool</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RuntimeInfo.containerized"></a>
+    
+            <div class="docstring"><p>是否在容器內執行；主機原生診斷為 False。</p>
+</div>
+
+
+                            </div>
+                </section>
+                <section id="MonitorService">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">MonitorService</span><wbr>(<span class="base">typing.TypedDict</span>):
+
+        
+    </div>
+    <a class="headerlink" href="#MonitorService"></a>
+    
+            <div class="docstring"><p>資源監看使用者服務狀態；systemctl 不可用時 state 為 unknown。</p>
+</div>
+
+
+                            <div id="MonitorService.state" class="classattr">
+                                <div class="attr variable">
+            <span class="name">state</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#MonitorService.state"></a>
+    
+            <div class="docstring"><p>active、inactive、failed 或 unknown。</p>
+</div>
+
+
+                            </div>
+                            <div id="MonitorService.pid" class="classattr">
+                                <div class="attr variable">
+            <span class="name">pid</span><span class="annotation">: int | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#MonitorService.pid"></a>
+    
+            <div class="docstring"><p>服務主 process；沒有或不可用時為 None。</p>
+</div>
+
+
+                            </div>
+                            <div id="MonitorService.since" class="classattr">
+                                <div class="attr variable">
+            <span class="name">since</span><span class="annotation">: str | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#MonitorService.since"></a>
+    
+            <div class="docstring"><p>服務進入目前狀態的時間；不可用時為 None。</p>
+</div>
+
+
+                            </div>
+                </section>
                 <section id="DiagnosticsReply">
                     <div class="attr class">
             
@@ -588,6 +796,32 @@ openbuildnet_peer    </h1>
     <a class="headerlink" href="#DiagnosticsReply.worker_version"></a>
     
             <div class="docstring"><p>接收端程式版本；部署時讀 version.json，開發目錄則由 git 推導。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.runtime" class="classattr">
+                                <div class="attr variable">
+            <span class="name">runtime</span><span class="annotation">: <a href="#RuntimeInfo">RuntimeInfo</a></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.runtime"></a>
+    
+            <div class="docstring"><p>本次診斷 process 的執行環境，用來區分主機原生與容器。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.monitor_service" class="classattr">
+                                <div class="attr variable">
+            <span class="name">monitor_service</span><span class="annotation">: <a href="#MonitorService">MonitorService</a></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.monitor_service"></a>
+    
+            <div class="docstring"><p>資源監看使用者服務狀態；接收端本身沒有長駐 PID。</p>
 </div>
 
 

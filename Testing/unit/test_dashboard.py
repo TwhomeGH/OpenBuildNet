@@ -1,7 +1,9 @@
 """驗證 dashboard 副本選擇、讀取範圍與影片 HTTP Range。"""
 from datetime import datetime
 import json
+import os
 from pathlib import Path
+import sys
 import tempfile
 import threading
 import unittest
@@ -116,6 +118,17 @@ class MonitorTests(unittest.TestCase):
         self.assertIn('OSError', peer['error'])
         self.assertFalse(peer['checking'])
         json.dumps(peer)  # 快照必須可直接序列化，不夾帶 monotonic 內部值。
+
+    def test_server_info_records_process_port_and_versions(self):
+        """dashboard 快照要能回答 PID、啟動時間、連接埠與版本。"""
+        monitor = Monitor([], port=18620)
+        server = monitor.read()['server']
+        self.assertEqual(server['pid'], os.getpid())
+        self.assertEqual(server['port'], 18620)
+        self.assertEqual(server['python'], sys.version.split()[0])
+        self.assertTrue(server['script'].endswith('dashboard.py'))
+        self.assertEqual(server['version_at_start'], server['version_on_disk'])
+        self.assertEqual(set(server), set(dashboard.ServerInfo.__annotations__))
 
     def test_checking_is_visible_during_sampling(self):
         """慢查詢期間對外可見取樣中，完成後才回報結果。"""

@@ -4,10 +4,12 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
+import os
 from pathlib import Path
 import re
 import socket
 import subprocess
+import sys
 import threading
 import time
 from typing import Any, TypedDict
@@ -60,8 +62,39 @@ class PeerStatus(TypedDict):
     """worker 診斷回覆原文；失敗時保留最後有效內容。"""
 
 
+class ServerInfo(TypedDict):
+    """dashboard process 的識別與版本，供判斷是否需要重啟。"""
+
+    pid: int
+    """dashboard process ID。"""
+
+    started_at: str
+    """process 啟動時間（UTC ISO 8601）。"""
+
+    port: int
+    """HTTP 連接埠。"""
+
+    python: str
+    """執行 dashboard 的 Python 版本。"""
+
+    executable: str
+    """實際使用的 Python 執行檔。"""
+
+    script: str
+    """dashboard.py 的實際路徑。"""
+
+    version_at_start: WorkerVersion
+    """啟動時讀到的本機版本。"""
+
+    version_on_disk: WorkerVersion
+    """目前磁碟上的本機版本，每 30 秒重新檢查。"""
+
+
 class StatusSnapshot(TypedDict):
     """唯讀頁面使用的本機與 worker 快照。"""
+
+    server: ServerInfo
+    """dashboard 自身的 process 與版本。"""
 
     sample_seconds: int
     """worker 診斷的取樣週期（秒）。"""
@@ -103,13 +136,22 @@ def peer_diagnostics(peer):
 class Monitor:
     """背景取樣本機與明確設定的 SSH 節點，失聯時保留最後有效資料。"""
 
-    def __init__(self, peers):
-        """建立快照容器；取樣由 run() 的單一背景執行緒推進。"""
+    def __init__(self, peers, port=None):
+        """建立快照容器；取樣與磁碟版本檢查由 run() 的單一背景執行緒推進。"""
         self.peers = peers
         self.lock = threading.Lock()
+        started = read_version(ROOT / 'scripts')
         self.snapshot: StatusSnapshot = {
+            'server': {'pid': os.getpid(),
+                       'started_at': datetime.now(timezone.utc).isoformat(),
+                       'port': port or 0,
+                       'python': sys.version.split()[0],
+                       'executable': sys.executable,
+                       'script': str(Path(__file__).resolve()),
+                       'version_at_start': started,
+                       'version_on_disk': started},
             'sample_seconds': SAMPLE_SECONDS,
-            'local_version': read_version(ROOT / 'scripts'),
+            'local_version': started,
             'local': None,
             'peers': {peer: {'state': 'pending', 'checking': False, 'checked_at': None,
                              'next_check_at': None, 'last_success': None, 'failures': 0,
@@ -117,12 +159,18 @@ class Monitor:
         }
         self.stop = threading.Event()
         self.attempted: dict[str, float | None] = {peer: None for peer in peers}  # 上次取樣起點
+        self.version_checked = time.monotonic()
 
     def run(self):
         """以單一背景執行緒取樣，不讓 HTTP 請求啟動 SSH 或堆積查詢。"""
         psutil.cpu_percent()
         last = time.monotonic()
         while not self.stop.wait(1):
+            if time.monotonic() - self.version_checked > 30:
+                on_disk = read_version(ROOT / 'scripts')
+                with self.lock:
+                    self.snapshot['server']['version_on_disk'] = on_disk
+                self.version_checked = time.monotonic()
             now = datetime.now(timezone.utc).isoformat()
             memory, disk = psutil.virtual_memory(), psutil.disk_usage(str(ROOT))
             local = dict(name=socket.gethostname(), measured_at=now,
@@ -284,7 +332,7 @@ def main():
     server.index = TaskIndex([ROOT / 'data/runs', openbuildnet.STATE])
     server.index.scan()
     server.index_lock = threading.Lock()
-    server.monitor = Monitor(args.peer)
+    server.monitor = Monitor(args.peer, server.server_port)
     threading.Thread(target=server.monitor.run, daemon=True).start()
     print(f'OpenBuildNet dashboard: http://127.0.0.1:{server.server_port}', flush=True)
     try:

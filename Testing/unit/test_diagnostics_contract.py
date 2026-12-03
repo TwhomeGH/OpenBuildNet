@@ -24,6 +24,8 @@ class DiagnosticsContractTests(unittest.TestCase):
         self.assertEqual(set(reply['admission']), set(peer.Admission.__annotations__))
         self.assertEqual(set(reply['workspace_policy']), set(peer.WorkspacePolicy.__annotations__))
         self.assertEqual(set(reply['worker_version']), set(peer.WorkerVersion.__annotations__))
+        self.assertEqual(set(reply['runtime']), set(peer.RuntimeInfo.__annotations__))
+        self.assertEqual(set(reply['monitor_service']), set(peer.MonitorService.__annotations__))
         json.dumps(reply)
 
     def test_capabilities_reports_version_without_resources(self):

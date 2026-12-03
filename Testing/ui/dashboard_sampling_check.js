@@ -69,6 +69,11 @@ function summary({ url, output, checks, observations }) {
     record('worker 卡片顯示版本', peers.length > 0 &&
       peers.every(text => /worker 版本/.test(text)), `${peers.length} 張卡片`);
     record('本機卡片顯示版本', /本機版本/.test(cards[0] || ''), '本機版本列');
+    record('本機卡片顯示 process 資訊', /PID \d+ · 啟動/.test(cards[0] || ''), 'PID 與啟動時間');
+    record('worker 卡片顯示診斷來源', peers.length > 0 &&
+      peers.every(text => /診斷：(主機原生|容器內)/.test(text)), '診斷來源');
+    record('worker 卡片顯示監看服務', peers.length > 0 &&
+      peers.every(text => /監看服務：/.test(text)), '服務狀態');
 
     const countdown = page.locator('#nodes .node [data-countdown]').first();
     let before = null;

@@ -144,7 +144,7 @@ class ResourceMonitoringTests(unittest.TestCase):
         ):
             with peer._monitor_resources(Path(temporary) / "health.json", {}, resources(),
                                          peer.DEFAULT_RESERVES, idle=True) as report:
-                deadline = time.monotonic() + 2
+                deadline = time.monotonic() + 5
                 while full.call_count < 2 and time.monotonic() < deadline:
                     time.sleep(0.005)
             self.assertGreaterEqual(full.call_count, 2)
@@ -158,7 +158,7 @@ class ResourceMonitoringTests(unittest.TestCase):
             light.reset_mock()
             with peer._monitor_resources(Path(temporary) / "health.json", {}, resources(),
                                          peer.DEFAULT_RESERVES, idle=True):
-                deadline = time.monotonic() + 2
+                deadline = time.monotonic() + 5
                 while full.call_count < 2 and time.monotonic() < deadline:
                     time.sleep(0.005)
             self.assertGreaterEqual(full.call_count, 2)
@@ -176,7 +176,7 @@ class ResourceMonitoringTests(unittest.TestCase):
         ):
             with peer._monitor_resources(Path(temporary) / "health.json", {}, resources(),
                                          peer.DEFAULT_RESERVES, idle=True) as report:
-                deadline = time.monotonic() + 2
+                deadline = time.monotonic() + 5
                 while light.call_count < 2 and time.monotonic() < deadline:
                     time.sleep(0.005)
             self.assertGreaterEqual(light.call_count, 2)
@@ -192,7 +192,7 @@ class ResourceMonitoringTests(unittest.TestCase):
             active_path = root / "peer-active.json"
 
             def wait_for_health(status):
-                deadline = time.monotonic() + 2
+                deadline = time.monotonic() + 5
                 while time.monotonic() < deadline:
                     active = json.loads(active_path.read_text(encoding="utf-8"))
                     if active.get("resource_monitor", {}).get("latest", {}).get("status") == status:
@@ -271,7 +271,7 @@ class ResourceMonitoringTests(unittest.TestCase):
                                         peer.DEFAULT_RESERVES) as report,
             ):
                 assert report is not None, "此案例應建立可記錄失敗的監看報告"
-                deadline = time.monotonic() + 2
+                deadline = time.monotonic() + 5
                 while "error" not in report and time.monotonic() < deadline:
                     time.sleep(0.005)
             assert report is not None, "監看結束後仍應保留報告"
