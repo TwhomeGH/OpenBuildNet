@@ -74,17 +74,23 @@ class SshTransport:
                        check=True, timeout=120)
 
     def script(self, text):
-        """以 stdin 傳送 bash 腳本並回傳 stdout；失敗時帶回已產生的輸出。"""
+        """以 stdin 傳送 bash 腳本並回傳 stdout；失敗時帶回已產生的輸出。
+
+        使用 bytes 傳送，避免 Windows 文字模式把換行轉成 CRLF；
+        遠端 bash 會把多餘的 \\r 當成語法錯誤。"""
         result = subprocess.run(
             ['ssh', *SSH_OPTIONS, '--', self.peer, 'bash', '-s'],
-            input=text, text=True, capture_output=True, timeout=self.timeout, check=False,
+            input=text.encode('utf-8'), capture_output=True,
+            timeout=self.timeout, check=False,
         )
+        stdout = result.stdout.decode('utf-8', 'replace')
+        stderr = result.stderr.decode('utf-8', 'replace')
         if result.returncode != 0:
             raise RemoteScriptError(
-                f'遠端腳本失敗（退出碼 {result.returncode}）：{result.stderr.strip()}',
-                result.stdout,
+                f'遠端腳本失敗（退出碼 {result.returncode}）：{stderr.strip()}',
+                stdout,
             )
-        return result.stdout
+        return stdout
 
 
 def install_script(name, remote_archive):
