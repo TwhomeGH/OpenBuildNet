@@ -1,2 +1,3 @@
 -r ../requirements-contracts.txt
 pytest>=8
+Pillow>=9

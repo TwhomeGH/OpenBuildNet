@@ -167,6 +167,12 @@ def run(task, *, task_id=None, execution_deadline=None):
                                   capture_output=True, text=True, timeout=5).stdout.strip()
                     if free == "0":
                         result["error"] = "workspace_limit_exceeded"
+                    # QA 失敗仍可能產生有效報告；收集失敗不得覆蓋原始退出碼與資源錯誤。
+                    try:
+                        collect(container, artifact, directory / "artifacts")
+                        result["artifact"] = str(directory / "artifacts" / artifact)
+                    except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:
+                        result["artifact_error"] = str(error)
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:
         result.update(status="failed", error=str(error))
     finally:

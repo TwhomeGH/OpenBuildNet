@@ -652,11 +652,11 @@ def main():
     submit.add_argument("peer")
     submit.add_argument("task", type=Path)
     submit.add_argument("--platform", required=True)
-    submit.add_argument("--output", type=Path, default=Path.cwd())
+    submit.add_argument("--output", type=Path, help="結果目錄，預設為專案 data/runs")
     invoke = commands.add_parser("invoke")
     invoke.add_argument("peer")
     invoke.add_argument("request", type=Path)
-    invoke.add_argument("--output", type=Path, default=Path.cwd())
+    invoke.add_argument("--output", type=Path, help="結果目錄，預設為專案 data/runs")
     args = parser.parse_args()
     try:
         if args.action == "monitor":
@@ -695,6 +695,9 @@ def main():
                 raise ValueError("expected an SSH host alias or user@host")
             request = {"operation": args.action}
             if args.action in ("submit", "invoke"):
+                if args.output is None:
+                    args.output = Path(__file__).resolve().parents[1] / "data" / "runs"
+                    args.output.mkdir(parents=True, exist_ok=True)
                 if not args.output.is_dir():
                     raise ValueError("output directory must exist")
             if args.action == "invoke":

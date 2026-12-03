@@ -1,0 +1,40 @@
+# 本機任務與驗收成果
+
+需要保留、播放與追溯的成果放在本專案 `data/runs/`，不放系統暫存目錄。
+此目錄的任務輸入、影片及日誌可能含私人素材，因此 runs 全部由 Git 忽略；
+這只是不提交 Git，不是備份措施。請依需要另行備份。
+
+## 現有成果入口
+
+- [串流運鏡與編碼批次](runs/openbuildnet-clip-20261203/acceptance.json)
+  - [Arch S20 成片](runs/openbuildnet-clip-20261203/render1-arch/clip.mp4)
+  - [Windows Docker S20 成片](runs/openbuildnet-clip-20261203/render1-windows-docker/clip.mp4)
+  - [Arch 成片報告](runs/openbuildnet-clip-20261203/render1-arch/clip.json)
+  - [Arch 品質報告](runs/openbuildnet-clip-20261203/render1-arch/sequence.json)
+- [序列 QA 遷入索引](runs/openbuildnet-qa-sequence-20261203/migration.json)
+- [影格 QA 退出碼 1 驗收索引](runs/openbuildnet-qa-frame-6g1zd4b0/migration.json)
+- [其他影格驗收批次一](runs/openbuildnet-qa-frame-_wejyrs8/migration.json)
+- [其他影格驗收批次二](runs/openbuildnet-qa-frame-krjebtbi/migration.json)
+
+上述入口是本機成果，新的 Git checkout 不會自動帶入影片。
+
+## 存放規則
+
+三支 `examples/accept_*.py` 驗收腳本預設建立 `runs/<UTC時間>-<類型>/`，啟動時印出絕對路徑。
+qa.frame 可用 `--output` 指定新目錄；qa.sequence 與 clip 保留可選的最後一個輸出目錄參數。
+明確指定的驗收目錄必須不存在，不會清空或覆寫舊批次。
+
+`openbuildnet_peer.py submit/invoke` 未指定 `--output` 時，也將下載結果放在此處；
+有指定時沿用使用者選擇，目錄須先存在。每次下載使用獨立子目錄。
+本機 runner 的內部任務狀態目前仍使用原有 LOCALAPPDATA/Home 路徑，避免改動接單鎖、
+資源帳務與 show 查詢；clip 驗收另外把日誌、封裝、成片與報告完整保存到批次目錄。
+
+## 既有資料遷入
+
+2026-12-03 將五批系統暫存成果複製到 runs，逐檔比對 SHA-256，原目錄及原檔均保留。
+每批 migration.json 記錄來源、各檔大小／雜湊與結果索引。
+Windows Docker 的原始日誌及 bundle 若位於 runner 狀態目錄，也另複製到案例的 retained/。
+
+原始 result.json 保持位元組不變，可能包含舊絕對路徑；同目錄新增 result.local.json 指向本專案內的副本。
+遷入批次請由 migration.json 的 results 讀取 result.local.json，避免繼續依賴舊暫存位置。
+未來移動整個專案時仍需重新定位絕對路徑；目前尚未實作 dashboard 或通用可攜式結果索引。

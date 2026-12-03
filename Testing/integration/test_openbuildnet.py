@@ -49,6 +49,13 @@ class LocalRunnerTests(unittest.TestCase):
             (ROOT / "examples/single-node-task.json").read_text(encoding="utf-8-sig")
         )
         cases = (
+            ("failure_report", ["sh", "-c", "echo OpenBuildNet > result.txt; exit 1"],
+             10, "failed", 1, ""),
+            ("failure_oversized", ["sh", "-c",
+                                   "dd if=/dev/zero of=result.txt bs=1048576 count=9; exit 1"],
+             15, "failed", 1, ""),
+            ("failure_symlink", ["sh", "-c", "ln -s /etc/passwd result.txt; exit 1"],
+             10, "failed", 1, ""),
             ("success", example["command"], 10, "succeeded", 0, "build-complete"),
             ("failure", ["sh", "-c", "echo build-failed >&2; exit 7"], 10,
              "failed", 7, "build-failed"),
@@ -101,7 +108,9 @@ class LocalRunnerTests(unittest.TestCase):
                 query = self.cli("show", result["task_id"])
                 self.assertEqual(query.returncode, 0, query.stderr)
                 self.assertEqual(json.loads(query.stdout), result)
-                if status == "succeeded":
+                if name in ("failure", "failure_oversized", "failure_symlink"):
+                    self.assertIn("artifact_error", result)
+                if status == "succeeded" or name == "failure_report":
                     self.assertEqual(Path(result["artifact"]).read_bytes(), b"OpenBuildNet\n")
                 else:
                     self.assertIsNone(result["artifact"])

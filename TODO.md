@@ -82,8 +82,16 @@ v0.1 的目標是讓自治節點在沒有中央服務的情況下協商、執行
     - [x] `S01_512x288_seed20261202.png` 回報「素材尺寸不符」（預期 640×360、實際 512×288）。任務 ID `c9f398a22c824bd599cd282f0aae1fdb`。
 - [ ] 評估 GitHub Actions 整合。先以 GitHub 官方的自託管 runner 接收 workflow job，由 job 呼叫 OpenBuildNet CLI，把建構交給授權 worker。驗收 `runs-on` 能選到指定 runner 或符合標籤／群組的 runner，並將遠端建構的退出碼、日誌及產物帶回 workflow。另行評估直接支援 GitHub Actions workflow 語法的範圍。
 
+## 長期研究（待排程）
+
+- [ ] 共享節點的資源調度。研究節點在參與者允許的前景干擾與資源成本內，可以持續承接哪些工作。首輪以 GTX 1650 和固定 S01 工作流比較單獨播放影片、單獨生圖與兩者並行，量測掉幀、生成耗時、資源峰值，以及要求停止後資源歸還與播放恢復的時間。
+- [ ] OpenBuildNet — OpenScience（暫名）。研究如何讓研究者將科學計算分派到異質節點，取得可追溯、可獨立重現的結果，供醫學、化學與工程研究使用。
+  - [ ] 候選首案 EXP-SCI-001：選取授權允許分發、具有參考值的公開分子資料，固定輸入、工具版本與數值容差。在不同執行環境重算同一項分子性質，逐一核對參考值並保存執行紀錄。排程前確認資料授權、任務審查與獨立驗證方式。
+
 ## EXP-01 契約對齊下一步
 
-- [ ] 既有變更提交後，以製作端 `H:/BeyondTrainingData/Studio/Tools/qa/CONTRACT.md` 為來源，先對齊 `qa.frame`：worker 讀取 `qa.expect`、驗收腳本逐案傳入預期尺寸。缺省才回退 640×360。
-- [ ] 對齊尺寸反例退出碼 1 與失敗產物回傳。現有 runner 只在退出碼 0 收集產物，須先確認非零退出仍能有界取回 `frame.json`，再重跑 Windows → Arch 正反例；既有退出碼 0 的驗收紀錄保留。
-- [ ] 新增 Pillow-only 的 `qa.sequence` worker，依來源契約驗收幀數、尺寸、相鄰幀差、空白幀及損壞素材。`clip.encode`／`clip.kenburns` 留待後續評估 ffmpeg 映像與工作區容量。
+- [x] 2026-12-03 Windows → Arch 實機驗收 `qa.frame` 的 `qa.expect` 尺寸契約。640×360 正例通過（`52280df85c8d4bbc91ad86ac10e4572c`）。同一張 512×288 PNG 指定 640×360 時回報尺寸不符（`4c8e555ac6614b768e3d2b08334274c6`），指定 512×288 時通過（`b56b433dc8684279a930deccd1ed4faa`），省略時採用 640×360 並回報尺寸不符（`a226b7eade9a425182dcf94ce8fbd8fc`）。四筆 SHA-256 均與來源一致，結束碼皆為 0。
+- [x] 2026-12-03 對齊尺寸反例退出碼 1 與失敗產物回傳。Windows → Arch 指定 640×360 反例（`0ee3e438a8e546e79548f084cb02dd22`）及省略預期尺寸反例（`ddd67274473840829ff58a5e25749000`）均為 `failed`／退出碼 1，Windows 成功取回 `frame.json`，核對 expected、actual、verdict 與來源 SHA-256。640×360 正例（`f78d47801cb44b70bc2a39b40675de6c`）、512×288 指定同尺寸正例（`a954200703094a95ab6d6770065e482f`）均為 `succeeded`／退出碼 0。一般非零退出沿用有界產物收集；收集失敗另記 `artifact_error`，保留原退出碼與資源錯誤。OOM、逾時及日誌超限不在本次報告回收範圍。舊退出碼 0 的驗收紀錄保留。
+- [x] 2026-12-03 新增 Pillow-only `qa.sequence` worker。Windows → Arch 七案例通過，涵蓋真實 S01 WebP、尺寸／幀數反例、損壞、雜湊、黑邊及 GIF 跳幀診斷；本機另驗空白幀與 4 px 黑邊邊界。S01 的 14 幀、512×288、平均差 15.38、最大差 36.53 及逐幀差值與 fixture 一致。[規格、任務 ID 與驗收紀錄](Docs/reference/qa-sequence.md)。
+- [x] 2026-12-03 小型串流媒體驗收：兩端映像加入 ffmpeg，在既有 128 MiB／16 MiB 限制完成 S20 640×360、96 幀運鏡 → 編碼 → 解碼 QA，以及 S01 WebP 序列編碼。兩端共 12 筆正反例通過。S20 三次端到端中位數為 Windows Docker 4.808 秒、Arch 7.648 秒；尚未比較 Windows 原生執行。[範圍、成本與任務 ID](Docs/reference/clip-streaming.md)。
+- [ ] 媒體能力正式對齊：支援製作端 input.frames 清單或共同修訂序列傳輸契約，固定映像識別，驗證媒體專屬取消／逾時與失敗成片保留；補 Windows 原生及前景負載成本比較後再決定派工政策。`clip.kenburns` 已棄用，不接入新任務。

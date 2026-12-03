@@ -12,6 +12,9 @@
 
 ## 現有設備的試點順序
 
+單檔 WebP／GIF 品質檢查已接入，介面及 Windows → Arch 實機紀錄見 [qa.sequence](../reference/qa-sequence.md)。
+小型串流運鏡與編碼已完成雙端驗收，限制與端到端成本見[串流媒體驗收](../reference/clip-streaming.md)；目前樣本本機 Docker 較快，尚不預設遠端派工。
+
 2026.12.02 已實跑第一階段。從 Windows 執行以下命令（輸出目錄須已存在），Arch 回傳 shot-index.txt，Windows 依範例的 UTF-8 原文重新計算 SHA-256，兩筆檔名、順序與雜湊均相符。任務 ID 為 `05248c98230249a682e9148df20f6a2d`。
 
 ```powershell
