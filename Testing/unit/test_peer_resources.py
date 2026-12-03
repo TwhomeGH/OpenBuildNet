@@ -193,12 +193,18 @@ class ResourceMonitoringTests(unittest.TestCase):
 
             def wait_for_health(status):
                 deadline = time.monotonic() + 5
+                active = {}
                 while time.monotonic() < deadline:
-                    active = json.loads(active_path.read_text(encoding="utf-8"))
+                    try:
+                        active = json.loads(active_path.read_text(encoding="utf-8"))
+                    except (FileNotFoundError, PermissionError, ValueError):
+                        # 原子替換的瞬間，Windows 讀取端可能暫時無法開啟檔案。
+                        time.sleep(0.005)
+                        continue
                     if active.get("resource_monitor", {}).get("latest", {}).get("status") == status:
                         return active
                     time.sleep(0.005)
-                self.fail(f"monitor did not publish {status}")
+                self.fail(f"monitor did not publish {status}: {active.get('resource_monitor')}")
 
             def run_task(task, *, task_id, execution_deadline=None):
                 directory = root / task_id

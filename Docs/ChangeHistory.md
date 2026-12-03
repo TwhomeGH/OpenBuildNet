@@ -1,5 +1,20 @@
 # ChangeHistory
 
+## 2026.12.3 加入 dashboard 重啟工作
+
+**類型**: 工具 · **檔案**: `scripts/restart_dashboard.py`、`.vscode/tasks.json`、`Docs/Development.md`、`Testing/unit/test_restart_dashboard.py`
+
+### 修改
+
+- 新增 `restart_dashboard.py`：找出監聽指定連接埠的 process，確認命令列指向本專案的 `scripts/dashboard.py`，沿用原有 `--host`／`--peer`／`--token` 後停止並啟動。
+- 停止後在同一個 task 終端 exec 成新 process，保留 Ctrl+C 與輸出；token 只走環境變數。埠由其他程式占用時拒絕。
+- VS Code 新增 **OpenBuildNet: Restart dashboard** 工作。
+
+### 驗收
+
+- `pytest Testing/unit/test_restart_dashboard.py`：4 passed。
+- 實機以 18620 重啟舊 process，確認新 process 帶有新後端與原本的 `--peer build-arch`。
+
 ## 2026.12.3 加入可選的 LAN 存取與共用 token
 
 **類型**: 功能 · **檔案**: `scripts/dashboard.py`、`.vscode/tasks.json`、`Docs/Development.md`、`Testing/unit/test_dashboard.py`

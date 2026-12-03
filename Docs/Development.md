@@ -114,6 +114,7 @@ python scripts/openbuildnet.py show <task_id>
 
 - VS Code：在 **Run and Debug** 選「OpenBuildNet: Dashboard（僅本機）」或「OpenBuildNet: Dashboard（含 SSH worker）」。後者啟動時詢問 SSH 管理別名，預設 `build-arch`。
 - 終端機：`python -B scripts/dashboard.py --port 18620 --peer build-arch`，或執行工作 **OpenBuildNet: Start dashboard**。
+- 重啟：工作 **OpenBuildNet: Restart dashboard**。它會確認 18620 的 process 命令列是本專案的 `scripts/dashboard.py`，沿用原本的 `--host`／`--peer`／`--token`，停止後在同一個 task 終端 exec 成新 process；Ctrl+C 可停止，日誌直接顯示。埠被其他程式占用時拒絕。
 - `--peer` 可重複，只查詢明確設定的別名；worker 診斷每 15 秒取樣，失敗時頁面保留最後有效讀值。
 
 同一個連接埠同時只能有一個實例。除錯啟動前先停止已開著的 dashboard，否則會因位址占用失敗。
