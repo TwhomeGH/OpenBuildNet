@@ -1,0 +1,132 @@
+"""驗證 dashboard 副本選擇、讀取範圍與影片 HTTP Range。"""
+from datetime import datetime
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+
+import dashboard
+from dashboard import DashboardHandler, Monitor
+from dashboard_data import TaskIndex
+
+
+class DashboardTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.runs = self.root / 'runs'
+        self.runs.mkdir()
+        self.index = TaskIndex([self.runs])
+        self.task_id = 'a' * 32
+
+    def test_prefer_migrated_result_and_reject_external_artifact(self):
+        """同一 ID 優先使用遷入索引，禁止舊絕對路徑讀取範圍外檔案。"""
+        log = self.runs / 'build.log'
+        log.write_text('<script>alert(1)</script>', encoding='utf-8')
+        outside = self.root / 'private.txt'
+        outside.write_text('private')
+        result = dict(task_id=self.task_id, status='failed', exit_code=1, log=str(log), artifact=str(outside))
+        (self.runs / 'result.json').write_text(json.dumps({**result, 'status': 'succeeded'}))
+        (self.runs / 'result.local.json').write_text(json.dumps(result))
+        listing = self.index.scan()
+        self.assertEqual(len(listing['tasks']), 1)
+        task = listing['tasks'][0]
+        self.assertEqual(task['status'], 'failed')
+        self.assertEqual(task['copies'], 2)
+        self.assertNotIn('artifact', task['files'])
+        self.assertEqual(self.index.detail(self.task_id)['log'], '<script>alert(1)</script>')
+
+    def test_invalid_json_does_not_hide_other_results(self):
+        """寫入中或損壞紀錄只標記略過，不造成整頁失敗。"""
+        (self.runs / 'result.json').write_text('{')
+        self.assertEqual(self.index.scan()['invalid_records'], 1)
+
+    def test_http_range_and_host_boundary(self):
+        """影片支援片段與尾段讀取，外部 Host／Origin 與任意檔案路徑均拒絕。"""
+        video = self.runs / 'clip.mp4'
+        video.write_bytes(b'0123456789')
+        (self.runs / 'result.json').write_text(json.dumps(dict(task_id=self.task_id, status='succeeded')))
+        self.index.scan()
+        server = ThreadingHTTPServer(('127.0.0.1', 0), DashboardHandler)
+        server.index, server.index_lock = self.index, threading.Lock()
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for headers, code, body in [({'Range': 'bytes=2-4'}, 206, b'234'),
+                                         ({'Range': 'bytes=-3'}, 206, b'789'),
+                                         ({'Range': 'bytes=20-'}, 416, None),
+                                         ({'Host': 'evil.test'}, 403, None),
+                                         ({'Origin': 'https://evil.test'}, 403, None)]:
+                with self.subTest(headers=headers):
+                    connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+                    connection.request('GET', f'/api/tasks/{self.task_id}/files/video', headers=headers)
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, code)
+                    content = response.read()
+                    if body is not None:
+                        self.assertEqual(content, body)
+                    connection.close()
+            connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+            connection.request('GET', '/../../private.txt')
+            self.assertEqual(connection.getresponse().status, 404)
+            connection.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+class MonitorTests(unittest.TestCase):
+    """驗證 worker 取樣狀態能區分排程、取樣中與連續失敗。"""
+
+    def test_success_records_next_sample_and_clears_failures(self):
+        """成功取樣會更新最後有效時間、排定下次取樣並歸零失敗次數。"""
+        monitor = Monitor(['build-arch'])
+        with patch.object(dashboard, 'peer_diagnostics', return_value={'admission': {'accepting': True}}):
+            monitor.check_peer('build-arch')
+        status = monitor.read()
+        peer = status['peers']['build-arch']
+        self.assertEqual(status['sample_seconds'], dashboard.SAMPLE_SECONDS)
+        self.assertEqual(peer['state'], 'online')
+        self.assertFalse(peer['checking'])
+        self.assertEqual(peer['failures'], 0)
+        self.assertIsNone(peer['error'])
+        self.assertIsNotNone(peer['last_success'])
+        checked = datetime.fromisoformat(peer['checked_at'])
+        due = datetime.fromisoformat(peer['next_check_at'])
+        self.assertEqual((due - checked).total_seconds(), dashboard.SAMPLE_SECONDS)
+
+    def test_failure_keeps_last_success_and_counts_consecutive_failures(self):
+        """取樣失敗保留最後有效讀值，並累計連續失敗次數。"""
+        monitor = Monitor(['build-arch'])
+        with patch.object(dashboard, 'peer_diagnostics', return_value={'admission': {'accepting': True}}):
+            monitor.check_peer('build-arch')
+        last_success = monitor.read()['peers']['build-arch']['last_success']
+        with patch.object(dashboard, 'peer_diagnostics', side_effect=OSError('offline')):
+            monitor.check_peer('build-arch')
+            monitor.check_peer('build-arch')
+        peer = monitor.read()['peers']['build-arch']
+        self.assertEqual(peer['state'], 'unknown')
+        self.assertEqual(peer['failures'], 2)
+        self.assertEqual(peer['last_success'], last_success)
+        self.assertIn('OSError', peer['error'])
+        self.assertFalse(peer['checking'])
+        json.dumps(peer)  # 快照必須可直接序列化，不夾帶 monotonic 內部值。
+
+    def test_checking_is_visible_during_sampling(self):
+        """慢查詢期間對外可見取樣中，完成後才回報結果。"""
+        monitor = Monitor(['build-arch'])
+        observed = []
+
+        def diagnostics(peer):
+            observed.append(monitor.read()['peers'][peer]['checking'])
+            return {'admission': {'accepting': True}}
+
+        with patch.object(dashboard, 'peer_diagnostics', side_effect=diagnostics):
+            monitor.check_peer('build-arch')
+        self.assertEqual(observed, [True])
+        self.assertFalse(monitor.read()['peers']['build-arch']['checking'])

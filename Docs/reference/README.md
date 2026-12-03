@@ -1,0 +1,23 @@
+# 參考文件
+
+| 內容 | 來源 | 維護方式 |
+| --- | --- | --- |
+| [API 參考](api/index.html) | `scripts/*.py` 的 docstring 與型別註解 | 由 `python scripts/render_reference_docs.py` 生成，不要手改。 |
+| [worker 診斷](worker-diagnostics.md) | CLI 操作流程與實測輸出 | 手寫，只描述操作步驟；欄位語意以 API 參考的 `PeerStatus` 與 `StatusSnapshot` 為準。 |
+
+## 重新生成 API 參考
+
+```powershell
+uv pip install --python .venv/Scripts/python.exe -r requirements-docs.txt
+python scripts/render_reference_docs.py
+```
+
+`Docs/reference/api` 是生成產物，已在 `.gitattributes` 標記為 generated。修改 `scripts` 的 docstring、函式簽名或 `PeerStatus` 欄位後必須重新生成並一併提交。
+
+`python scripts/render_reference_docs.py --check` 只重新渲染並比對已提交內容，不會寫入。`Testing/unit/test_reference_docs.py` 會執行這個檢查，未重新生成時測試失敗並列出差異檔案。
+
+## 分工原則
+
+- 可從程式推導的內容（欄位、型別、參數、回傳與例外）放在 docstring，由 pdoc 生成。
+- 只保留無法從程式推導的內容為手寫文件：操作步驟、實測結果、已知限制與驗收邊界。
+- 手寫文件不要複述欄位清單，改為連結 API 參考，避免兩份內容各自漂移。

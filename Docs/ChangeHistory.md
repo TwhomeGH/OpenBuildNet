@@ -1,5 +1,22 @@
 # ChangeHistory
 
+## 2026.12.3 補上 worker 取樣狀態與生成式 API 參考
+
+**類型**: 功能 · **檔案**: `scripts/dashboard.py`、`web/app.js`、`web/index.html`、`scripts/render_reference_docs.py`、`Docs/reference/`、`Testing/unit/`、`Testing/ui/`
+
+### 修改
+
+- `/api/status` 的每個 peer 新增 `next_check_at`、`checking` 與 `failures`。取樣開始即寫入排程與取樣中狀態，慢查詢不再被當成失敗；失敗時保留 `last_success` 與最後有效讀值，連續失敗次數成功後歸零。
+- 設備監控改用 3 秒同步狀態快照、每秒更新倒數，任務索引維持 15 秒。頁首「更新」改為「畫面讀取」，失敗時顯示取樣時間、連續失敗次數與下次重試，過期資料才標示「最後讀值」。
+- 狀態重繪會保留已展開的診斷面板，避免每 3 秒被收合。
+- API 參考改由 pdoc 依 `scripts` 的 docstring 與型別註解生成到 `Docs/reference/api`；`--check` 與 `Testing/unit/test_reference_docs.py` 在未重新生成時失敗。手寫文件只保留操作流程與實測結果。
+
+### 驗收
+
+- `python -m pytest Testing`：31 passed、1 skipped（Windows 的 Linux inotify 案例）；pdoc 漂移檢查通過。
+- 以 `Testing/ui/dashboard_sampling_check.js` 在 18623 載入頁面：可接單節點顯示「下次取樣 9 秒後（19:02:33）」，倒數由 12 秒遞減至 9 秒；不存在的 SSH 別名顯示「19:02:19 取樣失敗 · 連續 1 次 · 9 秒後重試」與最後有效時間。展開後的診斷面板在 3 秒重繪後仍保持展開，5 項檢查全部通過。證據保存在 `data/runs/20261203T110219Z-dashboard-ui/`，沿用 `data/runs` 的本機保留規則，不寫入系統暫存。
+- 全量測試第一次在資源監看案例出現一次 2 秒等待逾時（`monitor did not publish pressure`），單獨重跑與再次全量皆通過；本次未修改該案例。
+
 ## 2026.12.01 Arch 實機驗證 worker 資源配額
 
 已核對 RAM 與磁碟配額邊界、跨程序查詢執行中保留量，以及歷史任務檔案的邏輯大小。量測與拒絕條件見 [Worker 資源規格](WorkerResources.md#20261201-arch-配額實機驗收)。

@@ -1,0 +1,8 @@
+{
+  "name": "openbuildnet-ui-checks",
+  "private": true,
+  "description": "以 headless Chrome 檢查設備監控頁的取樣狀態與倒數。",
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

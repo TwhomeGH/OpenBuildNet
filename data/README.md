@@ -6,6 +6,8 @@
 
 ## 現有成果入口
 
+- [設備監控取樣狀態驗收](runs/20261203T110219Z-dashboard-ui/README.md)
+  - [頁面截圖](runs/20261203T110219Z-dashboard-ui/screenshot.png)
 - [串流運鏡與編碼批次](runs/openbuildnet-clip-20261203/acceptance.json)
   - [Arch S20 成片](runs/openbuildnet-clip-20261203/render1-arch/clip.mp4)
   - [Windows Docker S20 成片](runs/openbuildnet-clip-20261203/render1-windows-docker/clip.mp4)
@@ -37,4 +39,4 @@ Windows Docker 的原始日誌及 bundle 若位於 runner 狀態目錄，也另�
 
 原始 result.json 保持位元組不變，可能包含舊絕對路徑；同目錄新增 result.local.json 指向本專案內的副本。
 遷入批次請由 migration.json 的 results 讀取 result.local.json，避免繼續依賴舊暫存位置。
-未來移動整個專案時仍需重新定位絕對路徑；目前尚未實作 dashboard 或通用可攜式結果索引。
+未來移動整個專案時仍需重新定位絕對路徑；dashboard 已提供唯讀任務索引，通用可攜式結果索引尚未實作。

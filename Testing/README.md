@@ -29,6 +29,10 @@ VS Code 已設定從 .venv 尋找 Python 並由 pytest 探索 Testing。若此�
 
 入口回傳 0 表示通過，1 表示測試失敗，2 表示依賴或 Docker 尚未就緒。缺少平台專屬功能時顯示略過，例如 Windows 的 inotify 案例，或未安裝 pwsh 的 PowerShell 基線案例。
 
+## 瀏覽器 UI 檢查
+
+設備監控頁的取樣狀態、倒數與診斷面板以 headless Chrome 檢查，需要 Node.js 與已安裝的 Chrome。這不是 pytest 的一部分，改動 `web/` 或 `/api/status` 後手動執行，證據寫到 `data/runs/<UTC>-dashboard-ui/` 並保留在本機。步驟見 [UI 檢查說明](ui/README.md)。
+
 ## pytest 與 unittest
 
 同一批案例支援兩種探索方式。
