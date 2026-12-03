@@ -31,6 +31,12 @@
             <h2>API Documentation</h2>
                 <ul class="memberlist">
             <li>
+                    <a class="variable" href="#PROTOCOL_VERSION">PROTOCOL_VERSION</a>
+            </li>
+            <li>
+                    <a class="variable" href="#FEATURES">FEATURES</a>
+            </li>
+            <li>
                     <a class="class" href="#WorkerVersion">WorkerVersion</a>
                             <ul class="memberlist">
                         <li>
@@ -44,6 +50,18 @@
                         </li>
                         <li>
                                 <a class="variable" href="#WorkerVersion.source">source</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#WorkerVersion.release_id">release_id</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#WorkerVersion.content_sha256">content_sha256</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#WorkerVersion.protocol_version">protocol_version</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#WorkerVersion.features">features</a>
                         </li>
                 </ul>
 
@@ -84,6 +102,34 @@ version_info    </h1>
                 
                 
             </section>
+                <section id="PROTOCOL_VERSION">
+                    <div class="attr variable">
+            <span class="name">PROTOCOL_VERSION</span>        =
+<span class="default_value">1</span>
+
+        
+    </div>
+    <a class="headerlink" href="#PROTOCOL_VERSION"></a>
+    
+            <div class="docstring"><p>worker 接收端協定版本；manifest 與 diagnostics 共用。</p>
+</div>
+
+
+                </section>
+                <section id="FEATURES">
+                    <div class="attr variable">
+            <span class="name">FEATURES</span>        =
+<span class="default_value">(&#39;capabilities&#39;, &#39;diagnostics&#39;, &#39;submit&#39;, &#39;cleanup_pending&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#FEATURES"></a>
+    
+            <div class="docstring"><p>此版本提供的操作與行為；順序固定以便版本檔比較。</p>
+</div>
+
+
+                </section>
                 <section id="WorkerVersion">
                     <div class="attr class">
             
@@ -150,6 +196,58 @@ version_info    </h1>
 
 
                             </div>
+                            <div id="WorkerVersion.release_id" class="classattr">
+                                <div class="attr variable">
+            <span class="name">release_id</span><span class="annotation">: str | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WorkerVersion.release_id"></a>
+    
+            <div class="docstring"><p>manifest 的不可變版本識別；舊 bundle 或開發目錄為 None。</p>
+</div>
+
+
+                            </div>
+                            <div id="WorkerVersion.content_sha256" class="classattr">
+                                <div class="attr variable">
+            <span class="name">content_sha256</span><span class="annotation">: str | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WorkerVersion.content_sha256"></a>
+    
+            <div class="docstring"><p>打包內容的 SHA-256；舊 bundle 或開發目錄為 None。</p>
+</div>
+
+
+                            </div>
+                            <div id="WorkerVersion.protocol_version" class="classattr">
+                                <div class="attr variable">
+            <span class="name">protocol_version</span><span class="annotation">: int | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WorkerVersion.protocol_version"></a>
+    
+            <div class="docstring"><p>worker 協定版本；舊 bundle 未回報時為 None。</p>
+</div>
+
+
+                            </div>
+                            <div id="WorkerVersion.features" class="classattr">
+                                <div class="attr variable">
+            <span class="name">features</span><span class="annotation">: list[str]</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WorkerVersion.features"></a>
+    
+            <div class="docstring"><p>此版本提供的操作與行為；舊 bundle 為空清單。</p>
+</div>
+
+
+                            </div>
                 </section>
                 <section id="git_version">
                     <div class="attr function">
@@ -197,17 +295,19 @@ version_info    </h1>
                     <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">write_version</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">destination</span>, </span><span class="param"><span class="n">root</span></span><span class="return-annotation">):</span></span>
+        <span class="name">write_version</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">destination</span>, </span><span class="param"><span class="n">root</span>, </span><span class="param"><span class="o">*</span>, </span><span class="param"><span class="n">release_id</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="n">content_sha256</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
 
         
     </div>
     <a class="headerlink" href="#write_version"></a>
     
-            <div class="docstring"><p>為打包產物寫入 version.json，讓部署端能回報實際版本。</p>
+            <div class="docstring"><p>為打包產物寫入 version.json，讓部署端能回報實際版本與 manifest 識別。</p>
 
 <p>Args:
     destination: 打包內容的根目錄，會在其下建立 version.json。
-    root: 來源 git 工作樹。</p>
+    root: 來源 git 工作樹。
+    release_id: manifest 的不可變版本識別。
+    content_sha256: 打包內容的 SHA-256。</p>
 
 <p>Raises:
     SystemExit: 無法從 git 取得 commit 時拒絕產生沒有識別的版本檔。</p>

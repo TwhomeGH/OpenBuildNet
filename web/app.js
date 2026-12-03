@@ -8,7 +8,7 @@ const STATUS_MS = 3000; // 設備狀態只讀記憶體快照，比任務索引�
 const clock = value => value ? new Date(value).toLocaleTimeString('zh-TW',{hour12:false}) : '尚無讀值';
 const shortVersion = version => version?.commit ? `${version.commit.slice(0,7)}${version.dirty?' · dirty':''}` : '未知';
 const sameVersion = (a,b) => !!a && !!b && a.commit===b.commit && !!a.dirty===!!b.dirty;
-const versionNote = version => version?.commit ? `${shortVersion(version)}（${version.source||'unknown'}）` : '未知（後端未回報）';
+const versionNote = version => version?.commit ? `${shortVersion(version)}（${version.source||'unknown'}）${version.release_id?` · release ${version.release_id}`:''}${version.protocol_version?` · 協定 ${version.protocol_version}`:''}` : '未知（後端未回報）';
 function relative(value, zero='即將') { if(!value) return '—'; const seconds=Math.round((new Date(value)-Date.now())/1000); return seconds>0 ? `${seconds} 秒後` : zero; }
 function countdown(value, zero) { const span=el('span'); span.dataset.countdown=value; span.dataset.zero=zero||'即將'; span.textContent=relative(value,span.dataset.zero); return span; }
 function tickCountdowns() { for(const node of document.querySelectorAll('[data-countdown]')) node.textContent=relative(node.dataset.countdown,node.dataset.zero); }

@@ -10,11 +10,42 @@ import deploy_worker as deployer
 
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
 COMMIT = 'a' * 40
+CONTENT = 'b' * 64
+RELEASE_ID = 'a' * 12 + '-' + 'b' * 12
+ARCHIVE_SHA = 'c' * 64
 
 
 def clean_version(commit=COMMIT):
     """產生可重複使用的乾淨版本資訊。"""
-    return {'commit': commit, 'dirty': False, 'built_at': None, 'source': 'git'}
+    return {'commit': commit, 'dirty': False, 'built_at': None, 'source': 'git',
+            'release_id': None, 'content_sha256': None,
+            'protocol_version': 1,
+            'features': ['capabilities', 'diagnostics', 'submit', 'cleanup_pending']}
+
+
+def manifest():
+    """產生與 clean_version 一致的測試 manifest。"""
+    return {
+        'manifest_schema_version': 1,
+        'release_id': RELEASE_ID,
+        'channel': 'stable',
+        'created_at': '2026-12-03T12:00:00+00:00',
+        'archive': {'name': 'release.tar.gz', 'sha256': ARCHIVE_SHA, 'size': 1},
+        'worker': {
+            'commit': COMMIT, 'dirty': False,
+            'built_at': '2026-12-03T12:00:00+00:00', 'source': 'bundle',
+            'release_id': RELEASE_ID, 'content_sha256': CONTENT,
+            'protocol_version': 1, 'features': ['capabilities', 'diagnostics'],
+        },
+        'compatibility': {'min_bootstrap': 1, 'min_dashboard': 1},
+        'yanked': False, 'expires_at': None, 'signature': None,
+    }
+
+
+def worker_version(release=RELEASE_ID, commit=COMMIT, protocol=1):
+    """產生 capabilities 回覆中的 worker_version。"""
+    return {'worker_version': {'commit': commit, 'release_id': release,
+                               'protocol_version': protocol}}
 
 
 class FakeTransport:
@@ -48,6 +79,13 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn(marker, script)
         self.assertIn('bundle.tar.gz', script)
         self.assertIn('ln -sfn "20261203T120000Z-aaaaaaa"', script)
+        checked = deployer.install_script(
+            '20261203T120000Z-aaaaaaa', 'bundle.tar.gz',
+            remote_manifest='bundle.manifest.json', release_id=RELEASE_ID,
+            archive_sha256=ARCHIVE_SHA)
+        for marker in ('sha256sum', ARCHIVE_SHA, RELEASE_ID, 'bundle.manifest.json',
+                       'manifest.json', 'd.get("release_id")'):
+            self.assertIn(marker, checked)
 
     def test_package_release_writes_flat_payload(self):
         """封裝結果是扁平程式檔、schemas 與 bundle 來源的 version.json。"""
@@ -69,14 +107,23 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(stored['source'], 'bundle')
             self.assertEqual(stored['commit'], COMMIT)
             self.assertTrue(release['archive'].is_file())
+            self.assertTrue(release['manifest_path'].is_file())
+            self.assertEqual(release['manifest']['release_id'], stored['release_id'])
+            self.assertEqual(release['manifest']['archive']['sha256'],
+                             deployer.release_manifest._archive_info(release['archive'])['sha256'])
+            self.assertEqual(release['manifest']['worker']['protocol_version'],
+                             stored['protocol_version'])
+            self.assertIn('diagnostics', release['manifest']['worker']['features'])
+            deployer.release_manifest.validate_manifest(release['manifest'])
 
 
 class DeployTests(unittest.TestCase):
     def release(self):
         """測試用的封裝結果。"""
+        data = manifest()
         return {'name': '20261203T120000Z-aaaaaaa', 'archive': Path('release.tar.gz'),
-                'version': {'commit': COMMIT, 'dirty': False,
-                            'built_at': '2026-12-03T12:00:00+00:00', 'source': 'bundle'}}
+                'manifest_path': Path('manifest.json'), 'manifest': data,
+                'version': {**data['worker']}}
 
     def test_deploy_refuses_dirty_tree(self):
         """未提交的 scripts／schemas 預設不部署。"""
@@ -87,12 +134,13 @@ class DeployTests(unittest.TestCase):
                 deployer.deploy('build-arch', transport=transport)
         self.assertEqual(transport.uploads, [])
 
-    def test_deploy_verifies_installed_commit(self):
-        """部署後以 capabilities 核對 worker 回報的 commit。"""
+    def test_deploy_verifies_installed_release_and_protocol(self):
+        """部署後以 capabilities 核對 release_id 與協定，不只比 commit。"""
         transport = FakeTransport([
+            json.dumps(worker_version(release='old')),
             '__PREVIOUS__releases/20261203T110000Z-bbbbbbb\n__INSTALLED__ok\n',
             '',
-            json.dumps({'worker_version': {'commit': COMMIT}}),
+            json.dumps(worker_version()),
         ])
         with (
             patch.object(deployer.version_info, 'read_version', return_value=clean_version()),
@@ -101,15 +149,46 @@ class DeployTests(unittest.TestCase):
             result = deployer.deploy('build-arch', transport=transport)
         self.assertEqual(result['name'], self.release()['name'])
         self.assertEqual(transport.uploads[0][1], 'openbuildnet-20261203T120000Z-aaaaaaa.tar.gz')
-        self.assertIn('releases/20261203T120000Z-aaaaaaa', transport.scripts[0])
+        self.assertEqual(transport.uploads[1][1],
+                         'openbuildnet-20261203T120000Z-aaaaaaa.manifest.json')
+        self.assertIn('releases/20261203T120000Z-aaaaaaa', transport.scripts[1])
+        self.assertIn(ARCHIVE_SHA, transport.scripts[1])
 
-    def test_deploy_rolls_back_on_version_mismatch(self):
-        """部署後版本不符時切回上一個 release 並回報。"""
+    def test_deploy_skips_when_release_id_matches(self):
+        """worker 已是同一 release 時不重新上傳；--force 才會重裝。"""
+        transport = FakeTransport([json.dumps(worker_version())])
+        with (
+            patch.object(deployer.version_info, 'read_version', return_value=clean_version()),
+            patch.object(deployer, 'package_release', return_value=self.release()),
+        ):
+            result = deployer.deploy('build-arch', transport=transport)
+        self.assertTrue(result['skipped'])
+        self.assertEqual(transport.uploads, [])
+        self.assertEqual(len(transport.scripts), 1)
+
+    def test_deploy_force_reinstalls_same_release(self):
+        """force 時即使 release_id 相同仍上傳並驗證。"""
         transport = FakeTransport([
             '__PREVIOUS__releases/20261203T110000Z-bbbbbbb\n',
             '',
-            json.dumps({'worker_version': {'commit': 'c' * 40}}),
-            '__SWITCHED__20261203T110000Z-bbbbbbb\n',
+            json.dumps(worker_version()),
+        ])
+        with (
+            patch.object(deployer.version_info, 'read_version', return_value=clean_version()),
+            patch.object(deployer, 'package_release', return_value=self.release()),
+        ):
+            result = deployer.deploy('build-arch', transport=transport, force=True)
+        self.assertFalse(result.get('skipped', False))
+        self.assertEqual(len(transport.uploads), 2)
+
+    def test_deploy_rolls_back_on_version_mismatch(self):
+        """部署後 release 不符時切回上一個 release 並回報。"""
+        transport = FakeTransport([
+            json.dumps(worker_version(release='old')),
+            '__PREVIOUS__releases/20261203T110000Z-bbbbbbb\n',
+            '',
+            json.dumps(worker_version(release='wrong')),
+            '',
         ])
         with (
             patch.object(deployer.version_info, 'read_version', return_value=clean_version()),
@@ -122,7 +201,7 @@ class DeployTests(unittest.TestCase):
 
 
 class FailingTransport(FakeTransport):
-    """第一次執行腳本即失敗，用於驗證中途失敗的回滾。"""
+    """第一次回 capabilities、第二次安裝失敗，用於驗證中途失敗的回滾。"""
 
     def __init__(self, output):
         super().__init__()
@@ -131,6 +210,8 @@ class FailingTransport(FakeTransport):
     def script(self, text):
         self.scripts.append(text)
         if len(self.scripts) == 1:
+            return json.dumps(worker_version(release='old'))
+        if len(self.scripts) == 2:
             raise deployer.RemoteScriptError('boom', self.output)
         return ''
 
@@ -140,8 +221,8 @@ class DeployFailureTests(unittest.TestCase):
         """切換前已印出 previous，安裝失敗時仍會嘗試切回。"""
         transport = FailingTransport('__PREVIOUS__releases/20261203T110000Z-bbbbbbb\n')
         release = {'name': '20261203T120000Z-aaaaaaa', 'archive': Path('release.tar.gz'),
-                   'version': {'commit': COMMIT, 'dirty': False,
-                               'built_at': 'x', 'source': 'bundle'}}
+                   'manifest_path': Path('manifest.json'), 'manifest': manifest(),
+                   'version': {**manifest()['worker']}}
         with (
             patch.object(deployer.version_info, 'read_version', return_value=clean_version()),
             patch.object(deployer, 'package_release', return_value=release),

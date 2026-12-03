@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 
+import release_manifest
 import version_info
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +38,8 @@ def package_release(root=ROOT, now=None):
     Returns:
         包含 name、bundle、payload、archive 與 version 的字典。"""
     version = version_info.read_version(root / 'scripts')
+    if not version.get('commit'):
+        raise SystemExit('無法從 git 取得版本；請在 git 工作樹內打包。')
     name = release_name(version, now)
     bundle = root / 'data' / 'runs' / f'{name}-worker-release'
     payload = bundle / 'payload'
@@ -44,11 +47,22 @@ def package_release(root=ROOT, now=None):
     for code in CODE_FILES:
         shutil.copy2(root / 'scripts' / code, payload / code)
     shutil.copytree(root / 'schemas', payload / 'schemas', dirs_exist_ok=True)
-    stamped = version_info.write_version(payload, root)
+    files = [root / 'scripts' / code for code in CODE_FILES]
+    files += [path for path in (root / 'schemas').rglob('*') if path.is_file()]
+    digest = release_manifest.source_digest(root, files)
+    release_id = release_manifest.make_release_id(version['commit'], digest)
+    stamped = version_info.write_version(payload, root, release_id=release_id,
+                                         content_sha256=digest)
     archive = bundle / 'release.tar.gz'
     subprocess.run(['tar', '-czf', str(archive), '-C', str(payload), '.'], check=True)
+    manifest = release_manifest.build_manifest(
+        release_id, stamped, digest, archive, created_at=now)
+    release_manifest.validate_manifest(manifest)
+    manifest_path = bundle / 'manifest.json'
+    release_manifest.write_manifest(manifest_path, manifest)
     return {'name': name, 'bundle': bundle, 'payload': payload,
-            'archive': archive, 'version': stamped}
+            'archive': archive, 'manifest_path': manifest_path,
+            'manifest': manifest, 'version': stamped}
 
 
 class RemoteScriptError(RuntimeError):
@@ -93,25 +107,44 @@ class SshTransport:
         return stdout
 
 
-def install_script(name, remote_archive):
-    """產生首次或後續安裝的遠端腳本：遷移舊檔、建立連結、切換並重啟。
+def install_script(name, remote_archive, *, remote_manifest=None,
+                   release_id=None, archive_sha256=None):
+    """產生首次或後續安裝的遠端腳本：驗證包體、遷移舊檔、切換並重啟。
 
     Args:
         name: release 名稱。
-        remote_archive: 已上傳到遠端家目錄的壓縮檔名稱。"""
+        remote_archive: 已上傳到遠端家目錄的壓縮檔名稱。
+        remote_manifest: 已上傳的 manifest 名稱；提供時會複製到 release 目錄。
+        release_id: 預期的 release_id；提供時核對 version.json。
+        archive_sha256: 預期的壓縮檔 SHA-256；提供時先驗證。"""
     files = ' '.join(shlex.quote(code) for code in CODE_FILES)
-    quoted_name = shlex.quote(name)
-    quoted_archive = shlex.quote(remote_archive)
+    checks = ''
+    if archive_sha256:
+        checks += (f'''actual=$(sha256sum "$HOME/{remote_archive}" | awk '{{print $1}}')
+test "$actual" = {shlex.quote(archive_sha256)}
+''')
+    identity = ''
+    if release_id:
+        identity += (f'''"$py" -c 'import json,sys; d=json.load(open(sys.argv[1])); '''
+                     f'''raise SystemExit(0 if d.get("release_id")==sys.argv[2] else 1)' '''
+                     f'''"$release/version.json" {shlex.quote(release_id)}
+''')
+    if remote_manifest:
+        identity += (f'''test -f "$HOME/{remote_manifest}"
+cp "$HOME/{remote_manifest}" "$release/manifest.json"
+''')
     return f"""set -eu
 base={REMOTE_BASE}
 release="$base/releases/{name}"
 case "$release" in "$base"/releases/*) ;; *) echo "unsafe release path" >&2; exit 1 ;; esac
-mkdir -p "$base/releases"
+py="$base/contracts-venv/bin/python"
+[ -x "$py" ] || py=python
+{checks}mkdir -p "$base/releases"
 rm -rf "$release"
 mkdir -p "$release"
 tar -xzf "$HOME/{remote_archive}" -C "$release"
 test -f "$release/version.json"
-legacy="$base/releases/legacy-{name}"
+{identity}legacy="$base/releases/legacy-{name}"
 for f in {files}; do
   if [ -e "$base/$f" ] && [ ! -L "$base/$f" ]; then
     mkdir -p "$legacy"
@@ -129,8 +162,6 @@ fi
 if [ -d "$legacy" ] && [ ! -f "$legacy/version.json" ]; then
   printf '%s\\n' '{{"commit": null, "dirty": null, "built_at": null, "source": "legacy"}}' > "$legacy/version.json"
 fi
-py="$base/contracts-venv/bin/python"
-[ -x "$py" ] || py=python
 PYTHONPATH="$release" "$py" -c 'import openbuildnet_peer'
 for f in {files}; do ln -sfn "releases/current/$f" "$base/$f"; done
 ln -sfn releases/current/schemas "$base/schemas"
@@ -189,7 +220,7 @@ printf '%s' '{{"operation":"capabilities"}}' | "$py" -B "$base/openbuildnet_peer
     return reply
 
 
-def deploy(peer, *, transport=None, root=ROOT, allow_dirty=False, now=None):
+def deploy(peer, *, transport=None, root=ROOT, allow_dirty=False, force=False, now=None):
     """封裝並部署到 worker，驗證失敗時回滾到上一個 release。
 
     Args:
@@ -197,22 +228,36 @@ def deploy(peer, *, transport=None, root=ROOT, allow_dirty=False, now=None):
         transport: 測試可注入的傳輸物件。
         root: repo 根目錄。
         allow_dirty: 允許部署未提交的 scripts／schemas。
+        force: 即使 worker 已在同一 release 仍重新安裝。
         now: 測試用的固定時間。
 
     Returns:
-        部署成功的 release 資訊。
+        部署成功的 release 資訊；已是最新時帶 ``skipped=True``。
 
     Raises:
-        SystemExit: 工作樹有未提交變更，或部署後版本不符且已回滾。"""
+        SystemExit: 工作樹有未提交變更，或部署後版本／協定不符且已回滾。"""
     version = version_info.read_version(root / 'scripts')
     if version.get('dirty') and not allow_dirty:
         raise SystemExit('本機 scripts／schemas 有未提交變更；先提交或加 --allow-dirty。')
     transport = transport or SshTransport(peer)
     release = package_release(root, now)
+    manifest = release['manifest']
+    release_id = manifest['release_id']
     remote_archive = f'openbuildnet-{release["name"]}.tar.gz'
+    remote_manifest = f'openbuildnet-{release["name"]}.manifest.json'
+    if not force:
+        try:
+            current = capabilities(transport).get('worker_version') or {}
+        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError):
+            current = {}
+        if release_manifest.is_same_release(current, manifest):
+            return {**release, 'skipped': True, 'current': current}
     transport.upload(release['archive'], remote_archive)
+    transport.upload(release['manifest_path'], remote_manifest)
     try:
-        output = transport.script(install_script(release['name'], remote_archive))
+        output = transport.script(install_script(
+            release['name'], remote_archive, remote_manifest=remote_manifest,
+            release_id=release_id, archive_sha256=manifest['archive']['sha256']))
     except RemoteScriptError as error:
         previous = _release_id(_marker(error.output, '__PREVIOUS__'))
         if previous:
@@ -223,21 +268,25 @@ def deploy(peer, *, transport=None, root=ROOT, allow_dirty=False, now=None):
         raise SystemExit(f'安裝腳本失敗：{error}；已嘗試回滾到 {previous or "無"}。')
     previous = _release_id(_marker(output, '__PREVIOUS__'))
     monitor = _marker(output, '__MONITOR__')
-    transport.script(f'rm -f "$HOME/{remote_archive}"')
+    transport.script(f'rm -f "$HOME/{remote_archive}" "$HOME/{remote_manifest}"')
     if monitor == 'failed':
         print('警告：monitor 服務重啟失敗，請手動重啟 openbuildnet-monitor.service。',
               file=sys.stderr)
     try:
         remote = capabilities(transport)['worker_version']
-        mismatch = remote.get('commit') != release['version']['commit']
-        reported = remote.get('commit')
+        mismatch = remote.get('release_id') != release_id
+        protocol_mismatch = remote.get('protocol_version') != manifest['worker']['protocol_version']
+        reported = remote.get('release_id') or remote.get('commit')
+        reported_protocol = remote.get('protocol_version')
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-        mismatch, reported = True, f'無法讀取（{error}）'
-    if mismatch:
+        mismatch, protocol_mismatch = True, True
+        reported, reported_protocol = f'無法讀取（{error}）', '未知'
+    if mismatch or protocol_mismatch:
         if previous:
             transport.script(switch_script(previous))
-        raise SystemExit(f"部署後版本不符：預期 {release['version']['commit']}，"
-                         f"worker 回報 {reported}；已回滾到 {previous or '無'}。")
+        raise SystemExit(
+            f"部署後版本不符：預期 {release_id}（協定 {manifest['worker']['protocol_version']}），"
+            f"worker 回報 {reported}（協定 {reported_protocol}）；已回滾到 {previous or '無'}。")
     return release
 
 
@@ -278,6 +327,8 @@ def main():
     deploy_parser = commands.add_parser('deploy')
     deploy_parser.add_argument('peer')
     deploy_parser.add_argument('--allow-dirty', action='store_true')
+    deploy_parser.add_argument('--force', action='store_true',
+                               help='即使 worker 已是同一 release 也重新部署')
     rollback_parser = commands.add_parser('rollback')
     rollback_parser.add_argument('peer')
     args = parser.parse_args()
@@ -288,9 +339,14 @@ def main():
                               for key, value in release.items()}, ensure_ascii=False, indent=2))
             return 0
         if args.action == 'deploy':
-            release = deploy(args.peer, allow_dirty=args.allow_dirty)
-            print(f"已部署 {release['name']} 到 {args.peer}；版本 "
-                  f"{release['version']['commit']}。")
+            release = deploy(args.peer, allow_dirty=args.allow_dirty, force=args.force)
+            if release.get('skipped'):
+                print(f"worker 已在 {release['manifest']['release_id']}；略過部署"
+                      '（--force 可重裝）。')
+            else:
+                print(f"已部署 {release['name']} 到 {args.peer}；版本 "
+                      f"{release['version']['commit']}，release "
+                      f"{release['manifest']['release_id']}。")
             return 0
         print(f'已回滾：{rollback(args.peer)}')
         return 0

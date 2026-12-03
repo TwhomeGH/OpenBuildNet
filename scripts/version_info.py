@@ -7,6 +7,12 @@ import subprocess
 import sys
 from typing import TypedDict
 
+PROTOCOL_VERSION = 1
+"""worker 接收端協定版本；manifest 與 diagnostics 共用。"""
+
+FEATURES = ('capabilities', 'diagnostics', 'submit', 'cleanup_pending')
+"""此版本提供的操作與行為；順序固定以便版本檔比較。"""
+
 
 class WorkerVersion(TypedDict):
     """worker 回報的程式版本；缺少 version.json 且無 git 時為 unknown。"""
@@ -22,6 +28,18 @@ class WorkerVersion(TypedDict):
 
     source: str
     """bundle（部署的 version.json）、git（開發目錄）或 unknown。"""
+
+    release_id: str | None
+    """manifest 的不可變版本識別；舊 bundle 或開發目錄為 None。"""
+
+    content_sha256: str | None
+    """打包內容的 SHA-256；舊 bundle 或開發目錄為 None。"""
+
+    protocol_version: int | None
+    """worker 協定版本；舊 bundle 未回報時為 None。"""
+
+    features: list[str]
+    """此版本提供的操作與行為；舊 bundle 為空清單。"""
 
 
 def _git(root, *arguments, timeout=5) -> str | None:
@@ -51,8 +69,11 @@ def git_version(root) -> WorkerVersion | None:
     if not commit:
         return None
     status = _git(top, 'status', '--porcelain', '--', 'scripts', 'schemas')
-    version: WorkerVersion = {'commit': commit, 'dirty': bool(status),
-                              'built_at': None, 'source': 'git'}
+    version: WorkerVersion = {
+        'commit': commit, 'dirty': bool(status), 'built_at': None, 'source': 'git',
+        'release_id': None, 'content_sha256': None,
+        'protocol_version': PROTOCOL_VERSION, 'features': list(FEATURES),
+    }
     return version
 
 
@@ -70,27 +91,39 @@ def read_version(path) -> WorkerVersion:
     except (OSError, ValueError):
         data = None
     if isinstance(data, dict) and data.get('commit'):
+        features = data.get('features')
+        protocol = data.get('protocol_version')
         return {'commit': str(data['commit']), 'dirty': data.get('dirty'),
-                'built_at': data.get('built_at'), 'source': str(data.get('source') or 'bundle')}
+                'built_at': data.get('built_at'), 'source': str(data.get('source') or 'bundle'),
+                'release_id': data.get('release_id'),
+                'content_sha256': data.get('content_sha256'),
+                'protocol_version': protocol if isinstance(protocol, int) else None,
+                'features': list(features) if isinstance(features, list) else []}
     derived = git_version(base)
     if derived:
         return derived
-    return {'commit': None, 'dirty': None, 'built_at': None, 'source': 'unknown'}
+    return {'commit': None, 'dirty': None, 'built_at': None, 'source': 'unknown',
+            'release_id': None, 'content_sha256': None,
+            'protocol_version': None, 'features': []}
 
 
-def write_version(destination, root):
-    """為打包產物寫入 version.json，讓部署端能回報實際版本。
+def write_version(destination, root, *, release_id=None, content_sha256=None):
+    """為打包產物寫入 version.json，讓部署端能回報實際版本與 manifest 識別。
 
     Args:
         destination: 打包內容的根目錄，會在其下建立 version.json。
         root: 來源 git 工作樹。
+        release_id: manifest 的不可變版本識別。
+        content_sha256: 打包內容的 SHA-256。
 
     Raises:
         SystemExit: 無法從 git 取得 commit 時拒絕產生沒有識別的版本檔。"""
     version = git_version(root)
     if version is None:
         raise SystemExit('無法從 git 取得版本；請在 git 工作樹內打包。')
-    version.update(built_at=datetime.now(timezone.utc).isoformat(), source='bundle')
+    version.update(built_at=datetime.now(timezone.utc).isoformat(), source='bundle',
+                   release_id=release_id, content_sha256=content_sha256,
+                   protocol_version=PROTOCOL_VERSION, features=list(FEATURES))
     target = Path(destination) / 'version.json'
     target.write_text(json.dumps(version, indent=2) + '\n', encoding='utf-8')
     return version

@@ -804,6 +804,10 @@ def _describe_version(version):
     if not commit:
         return '版本未知（後端未回報）'
     flags = [version.get('source') or 'unknown']
+    if version.get('release_id'):
+        flags.append(f"release {version['release_id']}")
+    if version.get('protocol_version'):
+        flags.append(f"協定 {version['protocol_version']}")
     if version.get('dirty'):
         flags.append('dirty')
     return f'{commit[:7]}（{" · ".join(flags)}）'
@@ -824,6 +828,14 @@ def version_status(local, remote):
         return False, 'worker 未回報版本，可能是尚未更新到支援版本回報的後端。'
     if not local_commit:
         return False, '本機不是 git 工作樹，無法比對版本。'
+    local_release = local.get('release_id')
+    remote_release = remote.get('release_id')
+    if local_release and remote_release and local_release != remote_release:
+        return False, f'版本不同：本機 {local_release}，worker {remote_release}。'
+    local_protocol = local.get('protocol_version')
+    remote_protocol = remote.get('protocol_version')
+    if local_protocol and remote_protocol and local_protocol != remote_protocol:
+        return False, f'協定不同：本機 {local_protocol}，worker {remote_protocol}。'
     if local_commit != remote_commit:
         return False, f'版本不同：本機 {local_commit[:7]}，worker {remote_commit[:7]}。'
     if remote.get('dirty'):

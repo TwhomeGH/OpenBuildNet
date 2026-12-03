@@ -1,5 +1,23 @@
 # ChangeHistory
 
+## 2026.12.4 版本包 manifest 與內容識別
+
+**類型**: 功能 · **檔案**: `schemas/release-manifest.schema.json`、`scripts/release_manifest.py`、`scripts/version_info.py`、`scripts/deploy_worker.py`、`scripts/openbuildnet_peer.py`、`web/app.js`、`Testing/unit/test_release_manifest.py`、`Testing/unit/test_deploy_worker.py`、`Testing/unit/test_version_info.py`、`Docs/WindowsArchSSH.md`、`TODO.md`
+
+### 修改
+
+- 新增 `release-manifest.schema.json` 與 `release_manifest.py`：`release_id` 由 commit 前 12 碼與內容 SHA-256 前 12 碼組成，記錄 archive 雜湊／大小、worker protocol／features、最低 bootstrap／dashboard、channel、撤回／過期與保留的 signature 欄位。
+- `version.json` 寫入 `release_id`、`content_sha256`、`protocol_version`、`features`；`capabilities`／`diagnostics` 透過 `worker_version` 回報。
+- `deploy_worker.py` 封裝時產生 `manifest.json`；部署前若 worker 已是同一 `release_id` 直接略過（`--force` 可重裝）；遠端先驗 archive SHA-256、version.json release_id，切換後再核對 capabilities 的 release_id 與 protocol，失敗回滾。
+- `status` 與設備監控顯示 release_id／協定；舊 bundle 缺欄位時明確顯示未知。
+- signature 欄位保留但尚未實作；目前只走 SSH 推送，中央拉取前必須補簽章與信任根。
+
+### 驗收
+
+- `pytest Testing/unit`：81 passed、1 skipped；全套 85 passed、1 skipped。
+- 實機封裝（dirty 工作樹，僅驗證結構）：release_id `77e2242d8314-1edb9f046dd8`、archive SHA-256 `0fa1b47f...59b63ed`、protocol 1、features 4 項；`version.json` 與 manifest 一致。
+- 實機部署與略過／force 驗收另次記錄。
+
 ## 2026.12.4 節點清單改由 config/dashboard.toml 讀取
 
 **類型**: 功能 · **檔案**: `config/dashboard.toml`、`scripts/dashboard.py`、`scripts/restart_dashboard.py`、`.vscode/launch.json`、`web/app.js`、`Testing/unit/test_dashboard.py`、`Testing/unit/test_restart_dashboard.py`、`Docs/Development.md`、`Testing/ui/README.md`

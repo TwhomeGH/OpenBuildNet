@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "release-manifest.schema.json",
+  "title": "OpenBuildNet worker release manifest",
+  "description": "不可變的 worker 版本包描述；release_id 與 archive 雜湊用於判斷包體是否已存在、是否需要更新。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_schema_version",
+    "release_id",
+    "channel",
+    "created_at",
+    "archive",
+    "worker",
+    "compatibility",
+    "yanked",
+    "expires_at",
+    "signature"
+  ],
+  "properties": {
+    "manifest_schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "release_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}-[0-9a-f]{12}$"
+    },
+    "channel": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sha256", "size"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 1}
+      }
+    },
+    "worker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "dirty",
+        "built_at",
+        "source",
+        "release_id",
+        "content_sha256",
+        "protocol_version",
+        "features"
+      ],
+      "properties": {
+        "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "dirty": {"type": "boolean"},
+        "built_at": {"type": "string", "format": "date-time"},
+        "source": {"type": "string", "const": "bundle"},
+        "release_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{12}-[0-9a-f]{12}$"
+        },
+        "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "protocol_version": {"type": "integer", "minimum": 1},
+        "features": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "uniqueItems": true
+        }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_bootstrap", "min_dashboard"],
+      "properties": {
+        "min_bootstrap": {"type": "integer", "minimum": 1},
+        "min_dashboard": {"type": "integer", "minimum": 1}
+      }
+    },
+    "yanked": {"type": "boolean"},
+    "expires_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "signature": {
+      "type": ["object", "null"],
+      "additionalProperties": true,
+      "description": "保留欄位；中央拉取前必須實作簽章與信任根驗證。"
+    },
+    "notes": {"type": "string"}
+  }
+}

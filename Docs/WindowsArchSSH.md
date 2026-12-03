@@ -155,12 +155,30 @@ python scripts/openbuildnet_peer.py submit build-arch examples/single-node-task.
 
 ```powershell
 python scripts/deploy_worker.py deploy build-arch
+python scripts/deploy_worker.py deploy build-arch --force
 python scripts/deploy_worker.py rollback build-arch
 ```
 
+### 版本包 manifest
+
+每次封裝會在 `data/runs/<UTC>-<commit>-worker-release/manifest.json` 產生契約：
+
+- `release_id`：commit 前 12 碼加內容 SHA-256 前 12 碼；同內容重包仍是同一識別
+- `archive.sha256`／`size`：壓縮檔完整性与大小
+- `worker.protocol_version`／`features`：安裝後由 `capabilities` 回報並核對
+- `compatibility.min_bootstrap`／`min_dashboard`、`channel`、`yanked`／`expires_at`
+- `signature`：欄位已保留；目前 SSH 推送尚未簽章，中央拉取前必須補上
+
+`version.json` 同步寫入 `release_id`、`content_sha256`、`protocol_version` 與 `features`。部署流程是：
+
+1. 封裝並驗證本機 manifest 與 archive 雜湊。
+2. 若 worker 已回報相同 `release_id`，直接略過；`--force` 才重新安裝。
+3. 上傳後在遠端先驗 SHA-256，再解壓並核對 `version.json` 的 release_id。
+4. 切換後以 `capabilities` 核對 release_id 與 protocol；不符或安裝失敗就切回上一版。
+
 - 程式安裝在 `~/.local/share/openbuildnet/releases/<UTC>-<commit>/`，`releases/current` 指向目前版本；穩定路徑的 `.py` 與 `schemas` 是指向 `current` 的符號連結，SSH 強制命令與 monitor 服務不需要跟著改。
 - 第一次部署會把原本的扁平檔案移到 `releases/legacy-<id>/`；`private/` 與 `contracts-venv/` 留在原處。
-- 部署後以 `capabilities` 核對 `worker_version.commit`；不符或安裝失敗會切回上一版並回報。scripts／schemas 有未提交變更時預設拒絕。
+- scripts／schemas 有未提交變更時預設拒絕。
 - monitor 服務若已啟用會自動重啟；重啟失敗只警告，不影響已完成切換的接收端。
 
 ## Arch 常駐資源監看
