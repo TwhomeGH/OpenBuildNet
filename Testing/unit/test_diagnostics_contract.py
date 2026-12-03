@@ -1,4 +1,5 @@
 """確認 diagnostics 回覆與生成的欄位契約一致。"""
+from datetime import datetime
 import json
 from pathlib import Path
 import tempfile
@@ -38,6 +39,22 @@ class DiagnosticsContractTests(unittest.TestCase):
                 reply = peer._receive({'operation': 'capabilities'})
         self.assertEqual(set(reply['worker_version']), set(peer.WorkerVersion.__annotations__))
         self.assertNotIn('resources', reply)
+
+    def test_monitor_service_reads_unix_timestamp(self):
+        """systemd 的 @unix 時間轉成 UTC ISO，PID 與狀態一併回報。"""
+        output = 'ActiveState=active\nMainPID=4242\nActiveEnterTimestamp=@1764763718\n'
+        with patch.object(peer.subprocess, 'run', return_value=SimpleNamespace(stdout=output)):
+            service = peer._monitor_service()
+        self.assertEqual(service['state'], 'active')
+        self.assertEqual(service['pid'], 4242)
+        self.assertTrue(service['since'].endswith('+00:00'))
+        datetime.fromisoformat(service['since'])
+
+    def test_monitor_service_unknown_without_systemctl(self):
+        """systemctl 不可用時回報 unknown，不讓診斷失敗。"""
+        with patch.object(peer.subprocess, 'run', side_effect=OSError('missing')):
+            service = peer._monitor_service()
+        self.assertEqual(service, {'state': 'unknown', 'pid': None, 'since': None})
 
     def test_active_task_documents_cleanup_field(self):
         """cleanup_error 只在清理失敗時出現，仍是契約的一部分。"""

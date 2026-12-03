@@ -250,16 +250,20 @@ def _monitor_service():
     try:
         result = subprocess.run(
             ['systemctl', '--user', 'show', 'openbuildnet-monitor.service',
-             '-p', 'ActiveState', '-p', 'MainPID', '-p', 'ActiveEnterTimestamp'],
+             '--timestamp=unix', '-p', 'ActiveState', '-p', 'MainPID',
+             '-p', 'ActiveEnterTimestamp'],
             capture_output=True, text=True, timeout=5, check=True,
         )
     except (OSError, subprocess.SubprocessError):
         return {'state': 'unknown', 'pid': None, 'since': None}
     values = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
     pid = values.get('MainPID', '0')
+    since = values.get('ActiveEnterTimestamp') or None
+    if since and since.startswith('@') and since[1:].isdigit():
+        since = datetime.fromtimestamp(int(since[1:]), timezone.utc).isoformat()
     return {'state': values.get('ActiveState') or 'unknown',
             'pid': int(pid) if pid.isdigit() and int(pid) > 0 else None,
-            'since': values.get('ActiveEnterTimestamp') or None}
+            'since': since}
 
 
 def _write_json(path, value):
