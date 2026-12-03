@@ -108,6 +108,16 @@ python scripts/openbuildnet.py show <task_id>
 
 驗收也包含日誌超過 1 MiB、產物超過 8 MiB，以及輸入快照超過 64 個檔案或 4 MiB 的案例。執行器的容器採用 `none` 日誌驅動，建構日誌由本機有界串流保存到任務結果目錄。收集產物時的暫存資料也受大小限制。
 
+## 本機觀測台
+
+`scripts/dashboard.py` 啟動唯讀觀測台，預設 <http://127.0.0.1:18620>。服務只綁 loopback，提供任務索引與設備監控，不執行派工或變更設定。
+
+- VS Code：在 **Run and Debug** 選「OpenBuildNet: Dashboard（僅本機）」或「OpenBuildNet: Dashboard（含 SSH worker）」。後者啟動時詢問 SSH 管理別名，預設 `build-arch`。
+- 終端機：`python -B scripts/dashboard.py --port 18620 --peer build-arch`，或執行工作 **OpenBuildNet: Start dashboard**。
+- `--peer` 可重複，只查詢明確設定的別名；worker 診斷每 15 秒取樣，失敗時頁面保留最後有效讀值。
+
+同一個連接埠同時只能有一個實例。除錯啟動前先停止已開著的 dashboard，否則會因位址占用失敗。
+
 ## 雙節點協作
 
 使用 Windows 開發並以 Arch Linux 筆電作為遠端節點時，先參考[從 Windows 操作 Arch Linux 建構節點](WindowsArchSSH.md)。

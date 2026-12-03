@@ -1,0 +1,42 @@
+{
+  "version": "0.2.0",
+  "inputs": [
+    {
+      "id": "peerAlias",
+      "type": "promptString",
+      "description": "worker 的 SSH 管理別名（需已在 SSH config 設定）",
+      "default": "build-arch"
+    }
+  ],
+  "configurations": [
+    {
+      "name": "OpenBuildNet: Dashboard（僅本機）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/dashboard.py",
+      "args": ["--port", "18620"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "OpenBuildNet: Dashboard（含 SSH worker）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/dashboard.py",
+      "args": ["--port", "18620", "--peer", "${input:peerAlias}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "OpenBuildNet: 目前檔案",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

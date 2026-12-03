@@ -1,5 +1,20 @@
 # ChangeHistory
 
+## 2026.12.3 加入 dashboard 的 VS Code 啟動設定
+
+**類型**: 工具 · **檔案**: `.vscode/launch.json`、`.vscode/tasks.json`、`Docs/Development.md`
+
+### 修改
+
+- 新增 `launch.json`：僅本機、含 SSH worker（啟動時詢問管理別名，預設 `build-arch`）與目前檔案三種 debugpy 設定。
+- 新增工作 `OpenBuildNet: Start dashboard`，沿用專案 `.venv`、預設埠 18620。
+- 開發手冊補上啟動方式、`--peer` 用法與同埠只能一個實例的限制。
+
+### 驗收
+
+- `.vscode/launch.json` 與 `.vscode/tasks.json` 以 `json.load` 驗證通過。
+- `dashboard.py --help` 接受設定中的參數；dashboard 頁面行為已於同日取樣狀態驗收實際載入。
+
 ## 2026.12.3 診斷回覆欄位收進型別契約
 
 **類型**: 重構 · **檔案**: `scripts/openbuildnet_peer.py`、`Docs/reference/`、`Testing/unit/test_diagnostics_contract.py`

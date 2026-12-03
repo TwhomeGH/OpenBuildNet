@@ -47,6 +47,26 @@
       "problemMatcher": []
     },
     {
+      "label": "OpenBuildNet: Start dashboard",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "linux": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "osx": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "args": ["-B", "scripts/dashboard.py", "--port", "18620"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "OpenBuildNet: Build and test",
       "dependsOrder": "sequence",
       "dependsOn": [
