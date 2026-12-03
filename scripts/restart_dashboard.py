@@ -2,6 +2,7 @@
 import argparse
 import os
 from pathlib import Path
+import subprocess
 import sys
 import time
 
@@ -62,8 +63,8 @@ def start_arguments(port, host, peers):
 def restart(port, host=None, peers=None, token=None):
     """停止既有 dashboard，回傳新 process 的啟動設定。
 
-    Why: 重啟後由呼叫端以 exec 取代本身，讓 dashboard 留在同一個終端，
-    Ctrl+C 與輸出都能直接操作；不另外建立沒有 terminal 的分離 process。
+    Why: 重啟後由呼叫端在同一個終端前景啟動 dashboard，Ctrl+C 與輸出
+    都能直接操作；不建立沒有 terminal 的分離 process。
 
     Args:
         port: 監聽與重啟的連接埠。
@@ -114,7 +115,7 @@ def display_host(bind_host):
 
 
 def main():
-    """CLI：停止舊 dashboard，並在同一終端 exec 成新 process。"""
+    """CLI：停止舊 dashboard，並在同一終端前景啟動新 process。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=18620)
     parser.add_argument('--host')
@@ -122,10 +123,17 @@ def main():
     parser.add_argument('--token', default=os.environ.get('OPENBUILDNET_DASHBOARD_TOKEN'))
     args = parser.parse_args()
     config = restart(args.port, args.host, args.peer, args.token)
+    environment = os.environ.copy()
     if config['token']:
-        os.environ['OPENBUILDNET_DASHBOARD_TOKEN'] = config['token']
+        environment['OPENBUILDNET_DASHBOARD_TOKEN'] = config['token']
     print(f'重新啟動 dashboard：http://{display_host(config["host"])}:{args.port}', flush=True)
-    os.execv(sys.executable, start_arguments(args.port, config['host'], config['peers']))
+    process = subprocess.Popen(start_arguments(args.port, config['host'], config['peers']),
+                               cwd=str(ROOT), env=environment)
+    try:
+        return process.wait()
+    except KeyboardInterrupt:
+        process.terminate()
+        return process.wait()
 
 
 if __name__ == '__main__':

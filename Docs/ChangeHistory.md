@@ -7,13 +7,14 @@
 ### 修改
 
 - 新增 `restart_dashboard.py`：找出監聽指定連接埠的 process，確認命令列指向本專案的 `scripts/dashboard.py`，沿用原有 `--host`／`--peer`／`--token` 後停止並啟動。
-- 停止後在同一個 task 終端 exec 成新 process，保留 Ctrl+C 與輸出；token 只走環境變數。埠由其他程式占用時拒絕。
+- 停止後在同一個 task 終端前景啟動新 process，保留 Ctrl+C 與輸出；token 只走環境變數。埠由其他程式占用時拒絕。
 - VS Code 新增 **OpenBuildNet: Restart dashboard** 工作。
 
 ### 驗收
 
-- `pytest Testing/unit/test_restart_dashboard.py`：4 passed。
-- 實機以 18620 重啟舊 process，確認新 process 帶有新後端與原本的 `--peer build-arch`。
+- `pytest Testing/unit/test_restart_dashboard.py`：5 passed；全套 62 passed、1 skipped。
+- 以 18628 實測：舊 process 被停止，新 process 保留 `--peer build-arch`，task 持續執行、可 Ctrl+C；結束 task 後連接埠釋放。
+- Windows 的 `os.execv` 會讓 task 結束並留下沒有 terminal 的分離 process；改以前景子 process 加 `wait()`，task 與終端保持開啟。
 
 ## 2026.12.3 加入可選的 LAN 存取與共用 token
 

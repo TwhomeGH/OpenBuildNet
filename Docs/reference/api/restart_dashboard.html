@@ -195,8 +195,8 @@ restart_dashboard    </h1>
     
             <div class="docstring"><p>停止既有 dashboard，回傳新 process 的啟動設定。</p>
 
-<p>Why: 重啟後由呼叫端以 exec 取代本身，讓 dashboard 留在同一個終端，
-Ctrl+C 與輸出都能直接操作；不另外建立沒有 terminal 的分離 process。</p>
+<p>Why: 重啟後由呼叫端在同一個終端前景啟動 dashboard，Ctrl+C 與輸出
+都能直接操作；不建立沒有 terminal 的分離 process。</p>
 
 <p>Args:
     port: 監聽與重啟的連接埠。
@@ -238,7 +238,7 @@ Ctrl+C 與輸出都能直接操作；不另外建立沒有 terminal 的分離 pr
     </div>
     <a class="headerlink" href="#main"></a>
     
-            <div class="docstring"><p>CLI：停止舊 dashboard，並在同一終端 exec 成新 process。</p>
+            <div class="docstring"><p>CLI：停止舊 dashboard，並在同一終端前景啟動新 process。</p>
 </div>
 
 
