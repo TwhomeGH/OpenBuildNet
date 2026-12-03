@@ -160,7 +160,7 @@ class RollbackTests(unittest.TestCase):
             json.dumps({'worker_version': {'commit': 'b' * 40}}),
         ])
         output = deployer.rollback('build-arch', transport=transport)
-        self.assertIn('__ROLLED_BACK__', output)
+        self.assertEqual(output, '20261203T110000Z-bbbbbbb')
         self.assertIn('legacy-', transport.scripts[0])
         self.assertIn('mv -T', transport.scripts[0])
         self.assertIn('ln -sfn "$target"', transport.scripts[0])

@@ -263,8 +263,11 @@ echo "__ROLLED_BACK__$target"
     output = transport.script(script)
     if '__NO_PREVIOUS__' in output:
         raise SystemExit('沒有可回滾的 release。')
+    target = _marker(output, '__ROLLED_BACK__')
+    if not target:
+        raise SystemExit('回滾腳本未回報目標版本。')
     capabilities(transport)
-    return output.strip()
+    return target
 
 
 def main():
