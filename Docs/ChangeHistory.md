@@ -13,8 +13,9 @@
 
 ### 驗收
 
-- 單元測試涵蓋缺協定、協定不同、top-level 契約與 dashboard server 欄位；全套測試通過。
-- 實機 UI 與 capabilities 驗收另次記錄。
+- 單元測試涵蓋缺協定、協定不同、top-level 契約與 dashboard server 欄位；全套 98 passed、1 skipped。
+- 實機 build-arch：部署 release `c987fa38655e-53b8c9f06311` 後 `status --all` OK；`capabilities` 回報 top-level protocol 1 與 4 項 features；UI 檢查 13/13，本機與 worker 卡片都顯示協定 1。
+- 證據：`data/runs/20261204T003453Z-protocol/`。
 
 ## 2026.12.4 監控取樣並行化
 
