@@ -1,5 +1,24 @@
 # ChangeHistory
 
+## 2026.12.4 前端模組參考：JSDoc + TypeDoc
+
+**類型**: 文件 · **檔案**: `web/js/*.js`、`web/js/types.d.ts`、`typedoc.json`、`jsconfig.json`、`package.json`、`package-lock.json`、`scripts/render_web_reference.mjs`、`Docs/reference/web/**`、`Testing/unit/test_web_reference_docs.py`、`.vscode/tasks.json`、`.gitattributes`、`Docs/reference/README.md`、`Docs/development/web-maintainability.md`、`TODO.md`
+
+### 修改
+
+- 為 `web/js` 的公開函式、狀態與常數補 JSDoc；新增 `types.d.ts` 描述 worker 版本、任務、peer、status 與 dashboard process 的資料形狀。
+- 以 TypeDoc 0.28.20（TypeScript 6）生成 `Docs/reference/web`；根目錄 `package.json` 固定版本，`node_modules` 不進 Git。
+- 新增 `scripts/render_web_reference.mjs` 生成與 `--check` 漂移比對；`test_web_reference_docs.py` 在已安裝 TypeDoc 時執行檢查，未安裝時跳過。
+- VS Code 新增 **OpenBuildNet: Build Web reference**；`Testing/ui` 的 Node 測試工具不納入前端 API 參考。
+- `Docs/reference/web` 在 `.gitattributes` 標為 generated 並停用 diff。
+
+### 驗收
+
+- TypeDoc 生成 56 個檔案，`node scripts/render_web_reference.mjs --check` 一致。
+- 產生頁面含公開函式、參數型別、`WorkerVersion`、`TaskSummary`、`StatusSnapshot` 等介面與欄位。
+- 無機器絕對路徑；`web/js` 行長護欄仍通過。
+- `pytest Testing`：115 passed、1 skipped、45 subtests（TypeDoc 檢查已執行）。
+
 ## 2026.12.4 全局 Web 總覽
 
 **類型**: 功能 · **檔案**: `web/app.js`、`web/index.html`、`web/style.css`、`web/js/overview.js`、`Testing/ui/dashboard_overview_check.js`、`Testing/ui/README.md`、`Docs/development/web-maintainability.md`、`TODO.md`、`data/README.md`

@@ -2,6 +2,13 @@ import { $, badge, countdown, el } from './dom.js';
 import { clock, date, shortVersion } from './format.js';
 
 /** 全局唯讀總覽；最近結果只取本機已索引任務，避免暗示有遠端歷史。 */
+
+/**
+ * 重繪全局節點摘要與本機最近結果。
+ * @param {import('./types.js').StatusSnapshot} snapshot
+ * @param {import('./types.js').TaskSummary[]} tasks
+ * @returns {void}
+ */
 export function renderOverview(snapshot, tasks) {
   const summary = $('#overview-summary');
   const rows = $('#overview-rows');

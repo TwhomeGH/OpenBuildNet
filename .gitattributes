@@ -1,3 +1,4 @@
 *.md text eol=lf
 *.py text eol=lf
 Docs/reference/api/** -text -diff linguist-generated=true
+Docs/reference/web/** -text -diff linguist-generated=true

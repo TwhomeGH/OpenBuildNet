@@ -4,6 +4,11 @@ import { date } from './format.js';
 import { state } from './state.js';
 
 /** 任務列表、選擇與詳情。 */
+
+/**
+ * 依目前搜尋與篩選條件重繪任務列表。
+ * @returns {void}
+ */
 export function renderList() {
   const query = $('#search').value.trim().toLowerCase(),
     filter = $('#filter').value;
@@ -35,6 +40,11 @@ export function renderList() {
   }
 }
 
+/**
+ * 讀取並顯示單一任務詳情。
+ * @param {string} id 任務 ID。
+ * @returns {Promise<void>}
+ */
 export async function selectTask(id) {
   state.selected = id;
   renderList();
@@ -48,6 +58,11 @@ export async function selectTask(id) {
   }
 }
 
+/**
+ * 把任務詳情渲染到右側面板。
+ * @param {import('./types.js').TaskDetail} task
+ * @returns {void}
+ */
 export function renderDetail(task) {
   const panel = $('#detail');
   panel.replaceChildren();

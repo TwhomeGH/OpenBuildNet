@@ -1,0 +1,11 @@
+{
+  "name": "openbuildnet",
+  "private": true,
+  "scripts": {
+    "docs:web": "node scripts/render_web_reference.mjs",
+    "docs:web:check": "node scripts/render_web_reference.mjs --check"
+  },
+  "devDependencies": {
+    "typedoc": "0.28.20"
+  }
+}

@@ -3,6 +3,12 @@ import { bytes, clock, date, sameVersion, sameWorkerVersion, shortVersion, versi
 import { STATUS_MS, state } from './state.js';
 
 /** 設備卡片：本機、worker、LAN 存取與版本相容性。 */
+
+/**
+ * 依 /api/status 快照重繪本機與 worker 卡片。
+ * @param {import('./types.js').StatusSnapshot} snapshot
+ * @returns {void}
+ */
 export function renderNodes(snapshot) {
   if (snapshot.sample_seconds)
     $('#cadence').textContent =

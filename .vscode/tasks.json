@@ -135,6 +135,20 @@
       "problemMatcher": []
     },
     {
+      "label": "OpenBuildNet: Build Web reference",
+      "type": "process",
+      "command": "node",
+      "args": ["scripts/render_web_reference.mjs"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "OpenBuildNet: Serve docs site",
       "type": "process",
       "command": "${workspaceFolder}/.venv/Scripts/python.exe",

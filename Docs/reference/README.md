@@ -2,7 +2,8 @@
 
 | 內容 | 來源 | 維護方式 |
 | --- | --- | --- |
-| [API 參考](api/index.html) | `scripts/*.py` 的 docstring 與型別註解 | 由 `python scripts/render_reference_docs.py` 生成，不要手改。 |
+| [Python API 參考](api/index.html) | `scripts/*.py` 的 docstring 與型別註解 | 由 `python scripts/render_reference_docs.py` 生成，不要手改。 |
+| [前端模組參考](web/index.html) | `web/js/*.js` 的 JSDoc 與 `web/js/types.d.ts` | 由 TypeDoc 生成，不要手改；`Testing/ui` 的 Node 測試工具不在這個範圍。 |
 | [worker 診斷](worker-diagnostics.md) | CLI 操作流程與實測輸出 | 手寫，只描述操作步驟；欄位語意以 API 參考的 `DiagnosticsReply`、`WorkerVersion`、`PeerStatus` 與 `StatusSnapshot` 為準。 |
 
 ## 重新生成 API 參考
@@ -15,6 +16,16 @@ python scripts/render_reference_docs.py
 `Docs/reference/api` 是生成產物，已在 `.gitattributes` 標記為 generated。修改 `scripts` 的 docstring、函式簽名或 `PeerStatus` 欄位後必須重新生成並一併提交；VS Code 可執行工作 **OpenBuildNet: Build API reference**，效果與上面的指令相同。
 
 `python scripts/render_reference_docs.py --check` 只重新渲染並比對已提交內容，不會寫入。`Testing/unit/test_reference_docs.py` 會執行這個檢查，未重新生成時測試失敗並列出差異檔案。
+
+## 重新生成前端模組參考
+
+```powershell
+npm install
+npm run docs:web
+npm run docs:web:check
+```
+
+TypeDoc 版本固定在根目錄 `package.json`；`node_modules` 不進 Git。`Testing/unit/test_web_reference_docs.py` 會在已安裝 TypeDoc 時執行 `docs:web:check`，未重新生成時失敗；尚未 `npm install` 的環境會跳過這項檢查。修改 `web/js` 的 JSDoc、匯出或 `types.d.ts` 後必須重新生成並一併提交。VS Code 可執行 **OpenBuildNet: Build Web reference**。
 
 ## 分工原則
 

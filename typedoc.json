@@ -1,0 +1,14 @@
+{
+  "name": "OpenBuildNet 前端模組",
+  "entryPoints": ["web/js/types.d.ts", "web/js/*.js"],
+  "out": "Docs/reference/web",
+  "tsconfig": "jsconfig.json",
+  "readme": "none",
+  "excludeNotDocumented": true,
+  "excludeInternal": true,
+  "categorizeByGroup": true,
+  "cleanOutputDir": true,
+  "hideGenerator": true,
+  "githubPages": false,
+  "skipErrorChecking": true
+}

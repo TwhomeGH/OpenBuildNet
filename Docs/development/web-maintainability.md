@@ -21,13 +21,14 @@ UI 檢查已重跑，畫面與行為不變。
 | 檔案 | 行數 | 最長一行 | >200 字元 |
 | --- | ---: | ---: | ---: |
 | `web/app.js` | 87 | 92 | 0 |
-| `web/js/api.js` | 6 | 65 | 0 |
-| `web/js/dom.js` | 51 | 75 | 0 |
-| `web/js/format.js` | 33 | 197 | 0 |
-| `web/js/state.js` | 12 | 93 | 0 |
-| `web/js/tasks.js` | 124 | 98 | 0 |
-| `web/js/nodes.js` | 266 | 169 | 0 |
-| `web/js/overview.js` | 127 | 95 | 0 |
+| `web/js/api.js` | 10 | 65 | 0 |
+| `web/js/dom.js` | 83 | 75 | 0 |
+| `web/js/format.js` | 77 | 197 | 0 |
+| `web/js/state.js` | 15 | 93 | 0 |
+| `web/js/tasks.js` | 139 | 98 | 0 |
+| `web/js/nodes.js` | 294 | 169 | 0 |
+| `web/js/overview.js` | 139 | 92 | 0 |
+| `web/js/types.d.ts` | 141 | 50 | 0 |
 | `web/index.html` | 106 | 84 | 0 |
 | `web/style.css` | 646 | 69 | 0 |
 
@@ -73,9 +74,10 @@ web/
     tasks.js          任務列表與詳情
     nodes.js          本機卡片、worker 卡片、LAN 面板、相容性
     overview.js       全局節點摘要與最近本機結果
+    types.d.ts        前端資料形狀（TypeDoc 用，不進瀏覽器）
 ```
 
-模組使用原生 ES modules，不引入打包器。dashboard 的 `/js/*.js` 路由已限制檔名字元並沿用 token 與 Host 檢查；`textContent` 與現有的 XSS 防線保持不變。
+模組使用原生 ES modules，不引入打包器。dashboard 的 `/js/*.js` 路由已限制檔名字元並沿用 token 與 Host 檢查；`textContent` 與現有的 XSS 防線保持不變。前端公開函式與 `types.d.ts` 以 JSDoc／TypeDoc 產生 `Docs/reference/web`；`Testing/ui` 的 Node 測試工具不在此參考範圍。
 
 ## 規範
 
