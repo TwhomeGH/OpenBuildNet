@@ -30,7 +30,7 @@ UI 檢查已重跑，畫面與行為不變。
 | `web/js/overview.js` | 153 | 97 | 0 |
 | `web/js/types.d.ts` | 141 | 50 | 0 |
 | `web/index.html` | 108 | 84 | 0 |
-| `web/style.css` | 775 | 69 | 0 |
+| `web/style.css` | 801 | 69 | 0 |
 
 `nodes` 內再拆成 `renderLocalCard`、`renderLanAccess`、`renderWorkerCard`、`renderCompatibility`、`renderWorkerRuntime`、`renderWorkerResources` 與 `renderWorkerRaw`，不再由單一 `renderNodes` 承擔所有責任。
 
@@ -84,6 +84,7 @@ web/
 - 頁面左右留白 `clamp(22px, 2.6vw, 48px)`；`main` 與側欄底部保留 72px 安全間距，避免頁尾被 Windows 工作列或平板手勢區遮住。
 - 1500px 以上全局總覽採節點表與最近結果左右並排；較窄時改上下堆疊，減少向下捲動。
 - 1100px 以下側欄改為頂部導覽；820px 以下節點表改為帶欄位標籤的卡片；650px 以下摘要改兩欄。
+- 900px 以下任務統計改兩欄、設備卡改單欄、任務列表上限 360px；650px 以下任務列表 300px、篩選輸入全寬、節點卡內距 18px。
 - 手機卡片以 `data-label` 顯示欄位名稱；表頭保留給輔助技術，不以 `display:none` 移除。
 - `Testing/ui/dashboard_overview_check.js` 以 `--width`／`--height` 驗證 1600、1920、1024、768、390；`dashboard_tasks_check.js` 檢查任務列表與詳情的手機排版。
 

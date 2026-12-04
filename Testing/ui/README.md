@@ -8,7 +8,7 @@ python scripts/dashboard.py --port 18621
 node Testing/ui/dashboard_sampling_check.js --url http://127.0.0.1:18621
 ```
 
-檢查頁首的畫面讀取時間、頁尾取樣週期、每個 worker 的取樣狀態與版本列、本機版本列、倒數遞減，以及展開的診斷面板能否撐過 3 秒重繪。證據包含 `screenshot.png`、`observations.json` 與摘要 `README.md`，預設寫到 `data/runs/<UTC>-dashboard-ui/`，保留在本機供事後追查；需要其他位置時加 `--output`。
+檢查頁首的畫面讀取時間、頁尾取樣週期、每個 worker 的取樣狀態與版本列、本機版本列、倒數遞減，以及展開的診斷面板能否撐過 3 秒重繪。證據包含 `screenshot.png`、`observations.json` 與摘要 `README.md`，預設寫到 `data/runs/<UTC>-dashboard-ui/`，保留在本機供事後追查；需要其他位置時加 `--output`。用 `--width`／`--height` 可驗證 iPad 與手機的設備頁。
 
 LAN token 面板另外用 `dashboard_lan_check.js` 驗證；需要以 `--host 0.0.0.0` 啟動的 dashboard，腳本會從主機頁面取得含 token 的網址，再用它開第二個瀏覽器分頁模擬平板：
 
