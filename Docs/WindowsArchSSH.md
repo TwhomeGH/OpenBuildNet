@@ -191,6 +191,7 @@ python -B scripts/deploy_worker.py rollback --all
 ```
 
 - 節點清單讀 `config/dashboard.toml`；`--config` 可指定其他 TOML。
+- `status --all` 同時比對 commit、release_id 與 `protocol_version`；worker 未回報協定或協定不同都視為不一致，不會靜默當成正常。
 - `deploy --all` 只封裝一次，逐節點部署；已是同一 `release_id` 的節點略過，其他節點照常處理。
 - 單一節點失敗不中止其他節點；批次結束以退出碼 1 表示有節點失敗，並列出每個節點的結果。
 - `--force` 可對全部節點重裝；`--allow-dirty` 只在明確要部署未提交內容時使用。

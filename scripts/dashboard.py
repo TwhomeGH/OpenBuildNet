@@ -25,7 +25,7 @@ import openbuildnet
 from nodes_config import CONFIG, load_peers, resolve_peers, validate_aliases
 from openbuildnet_peer import RECEIVE_COMMAND
 from dashboard_data import TaskIndex
-from version_info import WorkerVersion, read_version
+from version_info import FEATURES, PROTOCOL_VERSION, WorkerVersion, read_version
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -110,6 +110,12 @@ class ServerInfo(TypedDict):
 
     lan: bool
     """是否綁定非 loopback；LAN 存取需要 token。"""
+
+    protocol_version: int
+    """dashboard 支援的 worker 協定版本。"""
+
+    features: list[str]
+    """dashboard 目前支援的 peer 功能。"""
 
     lan_url: str | None
     """LAN 首次連線網址（含 token）；只回給 loopback 請求，其他來源為 None。"""
@@ -301,6 +307,8 @@ class Monitor:
                        'port': port or 0,
                        'host': host,
                        'lan': lan,
+                       'protocol_version': PROTOCOL_VERSION,
+                       'features': list(FEATURES),
                        'lan_url': None,
                        'token_managed': False,
                        'python': sys.version.split()[0],

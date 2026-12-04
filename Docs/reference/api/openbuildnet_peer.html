@@ -178,6 +178,12 @@
                                 <a class="variable" href="#DiagnosticsReply.worker_version">worker_version</a>
                         </li>
                         <li>
+                                <a class="variable" href="#DiagnosticsReply.protocol_version">protocol_version</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DiagnosticsReply.features">features</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#DiagnosticsReply.runtime">runtime</a>
                         </li>
                         <li>
@@ -802,6 +808,32 @@ openbuildnet_peer    </h1>
     <a class="headerlink" href="#DiagnosticsReply.worker_version"></a>
     
             <div class="docstring"><p>接收端程式版本；部署時讀 version.json，開發目錄則由 git 推導。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.protocol_version" class="classattr">
+                                <div class="attr variable">
+            <span class="name">protocol_version</span><span class="annotation">: int | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.protocol_version"></a>
+    
+            <div class="docstring"><p>worker 協定版本；舊版未回報時為 None。</p>
+</div>
+
+
+                            </div>
+                            <div id="DiagnosticsReply.features" class="classattr">
+                                <div class="attr variable">
+            <span class="name">features</span><span class="annotation">: list[str]</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DiagnosticsReply.features"></a>
+    
+            <div class="docstring"><p>此版本支援的操作與行為。</p>
 </div>
 
 

@@ -71,6 +71,9 @@ function summary({ url, output, checks, observations }) {
     record('worker 卡片顯示版本', peers.length > 0 &&
       peers.every(text => /worker 版本/.test(text)), `${peers.length} 張卡片`);
     record('本機卡片顯示版本', /本機版本/.test(cards[0] || ''), '本機版本列');
+    record('本機卡片顯示 dashboard 協定', /協定 \d+/.test(cards[0] || ''), '協定');
+    record('worker 卡片顯示協定', peers.length > 0 &&
+      peers.every(text => /協定 \d+/.test(text)), `${peers.length} 張卡片`);
     record('本機卡片顯示 process 資訊', /PID \d+ · 啟動/.test(cards[0] || ''), 'PID 與啟動時間');
     record('worker 卡片顯示診斷來源', peers.length > 0 &&
       peers.every(text => /診斷：(主機原生|容器內)/.test(text)), '診斷來源');

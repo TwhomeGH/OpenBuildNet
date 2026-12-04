@@ -91,8 +91,10 @@ class VersionInfoTests(unittest.TestCase):
 
 class VersionStatusTests(unittest.TestCase):
     def test_consistent_clean_versions(self):
-        local = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'git'}
-        remote = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'bundle'}
+        local = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'git',
+                 'protocol_version': 1}
+        remote = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'bundle',
+                  'protocol_version': 1}
         self.assertEqual(version_status(local, remote), (True, f'版本一致：{COMMIT[:7]}。'))
 
     def test_missing_worker_version(self):
@@ -102,15 +104,19 @@ class VersionStatusTests(unittest.TestCase):
         self.assertIn('未回報版本', message)
 
     def test_different_commits(self):
-        local = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'git'}
-        remote = {'commit': 'b' * 40, 'dirty': False, 'built_at': None, 'source': 'bundle'}
+        local = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'git',
+                 'protocol_version': 1}
+        remote = {'commit': 'b' * 40, 'dirty': False, 'built_at': None, 'source': 'bundle',
+                  'protocol_version': 1}
         consistent, message = version_status(local, remote)
         self.assertFalse(consistent)
         self.assertIn('版本不同', message)
 
     def test_local_dirty_blocks_consistency(self):
-        local = {'commit': COMMIT, 'dirty': True, 'built_at': None, 'source': 'git'}
-        remote = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'bundle'}
+        local = {'commit': COMMIT, 'dirty': True, 'built_at': None, 'source': 'git',
+                 'protocol_version': 1}
+        remote = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'bundle',
+                  'protocol_version': 1}
         consistent, message = version_status(local, remote)
         self.assertFalse(consistent)
         self.assertIn('未提交', message)
@@ -136,11 +142,22 @@ class VersionStatusTests(unittest.TestCase):
         self.assertIn('協定不同', message)
 
     def test_worker_dirty_blocks_consistency(self):
-        local = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'git'}
-        remote = {'commit': COMMIT, 'dirty': True, 'built_at': None, 'source': 'bundle'}
+        local = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'git',
+                 'protocol_version': 1}
+        remote = {'commit': COMMIT, 'dirty': True, 'built_at': None, 'source': 'bundle',
+                  'protocol_version': 1}
         consistent, message = version_status(local, remote)
         self.assertFalse(consistent)
         self.assertIn('worker', message)
+
+    def test_missing_worker_protocol_blocks_consistency(self):
+        """舊 worker 未回報協定時不能當成一致，需標示更新。"""
+        local = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'git',
+                 'protocol_version': 1}
+        remote = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'bundle'}
+        consistent, message = version_status(local, remote)
+        self.assertFalse(consistent)
+        self.assertIn('未回報協定', message)
 
 
 if __name__ == '__main__':

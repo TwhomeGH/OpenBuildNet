@@ -293,6 +293,8 @@ class MonitorTests(unittest.TestCase):
         status = monitor.read()
         peer = status['peers']['build-arch']
         self.assertEqual(status['sample_seconds'], dashboard.SAMPLE_SECONDS)
+        self.assertEqual(status['server']['protocol_version'], dashboard.PROTOCOL_VERSION)
+        self.assertTrue(status['server']['features'])
         self.assertEqual(peer['state'], 'online')
         self.assertFalse(peer['checking'])
         self.assertEqual(peer['failures'], 0)

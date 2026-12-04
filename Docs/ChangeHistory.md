@@ -1,5 +1,21 @@
 # ChangeHistory
 
+## 2026.12.4 協定版本與能力可見性
+
+**類型**: 功能 · **檔案**: `scripts/openbuildnet_peer.py`、`scripts/dashboard.py`、`web/app.js`、`Testing/unit/test_diagnostics_contract.py`、`Testing/unit/test_version_info.py`、`Testing/unit/test_dashboard.py`、`Testing/ui/dashboard_sampling_check.js`、`Docs/Development.md`、`Docs/WindowsArchSSH.md`、`TODO.md`
+
+### 修改
+
+- `capabilities`／`diagnostics` 在 `worker_version` 之外，新增 top-level `protocol_version` 與 `features`。
+- `version_status` 對「worker 未回報協定」直接視為不一致並提示更新，不再只在兩邊都有值時才比對。
+- dashboard 的 `server` 快照加入支援的協定與 features；本機卡片顯示協定，worker 卡片在協定缺失或不同時顯示 callout。
+- UI 檢查新增本機與 worker 協定列。
+
+### 驗收
+
+- 單元測試涵蓋缺協定、協定不同、top-level 契約與 dashboard server 欄位；全套測試通過。
+- 實機 UI 與 capabilities 驗收另次記錄。
+
 ## 2026.12.4 監控取樣並行化
 
 **類型**: 修正 · **檔案**: `scripts/dashboard.py`、`Testing/unit/test_dashboard.py`、`Docs/Development.md`、`TODO.md`

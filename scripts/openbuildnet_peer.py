@@ -622,6 +622,12 @@ class DiagnosticsReply(TypedDict):
     worker_version: WorkerVersion
     """接收端程式版本；部署時讀 version.json，開發目錄則由 git 推導。"""
 
+    protocol_version: int | None
+    """worker 協定版本；舊版未回報時為 None。"""
+
+    features: list[str]
+    """此版本支援的操作與行為。"""
+
     runtime: RuntimeInfo
     """本次診斷 process 的執行環境，用來區分主機原生與容器。"""
 
@@ -684,8 +690,11 @@ def _receive(request, *, before_accept=None):
                 active_path.unlink()
 
         if operation in ("capabilities", "diagnostics"):
+            worker_version = read_version(Path(__file__).resolve().parent)
             response = {"platform": platform, "image": openbuildnet.IMAGE, "available": available,
-                        "worker_version": read_version(Path(__file__).resolve().parent)}
+                        "worker_version": worker_version,
+                        "protocol_version": worker_version.get("protocol_version"),
+                        "features": worker_version.get("features") or []}
             if operation == "diagnostics":
                 response["runtime"] = _runtime_info()
                 response["monitor_service"] = _monitor_service()
@@ -839,6 +848,12 @@ def version_status(local, remote):
         return False, f'協定不同：本機 {local_protocol}，worker {remote_protocol}。'
     if local_commit != remote_commit:
         return False, f'版本不同：本機 {local_commit[:7]}，worker {remote_commit[:7]}。'
+    remote_protocol = remote.get('protocol_version')
+    if remote_protocol is None:
+        return False, 'worker 未回報協定版本，需更新到支援版本回報的後端。'
+    local_protocol = local.get('protocol_version')
+    if local_protocol is not None and local_protocol != remote_protocol:
+        return False, f'協定不同：本機 {local_protocol}，worker {remote_protocol}。'
     if remote.get('dirty'):
         return False, f'worker 版本 {remote_commit[:7]} 含未提交變更。'
     if local.get('dirty'):
