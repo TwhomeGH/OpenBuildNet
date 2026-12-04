@@ -134,7 +134,7 @@ EOF
 chmod 700 ~/.local/bin/openbuildnet-peer
 ```
 
-之後更新接收端時，在新的遠端版本目錄重新執行上面的 `install` 指令。接收端會從 `version.json` 回報 `worker_version`；回到 Windows 用 `status` 比對。優先比對 worker 程式內容的 `content_sha256`，相同即使 commit 不同也算一致；文件、Web 或本機 dashboard 的提交不會讓 worker 被標成落後。worker 未回報內容雜湊、內容不同、協定不同或 worker 自身標記 dirty 時回傳 1。
+之後更新接收端時，在新的遠端版本目錄重新執行上面的 `install` 指令。接收端會從 `version.json` 回報 `worker_version`；回到 Windows 用 `status` 比對。優先比對 worker 程式內容的 `content_sha256`，相同即使 commit 不同也算一致；文件、Web 或本機 dashboard 的提交不會讓 worker 被標成落後。worker 未回報內容雜湊時退回 release／commit 比對；內容不同、協定不同或 worker 自身標記 dirty 時回傳 1。
 
 ```powershell
 python scripts/openbuildnet_peer.py status build-arch
