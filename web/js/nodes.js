@@ -1,5 +1,5 @@
 import { $, countdown, el, fact, metric } from './dom.js';
-import { bytes, clock, date, sameVersion, shortVersion, versionNote } from './format.js';
+import { bytes, clock, date, sameVersion, sameWorkerVersion, shortVersion, versionNote } from './format.js';
 import { STATUS_MS, state } from './state.js';
 
 /** 設備卡片：本機、worker、LAN 存取與版本相容性。 */
@@ -193,18 +193,40 @@ function renderWorkerFacts(data, stale) {
 function renderCompatibility(data, localVersion, server) {
   const notes = [];
   const workerVersion = data.worker_version;
+  const contentKnown = !!(localVersion?.content_sha256 && workerVersion?.content_sha256);
+  const sameContent = contentKnown && localVersion.content_sha256 === workerVersion.content_sha256;
   if (!workerVersion?.commit)
     notes.push(el('p', 'worker 未回報版本；可能是尚未更新到支援版本回報的後端。', 'callout'));
-  else if (localVersion?.commit && workerVersion.commit !== localVersion.commit)
+  else if (localVersion?.commit && !sameWorkerVersion(localVersion, workerVersion)) {
+    if (contentKnown)
+      notes.push(
+        el(
+          'p',
+          `worker 程式內容不同：本機 ${localVersion.content_sha256.slice(0, 12)}，worker ${workerVersion.content_sha256.slice(0, 12)}。`,
+          'callout',
+        ),
+      );
+    else
+      notes.push(
+        el(
+          'p',
+          `版本與本機不同：本機 ${shortVersion(localVersion)}，worker ${shortVersion(workerVersion)}。`,
+          'callout',
+        ),
+      );
+  } else if (sameContent && localVersion.commit !== workerVersion.commit) {
+    notes.push(el('p', 'worker 程式內容一致；本機 commit 較新，差異不含 worker 程式。', 'muted'));
+  } else if (localVersion?.dirty) {
     notes.push(
       el(
         'p',
-        `版本與本機不同：本機 ${shortVersion(localVersion)}，worker ${shortVersion(workerVersion)}。`,
-        'callout',
+        sameContent
+          ? '本機有未提交變更，但 worker 程式內容一致。'
+          : 'commit 相同，但本機有未提交的 scripts／schemas 變更；worker 未必包含。',
+        sameContent ? 'muted' : 'callout',
       ),
     );
-  else if (localVersion?.dirty)
-    notes.push(el('p', 'commit 相同，但本機有未提交的 scripts／schemas 變更；worker 未必包含。', 'callout'));
+  }
   const workerProtocol = workerVersion?.protocol_version;
   const dashboardProtocol = server?.protocol_version;
   if (workerVersion && !workerProtocol)

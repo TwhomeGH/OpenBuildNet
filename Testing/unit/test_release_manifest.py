@@ -121,6 +121,11 @@ class ManifestTests(unittest.TestCase):
                 {'release_id': manifest['release_id']}, manifest))
             self.assertFalse(release_manifest.is_same_release(
                 {'release_id': 'other'}, manifest))
+            content = manifest['worker']['content_sha256']
+            self.assertTrue(release_manifest.is_same_release(
+                {'release_id': 'other', 'content_sha256': content}, manifest))
+            self.assertFalse(release_manifest.is_same_release(
+                {'release_id': manifest['release_id'], 'content_sha256': 'c' * 64}, manifest))
 
 
 if __name__ == '__main__':

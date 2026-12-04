@@ -232,6 +232,16 @@ def read_manifest(path):
 
 
 def is_same_release(worker_version, manifest):
-    """判斷 worker 是否已安裝 manifest 指定的 release。"""
-    return bool(worker_version and manifest.get('release_id')
-                and worker_version.get('release_id') == manifest['release_id'])
+    """判斷 worker 是否已安裝 manifest 的同一份內容。
+
+    內容雜湊優先於 release_id：文件或本機工具提交會改變 release_id，
+    但不改變 worker payload；此時不應重裝。缺少內容雜湊時才退回 release_id。
+    """
+    if not worker_version or not manifest:
+        return False
+    installed = worker_version.get('content_sha256')
+    expected = (manifest.get('worker') or {}).get('content_sha256')
+    if installed and expected:
+        return installed == expected
+    return bool(worker_version.get('release_id')
+                and worker_version.get('release_id') == manifest.get('release_id'))

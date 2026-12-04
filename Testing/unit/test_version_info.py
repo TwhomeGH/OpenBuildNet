@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from openbuildnet_peer import version_status
+import release_manifest
 import version_info
 
 COMMIT = 'a' * 40
@@ -38,15 +39,27 @@ class VersionInfoTests(unittest.TestCase):
                 return ' M scripts/version_info.py'
             return None
 
-        with patch.object(version_info, '_git', side_effect=fake_git):
+        with (
+            patch.object(version_info, '_git', side_effect=fake_git),
+            patch.object(version_info, 'source_digest', return_value='c' * 64),
+        ):
             version = version_info.read_version(Path('.'))
         self.assertEqual(version['commit'], COMMIT)
         self.assertTrue(version['dirty'])
         self.assertEqual(version['source'], 'git')
         self.assertIsNone(version['built_at'])
         self.assertIsNone(version['release_id'])
+        self.assertEqual(version['content_sha256'], 'c' * 64)
         self.assertEqual(version['protocol_version'], version_info.PROTOCOL_VERSION)
         self.assertEqual(version['features'], list(version_info.FEATURES))
+
+    def test_source_digest_matches_packaging_set(self):
+        """本機內容雜湊與打包使用的 worker 檔案集合完全一致。"""
+        root = Path(__file__).resolve().parents[2]
+        files = [root / 'scripts' / name for name in version_info.WORKER_FILES]
+        files += [path for path in (root / 'schemas').rglob('*') if path.is_file()]
+        self.assertEqual(version_info.source_digest(root),
+                         release_manifest.source_digest(root, files))
 
     def test_unknown_without_bundle_or_git(self):
         """兩者都無法判定時回報 unknown，不臆測版本。"""
@@ -158,6 +171,47 @@ class VersionStatusTests(unittest.TestCase):
         consistent, message = version_status(local, remote)
         self.assertFalse(consistent)
         self.assertIn('未回報協定', message)
+
+    def test_same_content_with_different_commit_is_consistent(self):
+        """文件或本機工具提交只改變 commit，不應讓 worker 被標成落後。"""
+        local = {'commit': 'a' * 40, 'dirty': True, 'built_at': None, 'source': 'git',
+                 'content_sha256': 'c' * 64, 'protocol_version': 1}
+        remote = {'commit': 'b' * 40, 'dirty': False, 'built_at': None, 'source': 'bundle',
+                  'content_sha256': 'c' * 64, 'protocol_version': 1}
+        consistent, message = version_status(local, remote)
+        self.assertTrue(consistent)
+        self.assertIn('內容一致', message)
+        self.assertIn('本機 commit', message)
+
+    def test_content_difference_blocks_even_with_same_commit(self):
+        """commit 相同但 worker 程式內容不同時仍需更新。"""
+        local = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'git',
+                 'content_sha256': 'c' * 64, 'protocol_version': 1}
+        remote = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'bundle',
+                  'content_sha256': 'd' * 64, 'protocol_version': 1}
+        consistent, message = version_status(local, remote)
+        self.assertFalse(consistent)
+        self.assertIn('內容不同', message)
+
+    def test_dirty_non_worker_change_does_not_block_matching_content(self):
+        """本機 dashboard 等非 worker 變更不應讓內容相同的 worker 失敗。"""
+        local = {'commit': COMMIT, 'dirty': True, 'built_at': None, 'source': 'git',
+                 'content_sha256': 'c' * 64, 'protocol_version': 1}
+        remote = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'bundle',
+                  'content_sha256': 'c' * 64, 'protocol_version': 1}
+        consistent, message = version_status(local, remote)
+        self.assertTrue(consistent)
+        self.assertIn('不影響 worker', message)
+
+    def test_dirty_worker_still_blocks_matching_content(self):
+        """worker 自身標記 dirty 時仍要提醒，即使內容雜湊相同。"""
+        local = {'commit': COMMIT, 'dirty': False, 'built_at': None, 'source': 'git',
+                 'content_sha256': 'c' * 64, 'protocol_version': 1}
+        remote = {'commit': COMMIT, 'dirty': True, 'built_at': None, 'source': 'bundle',
+                  'content_sha256': 'c' * 64, 'protocol_version': 1}
+        consistent, message = version_status(local, remote)
+        self.assertFalse(consistent)
+        self.assertIn('worker', message)
 
 
 if __name__ == '__main__':

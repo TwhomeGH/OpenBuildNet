@@ -15,9 +15,7 @@ import version_info
 
 ROOT = Path(__file__).resolve().parents[1]
 REMOTE_BASE = '$HOME/.local/share/openbuildnet'
-CODE_FILES = ('openbuildnet.py', 'openbuildnet_peer.py', 'worker_events.py',
-              'bounded_process.py', 'version_info.py', 'nodes_config.py',
-              'authorized_receiver.py', 'build_authorization.py', 'contract_validation.py')
+CODE_FILES = version_info.WORKER_FILES
 SSH_OPTIONS = ('-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes')
 ALIAS = re.compile(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*')
 
@@ -61,9 +59,7 @@ def package_release(root=ROOT, now=None):
     for code in CODE_FILES:
         shutil.copy2(root / 'scripts' / code, payload / code)
     shutil.copytree(root / 'schemas', payload / 'schemas', dirs_exist_ok=True)
-    files = [root / 'scripts' / code for code in CODE_FILES]
-    files += [path for path in (root / 'schemas').rglob('*') if path.is_file()]
-    digest = release_manifest.source_digest(root, files)
+    digest = version.get('content_sha256') or version_info.source_digest(root)
     release_id = release_manifest.make_release_id(version['commit'], digest)
     stamped = version_info.write_version(payload, root, release_id=release_id,
                                          content_sha256=digest)

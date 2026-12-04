@@ -42,10 +42,12 @@ def manifest():
     }
 
 
-def worker_version(release=RELEASE_ID, commit=COMMIT, protocol=1):
+def worker_version(release=RELEASE_ID, commit=COMMIT, protocol=1, content=None):
     """產生 capabilities 回覆中的 worker_version。"""
-    return {'worker_version': {'commit': commit, 'release_id': release,
-                               'protocol_version': protocol}}
+    data = {'commit': commit, 'release_id': release, 'protocol_version': protocol}
+    if content:
+        data['content_sha256'] = content
+    return {'worker_version': data}
 
 
 def sample_release():
@@ -177,6 +179,19 @@ class DeployTests(unittest.TestCase):
         self.assertTrue(result['skipped'])
         self.assertEqual(transport.uploads, [])
         self.assertEqual(len(transport.scripts), 1)
+
+    def test_deploy_skips_when_content_matches_even_if_release_differs(self):
+        """文件或本機工具提交改變 release_id，但內容相同時仍略過 worker。"""
+        transport = FakeTransport([
+            json.dumps(worker_version(release='old', commit='b' * 40, content=CONTENT)),
+        ])
+        with (
+            patch.object(deployer.version_info, 'read_version', return_value=clean_version()),
+            patch.object(deployer, 'package_release', return_value=self.release()),
+        ):
+            result = deployer.deploy('build-arch', transport=transport)
+        self.assertTrue(result['skipped'])
+        self.assertEqual(transport.uploads, [])
 
     def test_deploy_force_reinstalls_same_release(self):
         """force 時即使 release_id 相同仍上傳並驗證。"""

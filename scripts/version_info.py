@@ -1,6 +1,7 @@
 """讀取執行中程式的版本；部署目錄優先使用 version.json，開發目錄回退到 git。"""
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -12,6 +13,11 @@ PROTOCOL_VERSION = 1
 
 FEATURES = ('capabilities', 'diagnostics', 'submit', 'cleanup_pending')
 """此版本提供的操作與行為；順序固定以便版本檔比較。"""
+
+WORKER_FILES = ('openbuildnet.py', 'openbuildnet_peer.py', 'worker_events.py',
+                'bounded_process.py', 'version_info.py', 'nodes_config.py',
+                'authorized_receiver.py', 'build_authorization.py', 'contract_validation.py')
+"""worker payload 的程式檔；部署清單與本機內容雜湊共用這份定義。"""
 
 
 class WorkerVersion(TypedDict):
@@ -33,7 +39,7 @@ class WorkerVersion(TypedDict):
     """manifest 的不可變版本識別；舊 bundle 或開發目錄為 None。"""
 
     content_sha256: str | None
-    """打包內容的 SHA-256；舊 bundle 或開發目錄為 None。"""
+    """worker 程式與 schemas 的內容 SHA-256；不含文件、Web 與本機工具。"""
 
     protocol_version: int | None
     """worker 協定版本；舊 bundle 未回報時為 None。"""
@@ -54,6 +60,28 @@ def _git(root, *arguments, timeout=5) -> str | None:
     return result.stdout.strip()
 
 
+def source_digest(root) -> str:
+    """計算 worker 程式與 schemas 的穩定 SHA-256。
+
+    檔案路徑與內容都納入；排序固定，因此同一份內容在不同機器得到相同結果。
+    文件、Web 與只在本機使用的工具不在此集合內，不會讓 worker 被視為落後。
+
+    Args:
+        root: repo 根目錄，內含 scripts 與 schemas。
+
+    Returns:
+        小寫十六進位 SHA-256。"""
+    root = Path(root)
+    files = [root / 'scripts' / name for name in WORKER_FILES]
+    files += [path for path in (root / 'schemas').rglob('*') if path.is_file()]
+    digest = hashlib.sha256()
+    for path in sorted(files, key=lambda item: item.relative_to(root).as_posix()):
+        relative = path.relative_to(root).as_posix()
+        digest.update(relative.encode('utf-8') + b'\0')
+        digest.update(path.read_bytes() + b'\0')
+    return digest.hexdigest()
+
+
 def git_version(root) -> WorkerVersion | None:
     """以 git 查詢 commit 與 scripts／schemas 的未提交變更。
 
@@ -69,9 +97,13 @@ def git_version(root) -> WorkerVersion | None:
     if not commit:
         return None
     status = _git(top, 'status', '--porcelain', '--', 'scripts', 'schemas')
+    try:
+        content = source_digest(top)
+    except OSError:
+        content = None
     version: WorkerVersion = {
         'commit': commit, 'dirty': bool(status), 'built_at': None, 'source': 'git',
-        'release_id': None, 'content_sha256': None,
+        'release_id': None, 'content_sha256': content,
         'protocol_version': PROTOCOL_VERSION, 'features': list(FEATURES),
     }
     return version

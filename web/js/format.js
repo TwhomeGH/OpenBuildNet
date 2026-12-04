@@ -21,6 +21,12 @@ export const shortVersion = (version) =>
 
 export const sameVersion = (a, b) => !!a && !!b && a.commit === b.commit && !!a.dirty === !!b.dirty;
 
+export const sameWorkerVersion = (a, b) =>
+  !!a &&
+  !!b &&
+  (a.content_sha256 && b.content_sha256
+    ? a.content_sha256 === b.content_sha256
+    : a.commit === b.commit && !!a.dirty === !!b.dirty);
 export const versionNote = (version) =>
   version?.commit
     ? `${shortVersion(version)}（${version.source || 'unknown'}）${version.release_id ? ` · release ${version.release_id}` : ''}${version.protocol_version ? ` · 協定 ${version.protocol_version}` : ''}`

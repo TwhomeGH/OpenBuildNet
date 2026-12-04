@@ -824,7 +824,7 @@ def _describe_version(version):
 
 
 def version_status(local, remote):
-    """比對本機與 worker 版本，回傳 (是否一致, 說明)。
+    """比對本機與 worker 版本，優先比較 worker 程式內容。
 
     Args:
         local: 本機 scripts 的版本資訊。
@@ -832,26 +832,46 @@ def version_status(local, remote):
 
     Returns:
         (True, 一致說明) 或 (False, 需更新或無法判定的原因)。"""
-    local_commit = (local or {}).get('commit')
-    remote_commit = (remote or {}).get('commit')
+    local = local or {}
+    remote = remote or {}
+    local_commit = local.get('commit')
+    remote_commit = remote.get('commit')
     if not remote_commit:
         return False, 'worker 未回報版本，可能是尚未更新到支援版本回報的後端。'
     if not local_commit:
         return False, '本機不是 git 工作樹，無法比對版本。'
-    local_release = local.get('release_id')
-    remote_release = remote.get('release_id')
-    if local_release and remote_release and local_release != remote_release:
-        return False, f'版本不同：本機 {local_release}，worker {remote_release}。'
     local_protocol = local.get('protocol_version')
     remote_protocol = remote.get('protocol_version')
     if local_protocol and remote_protocol and local_protocol != remote_protocol:
         return False, f'協定不同：本機 {local_protocol}，worker {remote_protocol}。'
+    local_digest = local.get('content_sha256')
+    remote_digest = remote.get('content_sha256')
+    if local_digest and remote_digest:
+        if local_digest != remote_digest:
+            return False, (
+                f'worker 程式內容不同：本機 {local_digest[:12]}，worker {remote_digest[:12]}'
+                f'（本機 {local_commit[:7]}，worker {remote_commit[:7]}）。')
+        if remote.get('dirty'):
+            return False, f'worker 版本 {remote_commit[:7]} 含未提交變更。'
+        if remote_protocol is None:
+            return False, 'worker 未回報協定版本，需更新到支援版本回報的後端。'
+        if local_commit != remote_commit:
+            message = (f'worker 程式內容一致（{local_digest[:12]}）；'
+                       f'本機 commit {local_commit[:7]} 較新，差異不含 worker 程式。')
+        else:
+            message = f'worker 程式內容一致（{local_digest[:12]}）。'
+        if local.get('dirty'):
+            message += ' 本機有其他未提交變更，但不影響 worker 程式。'
+        return True, message
+    # 舊 worker 或舊本機版本沒有內容雜湊時，退回 release／commit 比對。
+    local_release = local.get('release_id')
+    remote_release = remote.get('release_id')
+    if local_release and remote_release and local_release != remote_release:
+        return False, f'版本不同：本機 {local_release}，worker {remote_release}。'
     if local_commit != remote_commit:
         return False, f'版本不同：本機 {local_commit[:7]}，worker {remote_commit[:7]}。'
-    remote_protocol = remote.get('protocol_version')
     if remote_protocol is None:
         return False, 'worker 未回報協定版本，需更新到支援版本回報的後端。'
-    local_protocol = local.get('protocol_version')
     if local_protocol is not None and local_protocol != remote_protocol:
         return False, f'協定不同：本機 {local_protocol}，worker {remote_protocol}。'
     if remote.get('dirty'):

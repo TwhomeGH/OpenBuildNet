@@ -1,5 +1,24 @@
 # ChangeHistory
 
+## 2026.12.4 版本比對精度：以 worker 內容雜湊判定
+
+**類型**: 修正 · **檔案**: `scripts/version_info.py`、`scripts/deploy_worker.py`、`scripts/release_manifest.py`、`scripts/openbuildnet_peer.py`、`web/js/format.js`、`web/js/nodes.js`、`Testing/unit/test_version_info.py`、`Testing/unit/test_release_manifest.py`、`Testing/unit/test_deploy_worker.py`、`Docs/WindowsArchSSH.md`
+
+### 修改
+
+- `version_info` 集中定義 `WORKER_FILES` 與 `source_digest`；本機 git 版本也計算 `content_sha256`，與打包使用的集合完全一致。
+- `deploy_worker` 共用 `WORKER_FILES`，封裝雜湊改用本機已算好的內容雜湊。
+- `release_manifest.is_same_release` 優先比較 `content_sha256`；文件、Web 或本機 dashboard 提交只改變 `release_id` 時不再重裝 worker。
+- `version_status` 先比內容雜湊：內容相同即使 commit 不同也算一致；內容不同、worker 自身 dirty 或協定不同仍失敗。舊 worker 沒有內容雜湊時退回 release／commit 比對。
+- Web 設備卡片以內容雜湊判定；相同時顯示 muted 說明，不再誤報 worker 落後；不同時顯示兩邊內容前 12 碼。
+
+### 驗收
+
+- 單元測試涵蓋本機／打包雜湊一致、同內容不同 commit、內容不同、非 worker dirty、worker dirty、部署略過與 manifest 內容判定。
+- `pytest Testing`：110 passed、1 skipped、45 subtests。
+- API 參考重新生成並通過 `--check`。
+- 實機部署與 UI 驗收另次記錄。
+
 ## 2026.12.4 Web 前端 Phase 2：ES modules 拆分
 
 **類型**: 重構 · **檔案**: `web/app.js`、`web/js/*.js`、`web/index.html`、`scripts/dashboard.py`、`Testing/unit/test_web_readability.py`、`Testing/unit/test_dashboard.py`、`Docs/development/web-maintainability.md`、`TODO.md`、`data/README.md`

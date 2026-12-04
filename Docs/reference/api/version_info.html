@@ -37,6 +37,9 @@
                     <a class="variable" href="#FEATURES">FEATURES</a>
             </li>
             <li>
+                    <a class="variable" href="#WORKER_FILES">WORKER_FILES</a>
+            </li>
+            <li>
                     <a class="class" href="#WorkerVersion">WorkerVersion</a>
                             <ul class="memberlist">
                         <li>
@@ -65,6 +68,9 @@
                         </li>
                 </ul>
 
+            </li>
+            <li>
+                    <a class="function" href="#source_digest">source_digest</a>
             </li>
             <li>
                     <a class="function" href="#git_version">git_version</a>
@@ -126,6 +132,21 @@ version_info    </h1>
     <a class="headerlink" href="#FEATURES"></a>
     
             <div class="docstring"><p>此版本提供的操作與行為；順序固定以便版本檔比較。</p>
+</div>
+
+
+                </section>
+                <section id="WORKER_FILES">
+                    <div class="attr variable">
+            <span class="name">WORKER_FILES</span>        =
+<input id="WORKER_FILES-view-value" class="view-value-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
+            <label class="view-value-button pdoc-button" for="WORKER_FILES-view-value"></label><span class="default_value">(&#39;openbuildnet.py&#39;, &#39;openbuildnet_peer.py&#39;, &#39;worker_events.py&#39;, &#39;bounded_process.py&#39;, &#39;version_info.py&#39;, &#39;nodes_config.py&#39;, &#39;authorized_receiver.py&#39;, &#39;build_authorization.py&#39;, &#39;contract_validation.py&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WORKER_FILES"></a>
+    
+            <div class="docstring"><p>worker payload 的程式檔；部署清單與本機內容雜湊共用這份定義。</p>
 </div>
 
 
@@ -217,7 +238,7 @@ version_info    </h1>
     </div>
     <a class="headerlink" href="#WorkerVersion.content_sha256"></a>
     
-            <div class="docstring"><p>打包內容的 SHA-256；舊 bundle 或開發目錄為 None。</p>
+            <div class="docstring"><p>worker 程式與 schemas 的內容 SHA-256；不含文件、Web 與本機工具。</p>
 </div>
 
 
@@ -248,6 +269,30 @@ version_info    </h1>
 
 
                             </div>
+                </section>
+                <section id="source_digest">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">source_digest</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">root</span></span><span class="return-annotation">) -> <span class="nb">str</span>:</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#source_digest"></a>
+    
+            <div class="docstring"><p>計算 worker 程式與 schemas 的穩定 SHA-256。</p>
+
+<p>檔案路徑與內容都納入；排序固定，因此同一份內容在不同機器得到相同結果。
+文件、Web 與只在本機使用的工具不在此集合內，不會讓 worker 被視為落後。</p>
+
+<p>Args:
+    root: repo 根目錄，內含 scripts 與 schemas。</p>
+
+<p>Returns:
+    小寫十六進位 SHA-256。</p>
+</div>
+
+
                 </section>
                 <section id="git_version">
                     <div class="attr function">

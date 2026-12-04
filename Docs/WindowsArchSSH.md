@@ -134,7 +134,7 @@ EOF
 chmod 700 ~/.local/bin/openbuildnet-peer
 ```
 
-之後更新接收端時，在新的遠端版本目錄重新執行上面的 `install` 指令。接收端會從 `version.json` 回報 `worker_version`；回到 Windows 用 `status` 比對，未回報版本、commit 不同或本機 scripts／schemas 有未提交變更時回傳 1。
+之後更新接收端時，在新的遠端版本目錄重新執行上面的 `install` 指令。接收端會從 `version.json` 回報 `worker_version`；回到 Windows 用 `status` 比對。優先比對 worker 程式內容的 `content_sha256`，相同即使 commit 不同也算一致；文件、Web 或本機 dashboard 的提交不會讓 worker 被標成落後。worker 未回報內容雜湊、內容不同、協定不同或 worker 自身標記 dirty 時回傳 1。
 
 ```powershell
 python scripts/openbuildnet_peer.py status build-arch
@@ -163,17 +163,17 @@ python scripts/deploy_worker.py rollback build-arch
 
 每次封裝會在 `data/runs/<UTC>-<commit>-worker-release/manifest.json` 產生契約：
 
-- `release_id`：commit 前 12 碼加內容 SHA-256 前 12 碼；同內容重包仍是同一識別
+- `release_id`：commit 前 12 碼加 worker 內容 SHA-256 前 12 碼；同內容重包仍是同一識別
 - `archive.sha256`／`size`：壓縮檔完整性与大小
 - `worker.protocol_version`／`features`：安裝後由 `capabilities` 回報並核對
 - `compatibility.min_bootstrap`／`min_dashboard`、`channel`、`yanked`／`expires_at`
 - `signature`：欄位已保留；目前 SSH 推送尚未簽章，中央拉取前必須補上
 - `created_at`／`built_at` 是 UTC；部署 CLI 會另外印出本地封裝時間與 UTC 偏移，目錄名維持 UTC
 
-`version.json` 同步寫入 `release_id`、`content_sha256`、`protocol_version` 與 `features`。部署流程是：
+`version.json` 同步寫入 `release_id`、`content_sha256`、`protocol_version` 與 `features`。`content_sha256` 只涵蓋 worker payload（程式檔與 schemas），不含文件、Web 與本機工具。部署流程是：
 
 1. 封裝並驗證本機 manifest 與 archive 雜湊。
-2. 若 worker 已回報相同 `release_id`，直接略過；`--force` 才重新安裝。
+2. 若 worker 已回報相同 `content_sha256`，直接略過；舊 worker 沒有內容雜湊時才退回 `release_id`。`--force` 才重新安裝。
 3. 上傳後在遠端先驗 SHA-256，再解壓並核對 `version.json` 的 release_id。
 4. 切換後以 `capabilities` 核對 release_id 與 protocol；不符或安裝失敗就切回上一版。
 
@@ -191,8 +191,8 @@ python -B scripts/deploy_worker.py rollback --all
 ```
 
 - 節點清單讀 `config/dashboard.toml`；`--config` 可指定其他 TOML。
-- `status --all` 同時比對 commit、release_id 與 `protocol_version`；worker 未回報協定或協定不同都視為不一致，不會靜默當成正常。
-- `deploy --all` 只封裝一次，逐節點部署；已是同一 `release_id` 的節點略過，其他節點照常處理。
+- `status --all` 優先比對 `content_sha256`，其次才是 release／commit／`protocol_version`；worker 未回報內容雜湊時仍明確檢查 commit 與協定，不會靜默當成正常。
+- `deploy --all` 只封裝一次，逐節點部署；`content_sha256` 相同（或舊 worker 的 `release_id` 相同）的節點略過，其他節點照常處理。
 - 單一節點失敗不中止其他節點；批次結束以退出碼 1 表示有節點失敗，並列出每個節點的結果。
 - `--force` 可對全部節點重裝；`--allow-dirty` 只在明確要部署未提交內容時使用。
 

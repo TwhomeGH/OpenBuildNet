@@ -372,7 +372,10 @@ worker 向中央服務拉取，仍沿用同一個 release_id、archive 雜湊與
     </div>
     <a class="headerlink" href="#is_same_release"></a>
     
-            <div class="docstring"><p>判斷 worker 是否已安裝 manifest 指定的 release。</p>
+            <div class="docstring"><p>判斷 worker 是否已安裝 manifest 的同一份內容。</p>
+
+<p>內容雜湊優先於 release_id：文件或本機工具提交會改變 release_id，
+但不改變 worker payload；此時不應重裝。缺少內容雜湊時才退回 release_id。</p>
 </div>
 
 
