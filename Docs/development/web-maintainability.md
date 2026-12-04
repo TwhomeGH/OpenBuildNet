@@ -27,10 +27,10 @@ UI 檢查已重跑，畫面與行為不變。
 | `web/js/state.js` | 15 | 93 | 0 |
 | `web/js/tasks.js` | 139 | 98 | 0 |
 | `web/js/nodes.js` | 294 | 169 | 0 |
-| `web/js/overview.js` | 139 | 92 | 0 |
+| `web/js/overview.js` | 153 | 97 | 0 |
 | `web/js/types.d.ts` | 141 | 50 | 0 |
-| `web/index.html` | 106 | 84 | 0 |
-| `web/style.css` | 646 | 69 | 0 |
+| `web/index.html` | 108 | 84 | 0 |
+| `web/style.css` | 775 | 69 | 0 |
 
 `nodes` 內再拆成 `renderLocalCard`、`renderLanAccess`、`renderWorkerCard`、`renderCompatibility`、`renderWorkerRuntime`、`renderWorkerResources` 與 `renderWorkerRaw`，不再由單一 `renderNodes` 承擔所有責任。
 
@@ -78,6 +78,14 @@ web/
 ```
 
 模組使用原生 ES modules，不引入打包器。dashboard 的 `/js/*.js` 路由已限制檔名字元並沿用 token 與 Host 檢查；`textContent` 與現有的 XSS 防線保持不變。前端公開函式與 `types.d.ts` 以 JSDoc／TypeDoc 產生 `Docs/reference/web`；`Testing/ui` 的 Node 測試工具不在此參考範圍。
+
+## 版面與響應式（2026-12-04）
+
+- 頁面左右留白 `clamp(22px, 2.6vw, 48px)`；`main` 與側欄底部保留 72px 安全間距，避免頁尾被 Windows 工作列或平板手勢區遮住。
+- 1500px 以上全局總覽採節點表與最近結果左右並排；較窄時改上下堆疊，減少向下捲動。
+- 1100px 以下側欄改為頂部導覽；820px 以下節點表改為帶欄位標籤的卡片；650px 以下摘要改兩欄。
+- 手機卡片以 `data-label` 顯示欄位名稱；表頭保留給輔助技術，不以 `display:none` 移除。
+- `Testing/ui/dashboard_overview_check.js` 以 `--width`／`--height` 驗證 1600、1920、1024、768、390；`dashboard_tasks_check.js` 檢查任務列表與詳情的手機排版。
 
 ## 規範
 

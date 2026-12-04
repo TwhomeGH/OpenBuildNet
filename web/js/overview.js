@@ -55,22 +55,36 @@ export function renderOverview(snapshot, tasks) {
     const data = node.data;
     const row = el('tr');
     const name = el('td');
+    name.dataset.label = '節點';
     name.append(el('strong', peer));
     const status = el('td');
-    status.append(el('span', state.label, `badge ${state.tone}`));
-    if (node.next_check_at) status.append(el('span', ' · '), countdown(node.next_check_at));
+    status.dataset.label = '狀態';
+    const statusValue = el('div');
+    statusValue.append(el('span', state.label, `badge ${state.tone}`));
+    if (node.next_check_at) statusValue.append(el('span', ' · '), countdown(node.next_check_at));
+    status.append(statusValue);
     const report = el('td');
-    report.append(
+    report.dataset.label = '最後回報';
+    const reportValue = el('div');
+    reportValue.append(
       el('div', node.last_success ? date(node.last_success) : '尚未成功回報'),
       el('div', node.checked_at ? `本次 ${clock(node.checked_at)}` : '尚未排定取樣', 'muted'),
     );
+    report.append(reportValue);
     const availability = el('td');
-    availability.append(
+    availability.dataset.label = '名額／接單';
+    const availabilityValue = el('div');
+    availabilityValue.append(
       el('div', availabilityLabel(data, state.kind !== 'online')),
       el('div', availabilityDetail(data), 'muted'),
     );
-    const active = el('td', data?.active_task?.task_id || '無');
-    const version = el('td', versionLine(data?.worker_version));
+    availability.append(availabilityValue);
+    const active = el('td');
+    active.dataset.label = '執行中任務';
+    active.append(el('div', data?.active_task?.task_id || '無'));
+    const version = el('td');
+    version.dataset.label = '版本';
+    version.append(el('div', versionLine(data?.worker_version)));
     row.append(name, status, report, availability, active, version);
     rows.append(row);
   }

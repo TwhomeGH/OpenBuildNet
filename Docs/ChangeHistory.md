@@ -1,5 +1,24 @@
 # ChangeHistory
 
+## 2026.12.4 Web 版面安全間距與響應式
+
+**類型**: 介面 · **檔案**: `web/style.css`、`web/index.html`、`web/js/overview.js`、`Testing/ui/dashboard_overview_check.js`、`Testing/ui/dashboard_tasks_check.js`、`Testing/ui/README.md`、`Docs/development/web-maintainability.md`、`TODO.md`、`data/README.md`
+
+### 修改
+
+- 頁面左右留白改為 `clamp(22px, 2.6vw, 48px)`；`main` 與側欄底部保留 72px 安全間距，頁尾不再緊貼 Windows 工作列或平板手勢區。
+- 1500px 以上全局總覽將節點表與最近結果左右並排；較窄時上下堆疊，減少向下捲動。
+- 1100px 以下側欄改頂部導覽；820px 以下節點表改為帶 `data-label` 的卡片；650px 以下摘要改兩欄。
+- 表頭保留給輔助技術，不以 `display:none` 移除；卡片欄位標籤只在窄版顯示。
+- 新增 `dashboard_tasks_check.js`，驗證任務列表、預設詳情、水平溢出與底部安全間距。
+
+### 驗收
+
+- 全局總覽五種視窗全數通過：1600×1000、1920×1080、1024×768、768×1024、390×844；均無水平溢出、底部 72px、無 JavaScript 錯誤。
+- 768 與 390 使用卡片表格；1024 與桌面使用表格；1100 以下為頂部導覽。
+- 任務與成果頁 390×844、1024×768 通過（35 筆、詳情載入、無水平溢出）。
+- 證據：`data/runs/20261204T070134Z-responsive-layout/`。
+
 ## 2026.12.4 固定前端 TypeDoc 版本與移除來源連結
 
 **類型**: 修正 · **檔案**: `typedoc.json`、`scripts/render_web_reference.mjs`、`Docs/reference/README.md`、`Docs/reference/web/**`、`Docs/ChangeHistory.md`

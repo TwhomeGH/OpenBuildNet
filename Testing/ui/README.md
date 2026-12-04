@@ -19,11 +19,16 @@ node Testing/ui/dashboard_lan_check.js --url http://127.0.0.1:18630
 
 它檢查主機頁面的網址、複製與重新產生按鈕、輪替後網址更新與提示，以及平板頁面不再取得 token 或輪替按鈕。重新產生的 POST 由瀏覽器攔截回覆，不會改動實際 token；截圖與紀錄中的 token 已遮蔽。
 
-全局總覽用 `dashboard_overview_check.js` 檢查頁首、摘要、六個節點欄位、最近結果列與節點列；離線情境可加 `--expect 取樣失敗 --wait 18000` 並啟動不可達節點：
+全局總覽用 `dashboard_overview_check.js` 檢查頁首、摘要、六個節點欄位、最近結果列、安全間距與節點列；預設 1600×1000，可用 `--width`／`--height` 驗證 iPad 與手機（1100px 以下改為頂部導覽，820px 以下節點表改為卡片）。離線情境可加 `--expect 取樣失敗 --wait 18000` 並啟動不可達節點：
 
 ```powershell
 python scripts/dashboard.py --port 18643
 node Testing/ui/dashboard_overview_check.js --url http://127.0.0.1:18643
+node Testing/ui/dashboard_overview_check.js --url http://127.0.0.1:18643 --width 1024 --height 768 --output data/runs/ipad
+node Testing/ui/dashboard_overview_check.js --url http://127.0.0.1:18643 --width 390 --height 844 --output data/runs/mobile
 python scripts/dashboard.py --port 18644 --peer nobody@192.0.2.1
 node Testing/ui/dashboard_overview_check.js --url http://127.0.0.1:18644 --expect 取樣失敗 --wait 18000
+node Testing/ui/dashboard_tasks_check.js --url http://127.0.0.1:18643 --width 390 --height 844
 ```
+
+`dashboard_tasks_check.js` 檢查任務列表、預設詳情、選取狀態、水平溢出與底部安全間距；用 `--width`／`--height` 驗證手機與 iPad。

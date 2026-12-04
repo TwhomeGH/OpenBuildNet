@@ -67,27 +67,29 @@
           全局總覽只讀取已設定節點；最近結果只涵蓋本機已索引紀錄，未下載的遠端歷史不在此列。
         </p>
         <div class="overview-summary" id="overview-summary"></div>
-        <div class="panel table-wrap">
-          <table class="overview-table">
-            <thead>
-              <tr>
-                <th>節點</th>
-                <th>狀態</th>
-                <th>最後回報</th>
-                <th>名額／接單</th>
-                <th>執行中任務</th>
-                <th>版本</th>
-              </tr>
-            </thead>
-            <tbody id="overview-rows"></tbody>
-          </table>
-        </div>
-        <div class="panel recent-panel">
-          <div class="panel-heading">
-            <h2>最近結果</h2>
-            <span class="muted" id="overview-recent-count"></span>
+        <div class="overview-grid">
+          <div class="panel table-wrap">
+            <table class="overview-table">
+              <thead>
+                <tr>
+                  <th scope="col">節點</th>
+                  <th scope="col">狀態</th>
+                  <th scope="col">最後回報</th>
+                  <th scope="col">名額／接單</th>
+                  <th scope="col">執行中任務</th>
+                  <th scope="col">版本</th>
+                </tr>
+              </thead>
+              <tbody id="overview-rows"></tbody>
+            </table>
           </div>
-          <div id="overview-recent"></div>
+          <div class="panel recent-panel">
+            <div class="panel-heading">
+              <h2>最近結果</h2>
+              <span class="muted" id="overview-recent-count"></span>
+            </div>
+            <div id="overview-recent"></div>
+          </div>
         </div>
       </section>
       <section id="nodes-view" hidden>
