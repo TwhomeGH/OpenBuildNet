@@ -46,9 +46,9 @@ v0.1 的目標是讓自治節點在沒有中央服務的情況下協商、執行
   - [x] 格式化與可讀性護欄。HTML／CSS／app.js 分區換行，加入行長與 `innerHTML` 靜態測試，跑 UI 回歸。
   - [x] 拆分 ES modules。api／dom／format／state／tasks／nodes 分離，補 dashboard 的 `/js/` 靜態路由與測試。
 - [ ] 全局 Web 面板。離線容錯驗收後，彙整已設定節點的最後回報時間、執行中任務及最近結果。第一版提供唯讀總覽，節點派工可獨立運作。
-- [ ] 多節點維運（4/5）。以 `config/dashboard.toml` 的 `peers` 為單一節點清單；SSH 只作傳輸，不為此新增中央服務。
+- [x] 多節點維運（5/5）。以 `config/dashboard.toml` 的 `peers` 為單一節點清單；SSH 只作傳輸，不為此新增中央服務。
   - [x] 版本包 manifest 與內容識別。新增 manifest schema、不可變 release ID、archive SHA-256、worker protocol／features、最低 bootstrap、channel、撤回／過期與同 release 略過；先供 SSH 推送使用，worker 向中央服務拉取另案評估。
-  - [ ] Manifest 簽章與信任根。定義簽章格式、離線簽章金鑰、pinned public key 與輪替；中央拉取前必須啟用，SSH 推送目前只驗雜湊。
+  - [x] Manifest 簽章與信任根。Ed25519 canonical manifest、離線私鑰、進版控公鑰、本機與 worker trust 驗簽；首次信任後固定使用，輪替以明確信任重置流程處理。
   - [x] 批次節點狀態與部署。`status`／`deploy`／`rollback` 支援 `--all`，套件只封裝一次，逐節點回報目前與目標版本；單一節點失敗不掩蓋其他節點結果。
   - [x] 監控取樣並行化。每個 peer 獨立排程，單一節點 SSH 逾時不阻塞其他節點；保留 checking、next_check_at 與連續失敗次數。
   - [x] 節點協定版本與能力協商。`capabilities`／`diagnostics` 回報 `protocol_version` 與 features；dashboard 顯示相容性，舊節點明確標示需更新，缺少新欄位時不得誤判為正常。

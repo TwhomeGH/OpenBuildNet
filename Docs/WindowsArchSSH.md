@@ -179,6 +179,14 @@ openssl pkey -in data/release-signing-key.pem -pubout -out config/release-public
 
 - 私鑰 `data/release-signing-key.pem` 由 Git 忽略，**不要備份到專案目錄內**；遺失私鑰後無法簽新版本，必須以新的公鑰重新建立 worker 信任。
 - 公鑰 `config/release-public-key.pem` 進版控，是目前的信任根。
+- 輪替或遺失：先產新金鑰並更新 `config/release-public-key.pem`；在 worker 移除舊 trust 檔，再以 `--force` 部署，讓新簽章與新公鑰重新建立信任：
+
+```powershell
+ssh build-arch 'rm -f ~/.local/share/openbuildnet/trust/release-public-key.pem'
+python scripts/deploy_worker.py deploy --all --force
+```
+
+移除 trust 前先確認新私鑰已離線備份；這是明確的信任重置，不是一般更新。
 - 封裝產生 `manifest.canonical.json` 與 `manifest.signature.bin`；部署上傳後，worker 會用 `~/.local/share/openbuildnet/trust/release-public-key.pem` 驗簽。第一次部署若 trust 檔不存在，會先用上傳的公鑰驗簽，成功後才寫入 trust；日後固定使用該檔，輪替需明確替換。
 
 `version.json` 同步寫入 `release_id`、`content_sha256`、`protocol_version` 與 `features`。`content_sha256` 只涵蓋 worker payload（程式檔與 schemas），不含文件、Web 與本機工具。部署流程是：

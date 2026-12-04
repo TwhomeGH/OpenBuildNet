@@ -17,7 +17,8 @@
 
 - `pytest Testing`：114 passed、1 skipped、45 subtests。
 - 真實專案金鑰封裝、簽章與本機驗證通過。
-- 實機 worker 部署與 trust 驗簽另次記錄。
+- 實機：部署前 content `b547e969b17d` 與 worker `ea2dbce52831` 不同，FAIL；部署 signed release `48f0f8f82e6d-b547e969b17d` 後 OK。首次部署 trust 檔不存在，驗簽成功後才寫入；worker 公鑰 SHA-256 `30759177dba9943f…` 與本機 `config/release-public-key.pem` 一致。
+- 遠端 `releases/current/manifest.json` 含 Ed25519 簽章；本機 canonical 驗簽通過。evidence: `data/runs/20261204T061700Z-manifest-signature/`。
 
 ## 2026.12.4 版本比對精度：以 worker 內容雜湊判定
 
