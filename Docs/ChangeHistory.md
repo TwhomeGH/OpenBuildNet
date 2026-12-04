@@ -1,5 +1,21 @@
 # ChangeHistory
 
+## 2026.12.4 監控取樣並行化
+
+**類型**: 修正 · **檔案**: `scripts/dashboard.py`、`Testing/unit/test_dashboard.py`、`Docs/Development.md`、`TODO.md`
+
+### 修改
+
+- `Monitor.submit_checks` 為每個到期 peer 啟動獨立 daemon 檢查；`active` 集合避免同一節點重疊檢查。
+- 慢節點或 SSH 逾時只影響自己的卡片，不再阻塞其他 peer 的 15 秒取樣；checking／next_check_at／連續失敗次數照常保留。
+- 新增慢／快 peer 測試，確認快節點先完成且不會重複啟動。
+
+### 驗收
+
+- `test_dashboard.py` 19 passed；全套 97 passed、1 skipped。
+- 實機 18635：設定依序為 `nobody@192.0.2.1`（不可達）與 `build-arch`。2 秒時不可達節點仍在 checking，`build-arch` 已 online 且有 last_success；8 秒時不可達節點 unknown（failures=1），`build-arch` 仍 online。證明第一個慢節點不阻塞後面的節點。
+- 證據：`data/runs/20261204T002224Z-monitor-concurrency/`。
+
 ## 2026.12.4 批次節點狀態與部署
 
 **類型**: 功能 · **檔案**: `scripts/nodes_config.py`、`scripts/openbuildnet_peer.py`、`scripts/deploy_worker.py`、`scripts/dashboard.py`、`Testing/unit/test_status_batch.py`、`Testing/unit/test_nodes_config.py`、`Testing/unit/test_deploy_worker.py`、`Docs/Development.md`、`Docs/WindowsArchSSH.md`、`TODO.md`

@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -256,6 +257,33 @@ class DashboardTests(unittest.TestCase):
 
 class MonitorTests(unittest.TestCase):
     """驗證 worker 取樣狀態能區分排程、取樣中與連續失敗。"""
+
+    def test_slow_peer_does_not_block_other_checks(self):
+        """一個慢節點不會阻塞其他節點的取樣。"""
+        monitor = Monitor(['slow', 'fast'])
+        slow_started = threading.Event()
+        fast_done = threading.Event()
+        release_slow = threading.Event()
+
+        def check(peer):
+            if peer == 'slow':
+                slow_started.set()
+                release_slow.wait(2)
+            else:
+                fast_done.set()
+
+        try:
+            with patch.object(monitor, 'check_peer', side_effect=check):
+                self.assertEqual(monitor.submit_checks(), 2)
+                self.assertTrue(slow_started.wait(1))
+                self.assertTrue(fast_done.wait(1))
+                self.assertEqual(monitor.submit_checks(), 0)
+        finally:
+            release_slow.set()
+        deadline = time.monotonic() + 2
+        while monitor.active and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(monitor.active, set())
 
     def test_success_records_next_sample_and_clears_failures(self):
         """成功取樣會更新最後有效時間、排定下次取樣並歸零失敗次數。"""

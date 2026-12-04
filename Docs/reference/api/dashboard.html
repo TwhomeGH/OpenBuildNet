@@ -181,10 +181,16 @@
                                 <a class="variable" href="#Monitor.attempted">attempted</a>
                         </li>
                         <li>
+                                <a class="variable" href="#Monitor.active">active</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#Monitor.version_checked">version_checked</a>
                         </li>
                         <li>
                                 <a class="function" href="#Monitor.run">run</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#Monitor.submit_checks">submit_checks</a>
                         </li>
                         <li>
                                 <a class="function" href="#Monitor.check_peer">check_peer</a>
@@ -958,6 +964,17 @@ dashboard    </h1>
     
 
                             </div>
+                            <div id="Monitor.active" class="classattr">
+                                <div class="attr variable">
+            <span class="name">active</span><span class="annotation">: set[str]</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Monitor.active"></a>
+    
+    
+
+                            </div>
                             <div id="Monitor.version_checked" class="classattr">
                                 <div class="attr variable">
             <span class="name">version_checked</span>
@@ -980,6 +997,21 @@ dashboard    </h1>
     <a class="headerlink" href="#Monitor.run"></a>
     
             <div class="docstring"><p>以單一背景執行緒取樣，不讓 HTTP 請求啟動 SSH 或堆積查詢。</p>
+</div>
+
+
+                            </div>
+                            <div id="Monitor.submit_checks" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">submit_checks</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#Monitor.submit_checks"></a>
+    
+            <div class="docstring"><p>為到期的 peer 各啟動一個 daemon 檢查，慢節點不阻塞其他人。</p>
 </div>
 
 

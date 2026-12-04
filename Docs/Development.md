@@ -122,7 +122,7 @@ python scripts/openbuildnet.py show <task_id>
 - 終端機：`python -B scripts/dashboard.py --port 18620`，或執行工作 **OpenBuildNet: Start dashboard**。
 - `--peer` 明確指定時**覆寫**設定檔（不是合併）；`--no-peers` 只顯示本機；`--config` 可指定其他 TOML 檔。設定檔缺少或 `peers = []` 時只顯示本機。
 - 重啟：工作 **OpenBuildNet: Restart dashboard**。它會確認 18620 的 process 命令列是本專案的 `scripts/dashboard.py`，沿用原本的 `--host`／`--config`／`--token`；節點由設定檔重讀，**不沿用舊 process 的臨時 `--peer`**。舊 process 若以 `--no-peers` 啟動，重啟仍沿用僅本機模式。停止後在同一個 task 終端前景啟動新 process；Ctrl+C 可停止，日誌直接顯示。埠被其他程式占用時拒絕。
-- worker 診斷每 15 秒取樣，失敗時頁面保留最後有效讀值。
+- worker 診斷每 15 秒取樣；每個 peer 由獨立 daemon 檢查，單一節點逾時不阻塞其他節點。失敗時頁面保留最後有效讀值。
 - 批次維運讀同一份 `config/dashboard.toml`：`status --all`、`deploy --all`、`rollback --all`；部署只封裝一次，單一節點失敗不中止其他人，批次退出碼 1 表示有失敗。詳見[原子更新與回滾](WindowsArchSSH.md#批次狀態與部署)。
 
 同一個連接埠同時只能有一個實例。除錯啟動前先停止已開著的 dashboard，否則會因位址占用失敗。

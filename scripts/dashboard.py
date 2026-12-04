@@ -317,6 +317,7 @@ class Monitor:
         }
         self.stop = threading.Event()
         self.attempted: dict[str, float | None] = {peer: None for peer in peers}  # 上次取樣起點
+        self.active: set[str] = set()  # 正在檢查的 peer，避免重複啟動
         self.version_checked = time.monotonic()
 
     def run(self):
@@ -339,11 +340,34 @@ class Monitor:
             last = time.monotonic()
             with self.lock:
                 self.snapshot['local'] = local
+            self.submit_checks()
+
+    def submit_checks(self):
+        """為到期的 peer 各啟動一個 daemon 檢查，慢節點不阻塞其他人。"""
+        now = time.monotonic()
+        pending = []
+        with self.lock:
             for peer in self.peers:
-                started = self.attempted[peer]
-                if started is not None and time.monotonic() - started < SAMPLE_SECONDS:
+                if peer in self.active:
                     continue
-                self.check_peer(peer)
+                started = self.attempted[peer]
+                if started is not None and now - started < SAMPLE_SECONDS:
+                    continue
+                self.attempted[peer] = now
+                self.active.add(peer)
+                pending.append(peer)
+        for peer in pending:
+            threading.Thread(target=self._check_and_release, args=(peer,),
+                             name=f'peer-check-{peer}', daemon=True).start()
+        return len(pending)
+
+    def _check_and_release(self, peer):
+        """執行一次檢查，結束後釋放 active 標記。"""
+        try:
+            self.check_peer(peer)
+        finally:
+            with self.lock:
+                self.active.discard(peer)
 
     def check_peer(self, peer):
         """執行一次 worker 診斷，並記錄排程、連續失敗次數與最後有效時間。
