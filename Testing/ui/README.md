@@ -1,6 +1,6 @@
 # 瀏覽器 UI 檢查
 
-使用已安裝的 Google Chrome（`channel: chrome`，不另外下載瀏覽器）檢查設備監控頁。需要 Node.js 與 Chrome；這不是 pytest 的一部分，改動 `web/` 或 `/api/status` 後手動執行。節點由 `config/dashboard.toml` 提供；取樣檢查預期至少一個 worker 卡片，請確認 `peers` 包含 `build-arch`。
+使用已安裝的 Google Chrome（`channel: chrome`，不另外下載瀏覽器）檢查設備監控、任務與全局總覽頁。需要 Node.js 與 Chrome；這不是 pytest 的一部分，改動 `web/` 或 `/api/status` 後手動執行。節點由 `config/dashboard.toml` 提供；取樣與總覽檢查預期至少一個 worker 列，請確認 `peers` 包含 `build-arch`。
 
 ```powershell
 npm install --prefix Testing/ui
@@ -18,3 +18,12 @@ node Testing/ui/dashboard_lan_check.js --url http://127.0.0.1:18630
 ```
 
 它檢查主機頁面的網址、複製與重新產生按鈕、輪替後網址更新與提示，以及平板頁面不再取得 token 或輪替按鈕。重新產生的 POST 由瀏覽器攔截回覆，不會改動實際 token；截圖與紀錄中的 token 已遮蔽。
+
+全局總覽用 `dashboard_overview_check.js` 檢查頁首、摘要、六個節點欄位、最近結果列與節點列；離線情境可加 `--expect 取樣失敗 --wait 18000` 並啟動不可達節點：
+
+```powershell
+python scripts/dashboard.py --port 18643
+node Testing/ui/dashboard_overview_check.js --url http://127.0.0.1:18643
+python scripts/dashboard.py --port 18644 --peer nobody@192.0.2.1
+node Testing/ui/dashboard_overview_check.js --url http://127.0.0.1:18644 --expect 取樣失敗 --wait 18000
+```

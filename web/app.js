@@ -2,6 +2,7 @@ import { get } from './js/api.js';
 import { $, el, tickCountdowns } from './js/dom.js';
 import { clock, timezoneLabel } from './js/format.js';
 import { renderNodes } from './js/nodes.js';
+import { renderOverview } from './js/overview.js';
 import { state, STATUS_MS } from './js/state.js';
 import { renderList, selectTask } from './js/tasks.js';
 
@@ -28,7 +29,9 @@ function renderStats(tasks) {
 
 async function refreshStatus() {
   try {
-    renderNodes(await get('/api/status'));
+    const status = await get('/api/status');
+    renderNodes(status);
+    renderOverview(status, state.tasks);
   } catch (error) {
     $('#notice').textContent = `${error.message}。設備狀態保留上次顯示，不能視為最新。`;
   }
@@ -48,6 +51,7 @@ async function refresh() {
       `範圍：${data.roots.join('；')}。僅含本機已保存紀錄，未下載的遠端歷史不在此列。略過 ${data.invalid_records} 筆無效紀錄。`;
     renderList();
     renderNodes(status);
+    renderOverview(status, data.tasks);
     if (!state.selected && data.tasks.length)
       await selectTask(data.tasks.find((t) => t.files.video)?.id || data.tasks[0].id);
   } catch (error) {
@@ -59,13 +63,16 @@ async function refresh() {
 }
 
 function bindNavigation() {
+  const headings = { tasks: '任務與成果', overview: '全局總覽', nodes: '設備監控' };
   for (const button of document.querySelectorAll('[data-view]'))
     button.addEventListener('click', () => {
+      const view = button.dataset.view;
       for (const other of document.querySelectorAll('[data-view]'))
         other.classList.toggle('active', other === button);
-      $('#tasks-view').hidden = button.dataset.view !== 'tasks';
-      $('#nodes-view').hidden = button.dataset.view !== 'nodes';
-      $('#heading').textContent = button.dataset.view === 'tasks' ? '任務與成果' : '設備監控';
+      $('#tasks-view').hidden = view !== 'tasks';
+      $('#overview-view').hidden = view !== 'overview';
+      $('#nodes-view').hidden = view !== 'nodes';
+      $('#heading').textContent = headings[view] || '任務與成果';
     });
 }
 

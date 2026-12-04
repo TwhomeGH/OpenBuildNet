@@ -1,5 +1,24 @@
 # ChangeHistory
 
+## 2026.12.4 全局 Web 總覽
+
+**類型**: 功能 · **檔案**: `web/app.js`、`web/index.html`、`web/style.css`、`web/js/overview.js`、`Testing/ui/dashboard_overview_check.js`、`Testing/ui/README.md`、`Docs/development/web-maintainability.md`、`TODO.md`、`data/README.md`
+
+### 修改
+
+- 新增「全局總覽」視圖：摘要節點／正常／異常／等待／可接單／執行中／本機任務數量。
+- 節點表格顯示狀態、最後回報、名額／接單、執行中任務與版本；失敗節點保留最後有效讀值，不隱藏。
+- 最近結果只取本機已索引任務，顯示最近 5 筆與總數，並標出節點、時間與任務 ID；不假裝有遠端歷史。
+- `refreshStatus` 每 3 秒同步總覽；導覽新增全局視圖，維持唯讀。
+- 新增 `dashboard_overview_check.js`，涵蓋正常與不可達節點兩種情境。
+
+### 驗收
+
+- 正常節點：7/7 通過（表格六欄、最近結果 5/35、無 JavaScript 錯誤）。
+- 不可達節點：8/8 通過，顯示「取樣失敗（連續 N 次）」，摘要異常 1，最近本機結果仍可讀。
+- 既有設備監控取樣回歸：13/13。
+- 證據：`data/runs/20261204T063111Z-global-overview/`。
+
 ## 2026.12.4 Manifest 簽章與信任根
 
 **類型**: 安全 · **檔案**: `scripts/release_manifest.py`、`scripts/deploy_worker.py`、`schemas/release-manifest.schema.json`、`Testing/unit/test_release_manifest.py`、`Testing/unit/test_deploy_worker.py`、`config/release-public-key.pem`、`.gitignore`、`Docs/WindowsArchSSH.md`

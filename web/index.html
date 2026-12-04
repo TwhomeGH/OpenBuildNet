@@ -12,6 +12,7 @@
       <a class="brand" href="/">OB<span>N</span><small>OpenBuildNet</small></a>
       <div class="rail-label">工作區</div>
       <button class="nav active" data-view="tasks">▦ 任務與成果</button
+      ><button class="nav" data-view="overview">▤ 全局總覽</button
       ><button class="nav" data-view="nodes">◉ 設備監控</button>
       <div class="rail-foot">
         <span class="live-dot"></span> 本機唯讀服務<br /><small
@@ -60,6 +61,34 @@
           </section>
         </div>
         <p class="scope" id="scope"></p>
+      </section>
+      <section id="overview-view" hidden>
+        <p class="callout">
+          全局總覽只讀取已設定節點；最近結果只涵蓋本機已索引紀錄，未下載的遠端歷史不在此列。
+        </p>
+        <div class="overview-summary" id="overview-summary"></div>
+        <div class="panel table-wrap">
+          <table class="overview-table">
+            <thead>
+              <tr>
+                <th>節點</th>
+                <th>狀態</th>
+                <th>最後回報</th>
+                <th>名額／接單</th>
+                <th>執行中任務</th>
+                <th>版本</th>
+              </tr>
+            </thead>
+            <tbody id="overview-rows"></tbody>
+          </table>
+        </div>
+        <div class="panel recent-panel">
+          <div class="panel-heading">
+            <h2>最近結果</h2>
+            <span class="muted" id="overview-recent-count"></span>
+          </div>
+          <div id="overview-recent"></div>
+        </div>
       </section>
       <section id="nodes-view" hidden>
         <p class="callout">

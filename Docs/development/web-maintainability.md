@@ -20,15 +20,16 @@ UI 檢查已重跑，畫面與行為不變。
 
 | 檔案 | 行數 | 最長一行 | >200 字元 |
 | --- | ---: | ---: | ---: |
-| `web/app.js` | 80 | 92 | 0 |
+| `web/app.js` | 87 | 92 | 0 |
 | `web/js/api.js` | 6 | 65 | 0 |
 | `web/js/dom.js` | 51 | 75 | 0 |
 | `web/js/format.js` | 33 | 197 | 0 |
 | `web/js/state.js` | 12 | 93 | 0 |
 | `web/js/tasks.js` | 124 | 98 | 0 |
 | `web/js/nodes.js` | 266 | 169 | 0 |
-| `web/index.html` | 77 | 84 | 0 |
-| `web/style.css` | 562 | 69 | 0 |
+| `web/js/overview.js` | 127 | 95 | 0 |
+| `web/index.html` | 106 | 84 | 0 |
+| `web/style.css` | 646 | 69 | 0 |
 
 `nodes` 內再拆成 `renderLocalCard`、`renderLanAccess`、`renderWorkerCard`、`renderCompatibility`、`renderWorkerRuntime`、`renderWorkerResources` 與 `renderWorkerRaw`，不再由單一 `renderNodes` 承擔所有責任。
 
@@ -71,6 +72,7 @@ web/
     state.js          常數與共享狀態
     tasks.js          任務列表與詳情
     nodes.js          本機卡片、worker 卡片、LAN 面板、相容性
+    overview.js       全局節點摘要與最近本機結果
 ```
 
 模組使用原生 ES modules，不引入打包器。dashboard 的 `/js/*.js` 路由已限制檔名字元並沿用 token 與 Host 檢查；`textContent` 與現有的 XSS 防線保持不變。
