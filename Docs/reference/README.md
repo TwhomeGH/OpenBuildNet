@@ -25,7 +25,7 @@ npm run docs:web
 npm run docs:web:check
 ```
 
-TypeDoc 版本固定在根目錄 `package.json`；`node_modules` 不進 Git。請用 `npm ci` 依 `package-lock.json` 安裝，避免抓到舊版 TypeDoc。`Testing/unit/test_web_reference_docs.py` 會在已安裝 TypeDoc 時執行 `docs:web:check`，未重新生成時失敗；尚未 `npm ci` 的環境會跳過這項檢查。修改 `web/js` 的 JSDoc、匯出或 `types.d.ts` 後必須重新生成並一併提交。VS Code 可執行 **OpenBuildNet: Build Web reference**。
+TypeDoc 版本固定在根目錄 `package.json`；`node_modules` 不進 Git。請用 `npm ci` 依 `package-lock.json` 安裝，避免抓到舊版 TypeDoc。`preinstall` 會拒絕被 `npm audit fix --force` 改寫的版本：目前 TypeDoc 0.28.20 是 npm 上的最新版，`npm audit` 對其 minimatch 的建議是降級到 0.23.25，**不要套用**；這只影響開發期文件工具，不是執行期依賴。`Testing/unit/test_web_reference_docs.py` 會在已安裝 TypeDoc 時執行 `docs:web:check`，未重新生成時失敗；尚未 `npm ci` 的環境會跳過這項檢查。修改 `web/js` 的 JSDoc、匯出或 `types.d.ts` 後必須重新生成並一併提交。VS Code 可執行 **OpenBuildNet: Build Web reference**。
 
 ## 分工原則
 

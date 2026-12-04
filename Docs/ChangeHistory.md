@@ -6,10 +6,11 @@
 
 ### 修改
 
-- 發現工作目錄的 `package.json`／`package-lock.json` 被改成 TypeDoc `^0.23.25`；`npm install` 因此安裝 0.23.25，而腳本使用 0.28 的 `Application.bootstrapWithPlugins`，造成 TypeError。已還原提交中的 0.28.20 並以 `npm ci` 重新安裝。
-- 前端參考生成腳本加入版本守衛：TypeDoc 不是 0.28.20 或缺少 API 時，直接提示執行 `npm ci`，不再只拋出 `bootstrapWithPlugins is not a function`。
+- 確認根因是 `npm audit fix --force`：它為了 minimatch advisory 把 TypeDoc 從 0.28.20 降級到 0.23.25，並改寫 `package.json`／lock；0.23 沒有 `Application.bootstrapWithPlugins`，才出現 TypeError。
+- 還原為 TypeDoc 0.28.20 並以 `npm ci` 重新安裝。TypeDoc 0.28.20 已是 npm 最新版；該 minimatch advisory 沒有不降級的自動修正，屬開發期文件工具風險，不能套用 `--force`。
+- 新增 `preinstall` 檢查：package.json 或 lock 不是 0.28.20 時拒絕安裝，並提示先還原兩個檔案再 `npm ci`。
+- 生成腳本加入版本守衛：TypeDoc 不是 0.28.20 或缺少 API 時，直接提示執行 `npm ci`，不再只拋出 `bootstrapWithPlugins is not a function`。
 - TypeDoc 設定 `disableSources: true`；預設會把目前 HEAD 的 GitHub blob 連結寫進每個頁面，導致每次提交後生成文件漂移。移除後文件與 commit 無關。
-- 文件說明改為 `npm ci`，避免安裝到舊版。
 
 ### 驗收
 

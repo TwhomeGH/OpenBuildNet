@@ -2,6 +2,7 @@
   "name": "openbuildnet",
   "private": true,
   "scripts": {
+    "preinstall": "node scripts/check_typedoc_version.mjs",
     "docs:web": "node scripts/render_web_reference.mjs",
     "docs:web:check": "node scripts/render_web_reference.mjs --check"
   },
