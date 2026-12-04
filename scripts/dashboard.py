@@ -503,8 +503,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self.json_response(detail)
                 else:
                     self.send_error(404)
-            elif path in ('/', '/app.js', '/style.css'):
-                self.send_file(ROOT / 'web' / ('index.html' if path == '/' else path[1:]))
+            elif path in ('/', '/app.js', '/style.css') or re.fullmatch(
+                r'/js/[a-z0-9_-]+\.js', path
+            ):
+                # 只放行頂層資產與 web/js/*.js；模組名稱限制字元，避免路徑跳脫。
+                relative = 'index.html' if path == '/' else path.lstrip('/')
+                self.send_file(ROOT / 'web' / relative)
             else:
                 self.send_error(404)
         except (OSError, ValueError):
@@ -577,6 +581,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
             code = 206
         content_type = mimetypes.guess_type(path.name)[0] or 'application/octet-stream'
+        if path.suffix == '.js':
+            # 模組載入受 nosniff 約束，明確給 JavaScript MIME；不依賴系統註冊表。
+            content_type = 'text/javascript; charset=utf-8'
         self.headers_for(code, content_type, max(0, end - start + 1))
         self.send_header('Accept-Ranges', 'bytes')
         if code == 206:

@@ -1,5 +1,6 @@
 """驗證 web 原始碼保持可讀換行，且不重新引入 innerHTML。"""
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +33,20 @@ class WebReadabilityTests(unittest.TestCase):
             self.assertNotIn('innerHTML', path.read_text(encoding='utf-8'),
                              f'{path.relative_to(ROOT)} 使用了 innerHTML')
 
+    def test_index_loads_module_entry(self):
+        """HTML 必須以 module 載入入口，瀏覽器才會解析相對 import。"""
+        text = (WEB / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('type="module"', text)
+        self.assertIn('src="/app.js"', text)
+
+    def test_relative_imports_resolve(self):
+        """入口與模組的相對 import 都必須指向存在的檔案，避免執行期 404。"""
+        files = [WEB / 'app.js', *sorted((WEB / 'js').glob('*.js'))]
+        for path in files:
+            text = path.read_text(encoding='utf-8')
+            for target in re.findall(r"""from\s+['"](\./[^'"]+)['"]""", text):
+                resolved = (path.parent / target).resolve()
+                self.assertTrue(resolved.is_file(), f'{path.relative_to(ROOT)} 匯入不存在的 {target}')
 
 if __name__ == '__main__':
     unittest.main()

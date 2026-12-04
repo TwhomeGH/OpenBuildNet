@@ -84,6 +84,27 @@ class DashboardTests(unittest.TestCase):
             server.server_close()
             thread.join()
 
+    def test_module_static_route_and_traversal(self):
+        """只放行 web/js 下的 .js；模組需以 JavaScript MIME 回傳。"""
+        server = self.start_token_server(managed=False, trust_loopback=True)
+        status, headers, body = self.request(server, 'GET', '/js/format.js')
+        self.assertEqual(status, 200)
+        self.assertIn('javascript', headers['Content-Type'])
+        self.assertIn(b'export', body)
+        self.assertEqual(self.request(server, 'GET', '/app.js')[0], 200)
+        for path in ('/js/missing.js', '/js/../app.js', '/js/%2e%2e/app.js', '/js/format.txt'):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(server, 'GET', path)[0], 404)
+
+    def test_module_route_requires_lan_token(self):
+        """模組路由沿用同一授權邊界，LAN 來源沒有 cookie 不可讀取。"""
+        server = self.start_token_server(managed=True, trust_loopback=False)
+        self.assertEqual(self.request(server, 'GET', '/js/format.js')[0], 401)
+        status, _, body = self.request(
+            server, 'GET', '/js/format.js', {'Cookie': 'obn_token=secret'})
+        self.assertEqual(status, 200)
+        self.assertIn(b'export', body)
+
     def test_token_is_generated_once_and_reused(self):
         """缺少 token 時產生一次並寫入檔案，之後沿用同一組。"""
         with tempfile.TemporaryDirectory() as temporary:

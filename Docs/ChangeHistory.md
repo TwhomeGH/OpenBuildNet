@@ -1,5 +1,23 @@
 # ChangeHistory
 
+## 2026.12.4 Web 前端 Phase 2：ES modules 拆分
+
+**類型**: 重構 · **檔案**: `web/app.js`、`web/js/*.js`、`web/index.html`、`scripts/dashboard.py`、`Testing/unit/test_web_readability.py`、`Testing/unit/test_dashboard.py`、`Docs/development/web-maintainability.md`、`TODO.md`、`data/README.md`
+
+### 修改
+
+- `app.js` 只保留摘要、輪詢、導覽與事件綁定；`api`、`dom`、`format`、`state`、`tasks`、`nodes` 拆成原生 ES modules。
+- `nodes.js` 再拆成 `renderLocalCard`、`renderLanAccess`、`renderWorkerCard`、`renderCompatibility`、`renderWorkerRuntime`、`renderWorkerResources`、`renderWorkerRaw`。
+- dashboard 新增 `/js/*.js` 靜態路由；檔名限制字元、拒絕路徑跳脫，並對 `.js` 明確回傳 JavaScript MIME。路由沿用原本的 Host 與 token 檢查。
+- 測試新增：HTML 必須以 `type="module"` 載入入口、相對 import 必須存在、模組 MIME、路徑跳脫與 LAN token 邊界。
+
+### 驗收
+
+- `pytest Testing`：104 passed、1 skipped、45 subtests。
+- API 參考重新生成，`render_reference_docs.py --check` 一致。
+- UI：取樣 13/13、LAN 8/8、任務與成果 35 筆且無 JavaScript 錯誤；證據在 `data/runs/20261204T043325Z-web-modules/`。
+- 18620 的舊 dashboard process 沒有 `/js/*` 路由；重啟後才會載入新前端。
+
 ## 2026.12.4 Web 前端 Phase 1：格式化與可讀性護欄
 
 **類型**: 重構 · **檔案**: `web/app.js`、`web/index.html`、`web/style.css`、`Testing/unit/test_web_readability.py`、`Docs/development/web-maintainability.md`、`TODO.md`

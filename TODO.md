@@ -42,9 +42,9 @@ v0.1 的目標是讓自治節點在沒有中央服務的情況下協商、執行
   - [ ] Worker 功耗診斷。分別量測開機但無任務、執行建構時的功率（W）及取樣區間內的能耗（Wh）。標明整機插座、電池充放電或 CPU／GPU 等來源與範圍。缺少可靠讀值時顯示未知。睡眠與休眠期間若需整機功耗，使用外部電表另行驗收。
   - [ ] 節點健康與異常負載。依服務依賴、觀察端到節點的連線品質、主機負載及可歸屬的任務進度分開回報。驗收短尖峰、持續異常、取樣中斷及穩定恢復，規則見[異常判定](Docs/WorkerResources.md#節點健康與異常判定規劃)。
 - [ ] 版本比對精度（0/1）。文件或 Web-only commit 不應讓 worker 被標成落後；改用 scripts／schemas 的來源雜湊或 ancestry 判定，避免假警報。
-- [ ] Web 前端可讀性（1/2）。先建立可讀基線，再拆模組；不改畫面與行為。
+- [x] Web 前端可讀性（2/2）。先建立可讀基線，再拆模組；不改畫面與行為。
   - [x] 格式化與可讀性護欄。HTML／CSS／app.js 分區換行，加入行長與 `innerHTML` 靜態測試，跑 UI 回歸。
-  - [ ] 拆分 ES modules。api／dom／format／state／tasks／nodes 分離，補 dashboard 的 `/js/` 靜態路由與測試。
+  - [x] 拆分 ES modules。api／dom／format／state／tasks／nodes 分離，補 dashboard 的 `/js/` 靜態路由與測試。
 - [ ] 全局 Web 面板。離線容錯驗收後，彙整已設定節點的最後回報時間、執行中任務及最近結果。第一版提供唯讀總覽，節點派工可獨立運作。
 - [ ] 多節點維運（4/5）。以 `config/dashboard.toml` 的 `peers` 為單一節點清單；SSH 只作傳輸，不為此新增中央服務。
   - [x] 版本包 manifest 與內容識別。新增 manifest schema、不可變 release ID、archive SHA-256、worker protocol／features、最低 bootstrap、channel、撤回／過期與同 release 略過；先供 SSH 推送使用，worker 向中央服務拉取另案評估。

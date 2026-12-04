@@ -12,7 +12,29 @@
 | `web/index.html` | 77 | 84 | 0 | 0 |
 | `web/style.css` | 562 | 69 | 0 | 0 |
 
-UI 檢查已重跑，畫面與行為不變。Phase 2（ES modules）仍待進行。
+UI 檢查已重跑，畫面與行為不變。
+
+## Phase 2 結果（2026-12-04）
+
+入口已拆成原生 ES modules，`app.js` 只保留摘要、輪詢、導覽與事件綁定；dashboard 增加 `/js/*.js` 靜態路由，模組仍走同一套 token 與 Host 邊界。
+
+| 檔案 | 行數 | 最長一行 | >200 字元 |
+| --- | ---: | ---: | ---: |
+| `web/app.js` | 80 | 92 | 0 |
+| `web/js/api.js` | 6 | 65 | 0 |
+| `web/js/dom.js` | 51 | 75 | 0 |
+| `web/js/format.js` | 33 | 197 | 0 |
+| `web/js/state.js` | 12 | 93 | 0 |
+| `web/js/tasks.js` | 124 | 98 | 0 |
+| `web/js/nodes.js` | 266 | 169 | 0 |
+| `web/index.html` | 77 | 84 | 0 |
+| `web/style.css` | 562 | 69 | 0 |
+
+`nodes` 內再拆成 `renderLocalCard`、`renderLanAccess`、`renderWorkerCard`、`renderCompatibility`、`renderWorkerRuntime`、`renderWorkerResources` 與 `renderWorkerRaw`，不再由單一 `renderNodes` 承擔所有責任。
+
+- `test_web_readability.py` 新增：HTML 必須以 `type="module"` 載入入口；`app.js` 與 `web/js/*.js` 的相對 import 必須指向存在的檔案。
+- `test_dashboard.py` 新增：`/js/*.js` 的 MIME、路徑跳脫拒絕，以及 LAN 來源仍需 token。
+- UI 回歸：取樣 13/13、LAN 8/8、任務與成果 35 筆且無 JavaScript 錯誤；證據在 `data/runs/20261204T043325Z-web-modules/`。
 
 ## 盤點前基線
 
@@ -35,7 +57,7 @@ UI 檢查已重跑，畫面與行為不變。Phase 2（ES modules）仍待進行
 5. **沒有可讀性護欄**：沒有 formatter、lint 或行長測試；下一個功能很容易再把程式壓回長行。
 6. **JavaScript 沒有單元測試**：目前只有瀏覽器 UI 檢查；重構時需要把它當作行為護欄，並先建立可讀基線再搬移結構。
 
-## 目標結構
+## 目前結構（Phase 2 已完成）
 
 ```text
 web/
@@ -51,7 +73,7 @@ web/
     nodes.js          本機卡片、worker 卡片、LAN 面板、相容性
 ```
 
-模組使用原生 ES modules，不引入打包器。dashboard 的靜態路由需要增加安全的 `/js/*.js` 服務與測試；`textContent` 與現有的 XSS 防線保持不變。
+模組使用原生 ES modules，不引入打包器。dashboard 的 `/js/*.js` 路由已限制檔名字元並沿用 token 與 Host 檢查；`textContent` 與現有的 XSS 防線保持不變。
 
 ## 規範
 
@@ -63,12 +85,12 @@ web/
 
 ## 分階段
 
-1. **格式化與護欄（低風險）**：只調整換行與空白，建立行長／`innerHTML`／模組載入的靜態測試；跑 UI 檢查，確認畫面與行為不變。這一步的 diff 應只有格式。
-2. **拆成 ES modules**：依上方結構搬移函式，補 dashboard 的 `/js/` 靜態路由與測試；再次跑 UI 檢查與 `pytest`。不要和格式化混在同一個 commit。
+1. **格式化與護欄（已完成）**：只調整換行與空白，建立行長／`innerHTML`／模組載入的靜態測試；跑 UI 檢查，確認畫面與行為不變。這一步的 diff 只有格式。
+2. **拆成 ES modules（已完成）**：依上方結構搬移函式，補 dashboard 的 `/js/` 靜態路由與測試；再次跑 UI 檢查與 `pytest`。與格式化分開提交。
 3. **選填**：加入 Prettier 或 lint 作開發期檢查；不是執行 dashboard 的必要依賴。
 
-## 決策點
+## 決策點（已落地）
 
-- 格式化工具：建議用 Prettier 做一次性整理（只作為開發工具），再用行長測試守住；若不想新增 Node dev dependency，也可手工分段，效果相同但後續需靠規範維持。
-- 模組拆分：建議做，因為 `renderNodes` 與 LAN 面板已經混合太多責任；若只想先降低風險，可只做 Phase 1，之後再拆。
+- 格式化工具：使用 Prettier 3 做一次性整理，只用行長測試守住；沒有把 Prettier 加進執行期依賴。
+- 模組拆分：已拆成 `api`、`dom`、`format`、`state`、`tasks`、`nodes`；`nodes` 內部再依卡片責任拆函式。
 - 不在這次重構改視覺設計或功能；發現的版面問題另案處理。

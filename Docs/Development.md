@@ -128,6 +128,8 @@ python scripts/openbuildnet.py show <task_id>
 
 同一個連接埠同時只能有一個實例。除錯啟動前先停止已開著的 dashboard，否則會因位址占用失敗。
 
+前端模組在 `web/js/`；dashboard 只放行 `/js/*.js`。更新前端後若 18620 仍是舊 process，先執行 **OpenBuildNet: Restart dashboard**，否則模組會 404。
+
 ### 時間與時區
 
 - 檔案與 manifest 一律存 UTC：`data/runs/<UTC>-...` 的 `Z`、manifest 的 `created_at`／`built_at` 都帶 `+00:00`。
