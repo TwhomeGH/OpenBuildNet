@@ -1,10 +1,77 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenBuildNet · 任務觀測台</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
-<body>
-<aside class="rail"><a class="brand" href="/">OB<span>N</span><small>OpenBuildNet</small></a><div class="rail-label">工作區</div><button class="nav active" data-view="tasks">▦ 任務與成果</button><button class="nav" data-view="nodes">◉ 設備監控</button><div class="rail-foot"><span class="live-dot"></span> 本機唯讀服務<br><small>資料留在你的設備<br>不執行派工或變更設定</small></div></aside>
-<main><header><div><div class="eyebrow">OPENBUILDNET / OBSERVATORY</div><h1 id="heading">任務與成果</h1><p class="sub">從執行紀錄，找到每一份成果。</p></div><div class="header-actions"><span id="updated">正在讀取</span><button id="refresh">重新整理</button></div></header>
-<div id="notice" role="status"></div>
-<section id="tasks-view"><div class="stats" id="stats"></div><div class="workspace"><section class="panel task-panel"><div class="panel-heading"><h2>執行紀錄</h2><span id="count" class="muted"></span></div><div class="filters"><input id="search" type="search" placeholder="搜尋任務 ID、案例、節點" aria-label="搜尋任務"><select id="filter" aria-label="篩選執行狀態"><option value="all">全部狀態</option><option value="succeeded">✓ 執行成功</option><option value="failed">× 執行失敗</option><option value="timed_out">◷ 執行逾時</option><option value="running">◌ 執行中</option></select></div><div id="task-list"></div></section><section class="panel detail-panel" id="detail"><div class="empty">選擇一筆任務，查看日誌與產物。</div></section></div><p class="scope" id="scope"></p></section>
-<section id="nodes-view" hidden><p class="callout">主機資源與 worker 接單能力分開呈現。查詢失敗時保留最後有效讀值，不將失聯當作空閒。</p><div class="nodes" id="nodes"></div></section>
-<footer>OpenBuildNet <span>執行成功 ≠ 品質通過 ≠ 人工驗收</span><span id="cadence">設備狀態每 3 秒同步 · 僅涵蓋已索引資料</span><span id="timezone"></span></footer>
-</main><script src="/app.js" defer></script></body></html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>OpenBuildNet · 任務觀測台</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <aside class="rail">
+      <a class="brand" href="/">OB<span>N</span><small>OpenBuildNet</small></a>
+      <div class="rail-label">工作區</div>
+      <button class="nav active" data-view="tasks">▦ 任務與成果</button
+      ><button class="nav" data-view="nodes">◉ 設備監控</button>
+      <div class="rail-foot">
+        <span class="live-dot"></span> 本機唯讀服務<br /><small
+          >資料留在你的設備<br />不執行派工或變更設定</small
+        >
+      </div>
+    </aside>
+    <main>
+      <header>
+        <div>
+          <div class="eyebrow">OPENBUILDNET / OBSERVATORY</div>
+          <h1 id="heading">任務與成果</h1>
+          <p class="sub">從執行紀錄，找到每一份成果。</p>
+        </div>
+        <div class="header-actions">
+          <span id="updated">正在讀取</span><button id="refresh">重新整理</button>
+        </div>
+      </header>
+      <div id="notice" role="status"></div>
+      <section id="tasks-view">
+        <div class="stats" id="stats"></div>
+        <div class="workspace">
+          <section class="panel task-panel">
+            <div class="panel-heading">
+              <h2>執行紀錄</h2>
+              <span id="count" class="muted"></span>
+            </div>
+            <div class="filters">
+              <input
+                id="search"
+                type="search"
+                placeholder="搜尋任務 ID、案例、節點"
+                aria-label="搜尋任務"
+              /><select id="filter" aria-label="篩選執行狀態">
+                <option value="all">全部狀態</option>
+                <option value="succeeded">✓ 執行成功</option>
+                <option value="failed">× 執行失敗</option>
+                <option value="timed_out">◷ 執行逾時</option>
+                <option value="running">◌ 執行中</option>
+              </select>
+            </div>
+            <div id="task-list"></div>
+          </section>
+          <section class="panel detail-panel" id="detail">
+            <div class="empty">選擇一筆任務，查看日誌與產物。</div>
+          </section>
+        </div>
+        <p class="scope" id="scope"></p>
+      </section>
+      <section id="nodes-view" hidden>
+        <p class="callout">
+          主機資源與 worker 接單能力分開呈現。查詢失敗時保留最後有效讀值，不將失聯當作空閒。
+        </p>
+        <div class="nodes" id="nodes"></div>
+      </section>
+      <footer>
+        OpenBuildNet <span>執行成功 ≠ 品質通過 ≠ 人工驗收</span
+        ><span id="cadence">設備狀態每 3 秒同步 · 僅涵蓋已索引資料</span><span id="timezone"></span>
+      </footer>
+    </main>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

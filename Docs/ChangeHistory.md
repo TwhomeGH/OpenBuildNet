@@ -1,5 +1,21 @@
 # ChangeHistory
 
+## 2026.12.4 Web 前端 Phase 1：格式化與可讀性護欄
+
+**類型**: 重構 · **檔案**: `web/app.js`、`web/index.html`、`web/style.css`、`Testing/unit/test_web_readability.py`、`Docs/development/web-maintainability.md`、`TODO.md`
+
+### 修改
+
+- 以 Prettier 3.10.2 純格式化 HTML／CSS／app.js，未改畫面或行為。
+- 新增靜態護欄：web 原始碼單行上限 200 字元，且不得使用 `innerHTML`；未來 `web/js/*.js` 自動納入。
+- 盤點文件補上 Phase 1 前後的行長、行數與後續 Phase 2 範圍。
+
+### 驗收
+
+- 格式化後 `app.js` 493 行（最長 197）、`index.html` 77 行（最長 84）、`style.css` 562 行（最長 69）；三者都沒有超過 200 字元。
+- UI 取樣檢查 13/13、LAN 檢查 8/8；截圖與 observations 在 `data/runs/20261204T004532Z-web-readability/`。
+- `pytest Testing`：100 passed、1 skipped，含新的可讀性測試。
+
 ## 2026.12.4 協定版本與能力可見性
 
 **類型**: 功能 · **檔案**: `scripts/openbuildnet_peer.py`、`scripts/dashboard.py`、`web/app.js`、`Testing/unit/test_diagnostics_contract.py`、`Testing/unit/test_version_info.py`、`Testing/unit/test_dashboard.py`、`Testing/ui/dashboard_sampling_check.js`、`Docs/Development.md`、`Docs/WindowsArchSSH.md`、`TODO.md`
