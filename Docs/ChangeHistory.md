@@ -17,7 +17,8 @@
 - 單元測試涵蓋本機／打包雜湊一致、同內容不同 commit、內容不同、非 worker dirty、worker dirty、部署略過與 manifest 內容判定。
 - `pytest Testing`：110 passed、1 skipped、45 subtests。
 - API 參考重新生成並通過 `--check`。
-- 實機部署與 UI 驗收另次記錄。
+- 實機：部署前 FAIL（本機內容 `ea2dbce52831`、worker `53b8c9f06311`）；部署 release `594c950de141-ea2dbce52831` 後 OK，兩邊內容一致。
+- 文件-only 提交後 `status` 仍 OK，`deploy --all` 因內容相同略過；UI 顯示 muted 的內容一致說明，不再誤報落後。證據：`data/runs/20261204T045021Z-version-content/`。
 
 ## 2026.12.4 Web 前端 Phase 2：ES modules 拆分
 
