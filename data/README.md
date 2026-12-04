@@ -4,6 +4,8 @@
 此目錄的任務輸入、影片及日誌可能含私人素材，因此 runs 全部由 Git 忽略；
 這只是不提交 Git，不是備份措施。請依需要另行備份。
 
+`data/release-signing-key.pem` 是本機 Ed25519 簽章私鑰，也由 Git 忽略；請離線備份。遺失後需更新 `config/release-public-key.pem` 與 worker 的 trust 公鑰，才可簽署新版本。
+
 ## 現有成果入口
 
 - [設備監控 process 與版本狀態驗收](runs/20261203T121125Z-dashboard-ui/README.md)

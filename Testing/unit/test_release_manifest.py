@@ -1,7 +1,8 @@
-"""驗證 release manifest 的內容識別、相容性與過期／撤回規則。"""
+"""驗證 release manifest 的內容識別、相容性、簽章與過期／撤回規則。"""
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 
@@ -9,6 +10,7 @@ import release_manifest
 
 COMMIT = 'a' * 40
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+OPENSSL = shutil.which('openssl')
 
 
 def make_tree(root):
@@ -126,6 +128,33 @@ class ManifestTests(unittest.TestCase):
                 {'release_id': 'other', 'content_sha256': content}, manifest))
             self.assertFalse(release_manifest.is_same_release(
                 {'release_id': manifest['release_id'], 'content_sha256': 'c' * 64}, manifest))
+
+    @unittest.skipUnless(OPENSSL, '需要 OpenSSL 產生 Ed25519 金鑰')
+    def test_sign_and_verify_manifest(self):
+        """簽章涵蓋 canonical manifest；內容被竄改時驗證失敗。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest, _, _ = make_manifest(root)
+            private = root / 'release-key.pem'
+            public = root / 'release-key.pub'
+            release_manifest.generate_keypair(private, public)
+            release_manifest.sign_manifest(manifest, private, key_id='test-key')
+            release_manifest.validate_manifest(manifest, require_signature=True)
+            release_manifest.verify_manifest(manifest, public)
+            self.assertEqual(manifest['signature']['algorithm'], 'ed25519')
+            self.assertEqual(manifest['signature']['key_id'], 'test-key')
+            tampered = json.loads(json.dumps(manifest))
+            tampered['notes'] = 'changed after signing'
+            with self.assertRaises(ValueError):
+                release_manifest.verify_manifest(tampered, public)
+
+    def test_validate_requires_signature_when_requested(self):
+        """require_signature 會拒絕未簽章 manifest。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest, _, _ = make_manifest(root)
+            with self.assertRaises(ValueError):
+                release_manifest.validate_manifest(manifest, require_signature=True)
 
 
 if __name__ == '__main__':

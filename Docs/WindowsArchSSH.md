@@ -164,18 +164,29 @@ python scripts/deploy_worker.py rollback build-arch
 每次封裝會在 `data/runs/<UTC>-<commit>-worker-release/manifest.json` 產生契約：
 
 - `release_id`：commit 前 12 碼加 worker 內容 SHA-256 前 12 碼；同內容重包仍是同一識別
-- `archive.sha256`／`size`：壓縮檔完整性与大小
+- `archive.sha256`／`size`：壓縮檔完整性與大小
 - `worker.protocol_version`／`features`：安裝後由 `capabilities` 回報並核對
 - `compatibility.min_bootstrap`／`min_dashboard`、`channel`、`yanked`／`expires_at`
-- `signature`：欄位已保留；目前 SSH 推送尚未簽章，中央拉取前必須補上
+- `signature`：Ed25519 簽章，涵蓋排除 `signature` 欄位後的 canonical manifest；包含 `algorithm`、`key_id`、`value`
 - `created_at`／`built_at` 是 UTC；部署 CLI 會另外印出本地封裝時間與 UTC 偏移，目錄名維持 UTC
+
+簽章金鑰：
+
+```powershell
+openssl genpkey -algorithm ed25519 -out data/release-signing-key.pem
+openssl pkey -in data/release-signing-key.pem -pubout -out config/release-public-key.pem
+```
+
+- 私鑰 `data/release-signing-key.pem` 由 Git 忽略，**不要備份到專案目錄內**；遺失私鑰後無法簽新版本，必須以新的公鑰重新建立 worker 信任。
+- 公鑰 `config/release-public-key.pem` 進版控，是目前的信任根。
+- 封裝產生 `manifest.canonical.json` 與 `manifest.signature.bin`；部署上傳後，worker 會用 `~/.local/share/openbuildnet/trust/release-public-key.pem` 驗簽。第一次部署若 trust 檔不存在，會先用上傳的公鑰驗簽，成功後才寫入 trust；日後固定使用該檔，輪替需明確替換。
 
 `version.json` 同步寫入 `release_id`、`content_sha256`、`protocol_version` 與 `features`。`content_sha256` 只涵蓋 worker payload（程式檔與 schemas），不含文件、Web 與本機工具。部署流程是：
 
-1. 封裝並驗證本機 manifest 與 archive 雜湊。
+1. 封裝、簽章並以本機公鑰驗證 manifest、archive 雜湊。
 2. 若 worker 已回報相同 `content_sha256`，直接略過；舊 worker 沒有內容雜湊時才退回 `release_id`。`--force` 才重新安裝。
-3. 上傳後在遠端先驗 SHA-256，再解壓並核對 `version.json` 的 release_id。
-4. 切換後以 `capabilities` 核對 release_id 與 protocol；不符或安裝失敗就切回上一版。
+3. 上傳 manifest、canonical payload、簽章與公鑰；worker 先以 trust 公鑰驗簽，再驗 archive SHA-256。
+4. 解壓並核對 `version.json` 的 release_id；切換後以 `capabilities` 核對 release_id 與 protocol，不符或安裝失敗就切回上一版。
 
 - 程式安裝在 `~/.local/share/openbuildnet/releases/<UTC>-<commit>/`，`releases/current` 指向目前版本；穩定路徑的 `.py` 與 `schemas` 是指向 `current` 的符號連結，SSH 強制命令與 monitor 服務不需要跟著改。
 - 第一次部署會把原本的扁平檔案移到 `releases/legacy-<id>/`；`private/` 與 `contracts-venv/` 留在原處。

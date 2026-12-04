@@ -40,6 +40,15 @@
                     <a class="variable" href="#CODE_FILES">CODE_FILES</a>
             </li>
             <li>
+                    <a class="variable" href="#DEFAULT_SIGNING_KEY">DEFAULT_SIGNING_KEY</a>
+            </li>
+            <li>
+                    <a class="variable" href="#DEFAULT_PUBLIC_KEY">DEFAULT_PUBLIC_KEY</a>
+            </li>
+            <li>
+                    <a class="variable" href="#SIGNING_KEY_ID">SIGNING_KEY_ID</a>
+            </li>
+            <li>
                     <a class="variable" href="#SSH_OPTIONS">SSH_OPTIONS</a>
             </li>
             <li>
@@ -175,6 +184,42 @@ deploy_worker    </h1>
     
 
                 </section>
+                <section id="DEFAULT_SIGNING_KEY">
+                    <div class="attr variable">
+            <span class="name">DEFAULT_SIGNING_KEY</span>        =
+<span class="default_value">Path(&#39;<repo>/data/release-signing-key.pem&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DEFAULT_SIGNING_KEY"></a>
+    
+    
+
+                </section>
+                <section id="DEFAULT_PUBLIC_KEY">
+                    <div class="attr variable">
+            <span class="name">DEFAULT_PUBLIC_KEY</span>        =
+<span class="default_value">Path(&#39;<repo>/config/release-public-key.pem&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DEFAULT_PUBLIC_KEY"></a>
+    
+    
+
+                </section>
+                <section id="SIGNING_KEY_ID">
+                    <div class="attr variable">
+            <span class="name">SIGNING_KEY_ID</span>        =
+<span class="default_value">&#39;ed25519-20261204&#39;</span>
+
+        
+    </div>
+    <a class="headerlink" href="#SIGNING_KEY_ID"></a>
+    
+    
+
+                </section>
                 <section id="SSH_OPTIONS">
                     <div class="attr variable">
             <span class="name">SSH_OPTIONS</span>        =
@@ -233,20 +278,23 @@ deploy_worker    </h1>
                     <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">package_release</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">root</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>'</span><span class="p">)</span>, </span><span class="param"><span class="n">now</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
+        <span class="name">package_release</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">root</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>'</span><span class="p">)</span>,</span><span class="param">	<span class="n">now</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="o">*</span>,</span><span class="param">	<span class="n">signing_key</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/data/release-signing-key.pem'</span><span class="p">)</span>,</span><span class="param">	<span class="n">public_key</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/config/release-public-key.pem'</span><span class="p">)</span>,</span><span class="param">	<span class="n">key_id</span><span class="o">=</span><span class="s1">'ed25519-20261204'</span></span><span class="return-annotation">):</span></span>
 
         
     </div>
     <a class="headerlink" href="#package_release"></a>
     
-            <div class="docstring"><p>建立扁平 release payload（程式檔、schemas、version.json）與壓縮檔。</p>
+            <div class="docstring"><p>建立扁平 release payload（程式檔、schemas、version.json）與簽章 manifest。</p>
 
 <p>Args:
     root: repo 根目錄。
-    now: 測試用的固定時間。</p>
+    now: 測試用的固定時間。
+    signing_key: Ed25519 私鑰；None 表示明確產生未簽章包（僅測試／離線檢查）。
+    public_key: 用來立即驗證簽章的 Ed25519 公鑰。
+    key_id: 寫入 manifest signature 的金鑰識別。</p>
 
 <p>Returns:
-    包含 name、bundle、payload、archive 與 version 的字典。</p>
+    包含 name、bundle、payload、archive、manifest 與簽章檔案路徑的字典。</p>
 </div>
 
 
@@ -375,18 +423,21 @@ deploy_worker    </h1>
                     <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">install_script</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">name</span>,</span><span class="param">	<span class="n">remote_archive</span>,</span><span class="param">	<span class="o">*</span>,</span><span class="param">	<span class="n">remote_manifest</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">release_id</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">archive_sha256</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
+        <span class="name">install_script</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">name</span>,</span><span class="param">	<span class="n">remote_archive</span>,</span><span class="param">	<span class="o">*</span>,</span><span class="param">	<span class="n">remote_manifest</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">remote_canonical</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">remote_signature</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">remote_public_key</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">release_id</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">archive_sha256</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
 
         
     </div>
     <a class="headerlink" href="#install_script"></a>
     
-            <div class="docstring"><p>產生首次或後續安裝的遠端腳本：驗證包體、遷移舊檔、切換並重啟。</p>
+            <div class="docstring"><p>產生首次或後續安裝的遠端腳本：驗證簽章與包體、遷移舊檔、切換並重啟。</p>
 
 <p>Args:
     name: release 名稱。
     remote_archive: 已上傳到遠端家目錄的壓縮檔名稱。
     remote_manifest: 已上傳的 manifest 名稱；提供時會複製到 release 目錄。
+    remote_canonical: 已上傳的 canonical manifest 名稱。
+    remote_signature: 已上傳的原始 Ed25519 簽章名稱。
+    remote_public_key: 首次安裝要放進 trust 目錄的公鑰名稱。
     release_id: 預期的 release_id；提供時核對 version.json。
     archive_sha256: 預期的壓縮檔 SHA-256；提供時先驗證。</p>
 </div>

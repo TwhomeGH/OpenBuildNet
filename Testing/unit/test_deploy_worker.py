@@ -1,7 +1,9 @@
 """驗證 release 封裝、部署驗證與回滾流程。"""
+import base64
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -51,11 +53,18 @@ def worker_version(release=RELEASE_ID, commit=COMMIT, protocol=1, content=None):
 
 
 def sample_release():
-    """產生測試用的封裝結果。"""
+    """產生測試用的封裝結果；簽章驗證由測試 patch。"""
     data = manifest()
+    data['signature'] = {
+        'algorithm': 'ed25519', 'key_id': 'test-key',
+        'value': base64.b64encode(b'x' * 64).decode('ascii'),
+    }
     return {'name': '20261203T120000Z-aaaaaaa', 'archive': Path('release.tar.gz'),
-            'manifest_path': Path('manifest.json'), 'manifest': data,
-            'version': {**data['worker']}}
+            'manifest_path': Path('manifest.json'),
+            'canonical_path': Path('manifest.canonical.json'),
+            'signature_path': Path('manifest.signature.bin'),
+            'public_key_path': Path('release-public-key.pem'),
+            'manifest': data, 'version': {**data['worker']}}
 
 
 class FakeTransport:
@@ -103,6 +112,15 @@ class ReleaseTests(unittest.TestCase):
         for marker in ('sha256sum', ARCHIVE_SHA, RELEASE_ID, 'bundle.manifest.json',
                        'manifest.json', 'd.get("release_id")'):
             self.assertIn(marker, checked)
+        signed = deployer.install_script(
+            '20261203T120000Z-aaaaaaa', 'bundle.tar.gz',
+            remote_manifest='bundle.manifest.json',
+            remote_canonical='bundle.payload', remote_signature='bundle.signature',
+            remote_public_key='bundle.public.pem', release_id=RELEASE_ID,
+            archive_sha256=ARCHIVE_SHA)
+        for marker in ('pkeyutl -verify', 'trust/release-public-key.pem',
+                       'bundle.payload', 'bundle.signature', 'bundle.public.pem'):
+            self.assertIn(marker, signed)
 
     def test_package_release_writes_flat_payload(self):
         """封裝結果是扁平程式檔、schemas 與 bundle 來源的 version.json。"""
@@ -115,7 +133,7 @@ class ReleaseTests(unittest.TestCase):
             (root / 'schemas' / 'x.schema.json').write_text('{}', encoding='utf-8')
             with patch.object(deployer.version_info, 'git_version',
                               side_effect=lambda *args, **kwargs: clean_version()):
-                release = deployer.package_release(root, NOW)
+                release = deployer.package_release(root, NOW, signing_key=None)
             self.assertEqual(release['name'], '20261203T120000Z-aaaaaaa')
             for code in deployer.CODE_FILES:
                 self.assertTrue((release['payload'] / code).is_file())
@@ -132,9 +150,42 @@ class ReleaseTests(unittest.TestCase):
                              stored['protocol_version'])
             self.assertIn('diagnostics', release['manifest']['worker']['features'])
             deployer.release_manifest.validate_manifest(release['manifest'])
+            self.assertIsNone(release['canonical_path'])
+            self.assertIsNone(release['signature_path'])
+            self.assertIsNone(release['manifest']['signature'])
+
+    @unittest.skipUnless(shutil.which('openssl'), '需要 OpenSSL')
+    def test_package_release_signs_manifest(self):
+        """正式封裝會簽章並立即以公鑰驗證。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'scripts').mkdir()
+            (root / 'schemas').mkdir()
+            for code in deployer.CODE_FILES:
+                (root / 'scripts' / code).write_text('pass\n', encoding='utf-8')
+            (root / 'schemas' / 'x.schema.json').write_text('{}', encoding='utf-8')
+            private = root / 'release.pem'
+            public = root / 'release.pub'
+            deployer.release_manifest.generate_keypair(private, public)
+            with patch.object(deployer.version_info, 'git_version',
+                              side_effect=lambda *args, **kwargs: clean_version()):
+                release = deployer.package_release(
+                    root, NOW, signing_key=private, public_key=public, key_id='test-key')
+            self.assertEqual(release['manifest']['signature']['key_id'], 'test-key')
+            self.assertTrue(release['canonical_path'].is_file())
+            self.assertTrue(release['signature_path'].is_file())
+            deployer.release_manifest.verify_manifest(release['manifest'], public)
+            deployer.release_manifest.validate_manifest(
+                release['manifest'], require_signature=True)
 
 
 class DeployTests(unittest.TestCase):
+    def setUp(self):
+        """部署流程的簽章驗證另由 release_manifest 測試；這裡只驗流程。"""
+        patcher = patch.object(deployer.release_manifest, 'verify_manifest', return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def release(self):
         """測試用的封裝結果。"""
         return sample_release()
@@ -144,6 +195,19 @@ class DeployTests(unittest.TestCase):
         transport = FakeTransport()
         with patch.object(deployer.version_info, 'read_version',
                           return_value={**clean_version(), 'dirty': True}):
+            with self.assertRaises(SystemExit):
+                deployer.deploy('build-arch', transport=transport)
+        self.assertEqual(transport.uploads, [])
+
+    def test_deploy_refuses_unsigned_manifest(self):
+        """沒有簽章的 release 不得進入上傳或安裝流程。"""
+        release = sample_release()
+        release['manifest']['signature'] = None
+        transport = FakeTransport()
+        with (
+            patch.object(deployer.version_info, 'read_version', return_value=clean_version()),
+            patch.object(deployer, 'package_release', return_value=release),
+        ):
             with self.assertRaises(SystemExit):
                 deployer.deploy('build-arch', transport=transport)
         self.assertEqual(transport.uploads, [])
@@ -163,10 +227,12 @@ class DeployTests(unittest.TestCase):
             result = deployer.deploy('build-arch', transport=transport)
         self.assertEqual(result['name'], self.release()['name'])
         self.assertEqual(transport.uploads[0][1], 'openbuildnet-20261203T120000Z-aaaaaaa.tar.gz')
-        self.assertEqual(transport.uploads[1][1],
+        self.assertEqual(transport.uploads[3][1],
                          'openbuildnet-20261203T120000Z-aaaaaaa.manifest.json')
         self.assertIn('releases/20261203T120000Z-aaaaaaa', transport.scripts[1])
         self.assertIn(ARCHIVE_SHA, transport.scripts[1])
+        self.assertIn('pkeyutl -verify', transport.scripts[1])
+        self.assertIn('trust/release-public-key.pem', transport.scripts[1])
 
     def test_deploy_skips_when_release_id_matches(self):
         """worker 已是同一 release 時不重新上傳；--force 才會重裝。"""
@@ -206,7 +272,7 @@ class DeployTests(unittest.TestCase):
         ):
             result = deployer.deploy('build-arch', transport=transport, force=True)
         self.assertFalse(result.get('skipped', False))
-        self.assertEqual(len(transport.uploads), 2)
+        self.assertEqual(len(transport.uploads), 5)
 
     def test_deploy_rolls_back_on_version_mismatch(self):
         """部署後 release 不符時切回上一個 release 並回報。"""
@@ -244,6 +310,12 @@ class FailingTransport(FakeTransport):
 
 
 class DeployFailureTests(unittest.TestCase):
+    def setUp(self):
+        """部署失敗流程同樣不重複驗證簽章密碼學。"""
+        patcher = patch.object(deployer.release_manifest, 'verify_manifest', return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_install_failure_rolls_back_after_previous_marker(self):
         """切換前已印出 previous，安裝失敗時仍會嘗試切回。"""
         transport = FailingTransport('__PREVIOUS__releases/20261203T110000Z-bbbbbbb\n')
@@ -259,6 +331,12 @@ class DeployFailureTests(unittest.TestCase):
 
 
 class BatchDeployTests(unittest.TestCase):
+    def setUp(self):
+        """批次部署測試不重複驗證簽章密碼學。"""
+        patcher = patch.object(deployer.release_manifest, 'verify_manifest', return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_deploy_all_packages_once_and_deploys_each_node(self):
         """批次只封裝一次，逐節點部署並各自驗證。"""
         transports = {
@@ -283,8 +361,8 @@ class BatchDeployTests(unittest.TestCase):
                 ['a', 'b'], transport_factory=lambda peer: transports[peer])
         self.assertEqual(package.call_count, 1)
         self.assertEqual([item['status'] for item in results], ['deployed', 'deployed'])
-        self.assertEqual(len(transports['a'].uploads), 2)
-        self.assertEqual(len(transports['b'].uploads), 2)
+        self.assertEqual(len(transports['a'].uploads), 5)
+        self.assertEqual(len(transports['b'].uploads), 5)
         self.assertEqual(release['manifest']['release_id'], RELEASE_ID)
 
     def test_deploy_all_continues_after_node_failure(self):

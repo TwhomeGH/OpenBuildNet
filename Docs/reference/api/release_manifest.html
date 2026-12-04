@@ -46,6 +46,9 @@
                     <a class="variable" href="#MIN_DASHBOARD">MIN_DASHBOARD</a>
             </li>
             <li>
+                    <a class="variable" href="#SIGNATURE_ALGORITHM">SIGNATURE_ALGORITHM</a>
+            </li>
+            <li>
                     <a class="variable" href="#RELEASE_ID">RELEASE_ID</a>
             </li>
             <li>
@@ -59,6 +62,18 @@
             </li>
             <li>
                     <a class="function" href="#make_release_id">make_release_id</a>
+            </li>
+            <li>
+                    <a class="function" href="#canonical_payload">canonical_payload</a>
+            </li>
+            <li>
+                    <a class="function" href="#generate_keypair">generate_keypair</a>
+            </li>
+            <li>
+                    <a class="function" href="#sign_manifest">sign_manifest</a>
+            </li>
+            <li>
+                    <a class="function" href="#verify_manifest">verify_manifest</a>
             </li>
             <li>
                     <a class="function" href="#build_manifest">build_manifest</a>
@@ -165,6 +180,18 @@ worker 向中央服務拉取，仍沿用同一個 release_id、archive 雜湊與
     
 
                 </section>
+                <section id="SIGNATURE_ALGORITHM">
+                    <div class="attr variable">
+            <span class="name">SIGNATURE_ALGORITHM</span>        =
+<span class="default_value">&#39;ed25519&#39;</span>
+
+        
+    </div>
+    <a class="headerlink" href="#SIGNATURE_ALGORITHM"></a>
+    
+    
+
+                </section>
                 <section id="RELEASE_ID">
                     <div class="attr variable">
             <span class="name">RELEASE_ID</span>        =
@@ -248,6 +275,66 @@ worker 向中央服務拉取，仍沿用同一個 release_id、archive 雜湊與
 
 
                 </section>
+                <section id="canonical_payload">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">canonical_payload</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">manifest</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#canonical_payload"></a>
+    
+            <div class="docstring"><p>回傳簽章用的 canonical JSON；排除 signature 欄位並固定排序。</p>
+</div>
+
+
+                </section>
+                <section id="generate_keypair">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">generate_keypair</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">private_key</span>, </span><span class="param"><span class="n">public_key</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#generate_keypair"></a>
+    
+            <div class="docstring"><p>產生 Ed25519 簽章金鑰；私鑰限制為目前使用者可讀。</p>
+</div>
+
+
+                </section>
+                <section id="sign_manifest">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">sign_manifest</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">manifest</span>, </span><span class="param"><span class="n">private_key</span>, </span><span class="param"><span class="o">*</span>, </span><span class="param"><span class="n">key_id</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#sign_manifest"></a>
+    
+            <div class="docstring"><p>以 Ed25519 私鑰簽 canonical manifest，並寫回 signature 欄位。</p>
+</div>
+
+
+                </section>
+                <section id="verify_manifest">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">verify_manifest</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">manifest</span>, </span><span class="param"><span class="n">public_key</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#verify_manifest"></a>
+    
+            <div class="docstring"><p>以固定的 Ed25519 公鑰驗證 manifest；失敗時拋出 ValueError。</p>
+</div>
+
+
+                </section>
                 <section id="build_manifest">
                     <div class="attr function">
             
@@ -297,7 +384,7 @@ worker 向中央服務拉取，仍沿用同一個 release_id、archive 雜湊與
 <p>Args:
     manifest: 已解析的 manifest 字典。
     now: 測試用的現在時間。
-    require_signature: 是否要求已簽章；目前 SSH 推送不要求。</p>
+    require_signature: 是否要求已簽章；正式部署應設為 True。</p>
 
 <p>Returns:
     原 manifest。</p>

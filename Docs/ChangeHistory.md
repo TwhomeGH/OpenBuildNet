@@ -1,5 +1,24 @@
 # ChangeHistory
 
+## 2026.12.4 Manifest 簽章與信任根
+
+**類型**: 安全 · **檔案**: `scripts/release_manifest.py`、`scripts/deploy_worker.py`、`schemas/release-manifest.schema.json`、`Testing/unit/test_release_manifest.py`、`Testing/unit/test_deploy_worker.py`、`config/release-public-key.pem`、`.gitignore`、`Docs/WindowsArchSSH.md`
+
+### 修改
+
+- manifest 新增 Ed25519 簽章物件：`algorithm`、`key_id` 與 base64 `value`；簽章涵蓋排除 `signature` 後的 canonical manifest。
+- 新增 `generate_keypair`、`sign_manifest`、`verify_manifest`；使用系統 OpenSSL，不新增 Python 加密依賴。
+- 私鑰固定放 `data/release-signing-key.pem`（Git 忽略），公鑰放 `config/release-public-key.pem`（進版控，作為信任根）。
+- 封裝時簽章並以本機公鑰立即驗證，產生 `manifest.canonical.json` 與 `manifest.signature.bin`。
+- 部署拒絕未簽章 manifest；上傳 canonical、簽章與公鑰後，worker 先驗簽再驗 archive，第一次成功後才把公鑰寫入 `trust/release-public-key.pem`。
+- `release-manifest.schema.json` 的 `signature` 由保留欄位改為固定物件格式。
+
+### 驗收
+
+- `pytest Testing`：114 passed、1 skipped、45 subtests。
+- 真實專案金鑰封裝、簽章與本機驗證通過。
+- 實機 worker 部署與 trust 驗簽另次記錄。
+
 ## 2026.12.4 版本比對精度：以 worker 內容雜湊判定
 
 **類型**: 修正 · **檔案**: `scripts/version_info.py`、`scripts/deploy_worker.py`、`scripts/release_manifest.py`、`scripts/openbuildnet_peer.py`、`web/js/format.js`、`web/js/nodes.js`、`Testing/unit/test_version_info.py`、`Testing/unit/test_release_manifest.py`、`Testing/unit/test_deploy_worker.py`、`Docs/WindowsArchSSH.md`

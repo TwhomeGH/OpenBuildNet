@@ -1,5 +1,6 @@
 """封裝、部署與回滾 worker 程式；以 releases/current 符號連結原子切換並驗證版本。"""
 import argparse
+import base64
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -16,6 +17,9 @@ import version_info
 ROOT = Path(__file__).resolve().parents[1]
 REMOTE_BASE = '$HOME/.local/share/openbuildnet'
 CODE_FILES = version_info.WORKER_FILES
+DEFAULT_SIGNING_KEY = ROOT / 'data' / 'release-signing-key.pem'
+DEFAULT_PUBLIC_KEY = ROOT / 'config' / 'release-public-key.pem'
+SIGNING_KEY_ID = 'ed25519-20261204'
 SSH_OPTIONS = ('-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes')
 ALIAS = re.compile(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*')
 
@@ -40,15 +44,19 @@ def local_time(value):
     return f'{local:%Y/%m/%d %H:%M:%S}（本地 UTC{sign}{hours:02d}:{minutes:02d}）'
 
 
-def package_release(root=ROOT, now=None):
-    """建立扁平 release payload（程式檔、schemas、version.json）與壓縮檔。
+def package_release(root=ROOT, now=None, *, signing_key=DEFAULT_SIGNING_KEY,
+                    public_key=DEFAULT_PUBLIC_KEY, key_id=SIGNING_KEY_ID):
+    """建立扁平 release payload（程式檔、schemas、version.json）與簽章 manifest。
 
     Args:
         root: repo 根目錄。
         now: 測試用的固定時間。
+        signing_key: Ed25519 私鑰；None 表示明確產生未簽章包（僅測試／離線檢查）。
+        public_key: 用來立即驗證簽章的 Ed25519 公鑰。
+        key_id: 寫入 manifest signature 的金鑰識別。
 
     Returns:
-        包含 name、bundle、payload、archive 與 version 的字典。"""
+        包含 name、bundle、payload、archive、manifest 與簽章檔案路徑的字典。"""
     version = version_info.read_version(root / 'scripts')
     if not version.get('commit'):
         raise SystemExit('無法從 git 取得版本；請在 git 工作樹內打包。')
@@ -67,11 +75,26 @@ def package_release(root=ROOT, now=None):
     subprocess.run(['tar', '-czf', str(archive), '-C', str(payload), '.'], check=True)
     manifest = release_manifest.build_manifest(
         release_id, stamped, digest, archive, created_at=now)
-    release_manifest.validate_manifest(manifest)
+    canonical_path = signature_path = None
+    if signing_key is not None:
+        signing_key = Path(signing_key)
+        if not signing_key.is_file():
+            raise SystemExit(f'缺少簽章私鑰：{signing_key}；先依文件產生金鑰。')
+        release_manifest.sign_manifest(manifest, signing_key, key_id=key_id)
+        canonical_path = bundle / 'manifest.canonical.json'
+        canonical_path.write_bytes(release_manifest.canonical_payload(manifest))
+        signature_path = bundle / 'manifest.signature.bin'
+        signature_path.write_bytes(base64.b64decode(manifest['signature']['value']))
+        release_manifest.verify_manifest(manifest, public_key)
+        release_manifest.validate_manifest(manifest, require_signature=True)
+    else:
+        release_manifest.validate_manifest(manifest)
     manifest_path = bundle / 'manifest.json'
     release_manifest.write_manifest(manifest_path, manifest)
     return {'name': name, 'bundle': bundle, 'payload': payload,
             'archive': archive, 'manifest_path': manifest_path,
+            'canonical_path': canonical_path, 'signature_path': signature_path,
+            'public_key_path': Path(public_key) if signing_key is not None else None,
             'manifest': manifest, 'version': stamped}
 
 
@@ -118,13 +141,17 @@ class SshTransport:
 
 
 def install_script(name, remote_archive, *, remote_manifest=None,
+                   remote_canonical=None, remote_signature=None, remote_public_key=None,
                    release_id=None, archive_sha256=None):
-    """產生首次或後續安裝的遠端腳本：驗證包體、遷移舊檔、切換並重啟。
+    """產生首次或後續安裝的遠端腳本：驗證簽章與包體、遷移舊檔、切換並重啟。
 
     Args:
         name: release 名稱。
         remote_archive: 已上傳到遠端家目錄的壓縮檔名稱。
         remote_manifest: 已上傳的 manifest 名稱；提供時會複製到 release 目錄。
+        remote_canonical: 已上傳的 canonical manifest 名稱。
+        remote_signature: 已上傳的原始 Ed25519 簽章名稱。
+        remote_public_key: 首次安裝要放進 trust 目錄的公鑰名稱。
         release_id: 預期的 release_id；提供時核對 version.json。
         archive_sha256: 預期的壓縮檔 SHA-256；提供時先驗證。"""
     files = ' '.join(shlex.quote(code) for code in CODE_FILES)
@@ -132,6 +159,17 @@ def install_script(name, remote_archive, *, remote_manifest=None,
     if archive_sha256:
         checks += (f'''actual=$(sha256sum "$HOME/{remote_archive}" | awk '{{print $1}}')
 test "$actual" = {shlex.quote(archive_sha256)}
+''')
+    verify = ''
+    if remote_canonical or remote_signature:
+        if not (remote_canonical and remote_signature and remote_public_key):
+            raise ValueError('簽章驗證需要 canonical、signature 與 public key')
+        verify = (f'''trust="$base/trust/release-public-key.pem"
+if [ -f "$trust" ]; then key="$trust"; else key="$HOME/{shlex.quote(remote_public_key)}"; fi
+command -v openssl >/dev/null
+openssl pkeyutl -verify -pubin -inkey "$key" -rawin -in "$HOME/{shlex.quote(remote_canonical)}" -sigfile "$HOME/{shlex.quote(remote_signature)}"
+mkdir -p "$base/trust"
+if [ ! -f "$trust" ]; then cp "$key" "$trust"; fi
 ''')
     identity = ''
     if release_id:
@@ -149,7 +187,7 @@ release="$base/releases/{name}"
 case "$release" in "$base"/releases/*) ;; *) echo "unsafe release path" >&2; exit 1 ;; esac
 py="$base/contracts-venv/bin/python"
 [ -x "$py" ] || py=python
-{checks}mkdir -p "$base/releases"
+{checks}{verify}mkdir -p "$base/releases"
 rm -rf "$release"
 mkdir -p "$release"
 tar -xzf "$HOME/{remote_archive}" -C "$release"
@@ -257,6 +295,13 @@ def deploy_release(peer, release, *, transport=None, force=False):
     release_id = manifest['release_id']
     remote_archive = f'openbuildnet-{release["name"]}.tar.gz'
     remote_manifest = f'openbuildnet-{release["name"]}.manifest.json'
+    remote_canonical = f'openbuildnet-{release["name"]}.manifest.payload'
+    remote_signature = f'openbuildnet-{release["name"]}.manifest.signature'
+    remote_public_key = f'openbuildnet-{release["name"]}.public-key.pem'
+    if (not manifest.get('signature') or not release.get('canonical_path')
+            or not release.get('signature_path') or not release.get('public_key_path')):
+        raise SystemExit('release 缺少簽章檔，拒絕部署；請用 package_release 簽章。')
+    release_manifest.verify_manifest(manifest, release['public_key_path'])
     if not force:
         try:
             current = capabilities(transport).get('worker_version') or {}
@@ -265,10 +310,15 @@ def deploy_release(peer, release, *, transport=None, force=False):
         if release_manifest.is_same_release(current, manifest):
             return {**release, 'skipped': True, 'current': current}
     transport.upload(release['archive'], remote_archive)
+    transport.upload(release['canonical_path'], remote_canonical)
+    transport.upload(release['signature_path'], remote_signature)
     transport.upload(release['manifest_path'], remote_manifest)
+    transport.upload(release['public_key_path'], remote_public_key)
     try:
         output = transport.script(install_script(
             release['name'], remote_archive, remote_manifest=remote_manifest,
+            remote_canonical=remote_canonical, remote_signature=remote_signature,
+            remote_public_key=remote_public_key,
             release_id=release_id, archive_sha256=manifest['archive']['sha256']))
     except RemoteScriptError as error:
         previous = _release_id(_marker(error.output, '__PREVIOUS__'))
@@ -280,7 +330,9 @@ def deploy_release(peer, release, *, transport=None, force=False):
         raise SystemExit(f'安裝腳本失敗：{error}；已嘗試回滾到 {previous or "無"}。')
     previous = _release_id(_marker(output, '__PREVIOUS__'))
     monitor = _marker(output, '__MONITOR__')
-    transport.script(f'rm -f "$HOME/{remote_archive}" "$HOME/{remote_manifest}"')
+    transport.script(
+        f'rm -f "$HOME/{remote_archive}" "$HOME/{remote_manifest}" '
+        f'"$HOME/{remote_canonical}" "$HOME/{remote_signature}" "$HOME/{remote_public_key}"')
     if monitor == 'failed':
         print('警告：monitor 服務重啟失敗，請手動重啟 openbuildnet-monitor.service。',
               file=sys.stderr)

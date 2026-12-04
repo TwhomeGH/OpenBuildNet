@@ -4,11 +4,14 @@ manifest 是版本包的契約，與傳輸方式分開：目前由 SSH 推送使
 worker 向中央服務拉取，仍沿用同一個 release_id、archive 雜湊與協定欄位。
 """
 from datetime import datetime, timezone
+import base64
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import tempfile
 
 from jsonschema import ValidationError
@@ -20,6 +23,7 @@ SCHEMA_PATH = ROOT / 'schemas' / 'release-manifest.schema.json'
 SCHEMA_VERSION = 1
 MIN_BOOTSTRAP = 1
 MIN_DASHBOARD = 1
+SIGNATURE_ALGORITHM = 'ed25519'
 RELEASE_ID = re.compile(r'^[0-9a-f]{12}-[0-9a-f]{12}$')
 COMMIT = re.compile(r'^[0-9a-f]{40}$')
 DIGEST = re.compile(r'^[0-9a-f]{64}$')
@@ -64,6 +68,90 @@ def make_release_id(commit, digest):
     if not DIGEST.fullmatch(digest):
         raise ValueError('content digest 必須是 64 字元十六進位')
     return f'{commit[:12]}-{digest[:12]}'
+
+
+def canonical_payload(manifest):
+    """回傳簽章用的 canonical JSON；排除 signature 欄位並固定排序。"""
+    unsigned = dict(manifest)
+    unsigned.pop('signature', None)
+    return json.dumps(unsigned, ensure_ascii=False, sort_keys=True,
+                      separators=(',', ':')).encode('utf-8')
+
+
+def _openssl(arguments, *, check=True):
+    """執行 OpenSSL；找不到程式或失敗時轉成可讀的 ValueError。"""
+    executable = shutil.which('openssl')
+    if not executable:
+        raise ValueError('找不到 openssl；簽章與驗證需要 OpenSSL')
+    result = subprocess.run([executable, *arguments], capture_output=True, text=True)
+    if check and result.returncode:
+        detail = (result.stderr or result.stdout or '').strip()
+        raise ValueError(f'openssl 失敗：{detail or result.returncode}')
+    return result
+
+
+def generate_keypair(private_key, public_key):
+    """產生 Ed25519 簽章金鑰；私鑰限制為目前使用者可讀。"""
+    private_key = Path(private_key)
+    public_key = Path(public_key)
+    private_key.parent.mkdir(parents=True, exist_ok=True)
+    public_key.parent.mkdir(parents=True, exist_ok=True)
+    _openssl(['genpkey', '-algorithm', 'ed25519', '-out', str(private_key)])
+    _openssl(['pkey', '-in', str(private_key), '-pubout', '-out', str(public_key)])
+    try:
+        private_key.chmod(0o600)
+    except OSError:
+        pass
+    return public_key
+
+
+def sign_manifest(manifest, private_key, *, key_id):
+    """以 Ed25519 私鑰簽 canonical manifest，並寫回 signature 欄位。"""
+    private_key = Path(private_key)
+    if not key_id:
+        raise ValueError('簽章需要 key_id')
+    if not private_key.is_file():
+        raise OSError(f'找不到簽章私鑰：{private_key}')
+    with tempfile.TemporaryDirectory() as temporary:
+        directory = Path(temporary)
+        payload = directory / 'manifest.payload'
+        signature = directory / 'manifest.signature'
+        payload.write_bytes(canonical_payload(manifest))
+        _openssl(['pkeyutl', '-sign', '-inkey', str(private_key), '-rawin',
+                  '-in', str(payload), '-out', str(signature)])
+        value = base64.b64encode(signature.read_bytes()).decode('ascii')
+    manifest['signature'] = {'algorithm': SIGNATURE_ALGORITHM,
+                             'key_id': key_id, 'value': value}
+    return manifest
+
+
+def verify_manifest(manifest, public_key):
+    """以固定的 Ed25519 公鑰驗證 manifest；失敗時拋出 ValueError。"""
+    signature = manifest.get('signature')
+    if not isinstance(signature, dict) or signature.get('algorithm') != SIGNATURE_ALGORITHM:
+        raise ValueError('manifest 缺少 Ed25519 簽章')
+    try:
+        raw = base64.b64decode(str(signature.get('value') or ''), validate=True)
+    except Exception as error:
+        raise ValueError('manifest 簽章不是有效 base64') from error
+    if len(raw) != 64:
+        raise ValueError('manifest 簽章長度不符 Ed25519')
+    public_key = Path(public_key)
+    if not public_key.is_file():
+        raise OSError(f'找不到簽章公鑰：{public_key}')
+    with tempfile.TemporaryDirectory() as temporary:
+        directory = Path(temporary)
+        payload = directory / 'manifest.payload'
+        signature_path = directory / 'manifest.signature'
+        payload.write_bytes(canonical_payload(manifest))
+        signature_path.write_bytes(raw)
+        result = _openssl(['pkeyutl', '-verify', '-pubin', '-inkey', str(public_key),
+                           '-rawin', '-in', str(payload), '-sigfile', str(signature_path)],
+                          check=False)
+        if result.returncode:
+            detail = (result.stderr or result.stdout or '').strip()
+            raise ValueError(f'manifest 簽章驗證失敗：{detail or result.returncode}')
+    return manifest
 
 
 def _stamp(value):
@@ -155,7 +243,7 @@ def validate_manifest(manifest, *, now=None, require_signature=False):
     Args:
         manifest: 已解析的 manifest 字典。
         now: 測試用的現在時間。
-        require_signature: 是否要求已簽章；目前 SSH 推送不要求。
+        require_signature: 是否要求已簽章；正式部署應設為 True。
 
     Returns:
         原 manifest。
@@ -185,6 +273,12 @@ def validate_manifest(manifest, *, now=None, require_signature=False):
             raise ValueError(f"release {manifest['release_id']} 已過期")
     if require_signature and not manifest.get('signature'):
         raise ValueError('manifest 尚未簽章')
+    signature = manifest.get('signature')
+    if signature is not None:
+        if not isinstance(signature, dict) or signature.get('algorithm') != SIGNATURE_ALGORITHM:
+            raise ValueError('manifest 簽章格式不支援')
+        if not signature.get('key_id') or not signature.get('value'):
+            raise ValueError('manifest 簽章缺少 key_id 或 value')
     return manifest
 
 
