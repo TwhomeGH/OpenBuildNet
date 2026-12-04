@@ -1,5 +1,22 @@
 # ChangeHistory
 
+## 2026.12.4 固定前端 TypeDoc 版本與移除來源連結
+
+**類型**: 修正 · **檔案**: `typedoc.json`、`scripts/render_web_reference.mjs`、`Docs/reference/README.md`、`Docs/reference/web/**`、`Docs/ChangeHistory.md`
+
+### 修改
+
+- 發現工作目錄的 `package.json`／`package-lock.json` 被改成 TypeDoc `^0.23.25`；`npm install` 因此安裝 0.23.25，而腳本使用 0.28 的 `Application.bootstrapWithPlugins`，造成 TypeError。已還原提交中的 0.28.20 並以 `npm ci` 重新安裝。
+- 前端參考生成腳本加入版本守衛：TypeDoc 不是 0.28.20 或缺少 API 時，直接提示執行 `npm ci`，不再只拋出 `bootstrapWithPlugins is not a function`。
+- TypeDoc 設定 `disableSources: true`；預設會把目前 HEAD 的 GitHub blob 連結寫進每個頁面，導致每次提交後生成文件漂移。移除後文件與 commit 無關。
+- 文件說明改為 `npm ci`，避免安裝到舊版。
+
+### 驗收
+
+- `npm ci` 後 TypeDoc 0.28.20；`node scripts/render_web_reference.mjs` 可正常生成。
+- `node scripts/render_web_reference.mjs --check` 一致，頁面不再包含 `Defined in` 或 GitHub blob commit 連結。
+- `pytest Testing`：全套測試通過。
+
 ## 2026.12.4 前端模組參考：JSDoc + TypeDoc
 
 **類型**: 文件 · **檔案**: `web/js/*.js`、`web/js/types.d.ts`、`typedoc.json`、`jsconfig.json`、`package.json`、`package-lock.json`、`scripts/render_web_reference.mjs`、`Docs/reference/web/**`、`Testing/unit/test_web_reference_docs.py`、`.vscode/tasks.json`、`.gitattributes`、`Docs/reference/README.md`、`Docs/development/web-maintainability.md`、`TODO.md`

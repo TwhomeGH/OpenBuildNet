@@ -20,12 +20,12 @@ python scripts/render_reference_docs.py
 ## 重新生成前端模組參考
 
 ```powershell
-npm install
+npm ci
 npm run docs:web
 npm run docs:web:check
 ```
 
-TypeDoc 版本固定在根目錄 `package.json`；`node_modules` 不進 Git。`Testing/unit/test_web_reference_docs.py` 會在已安裝 TypeDoc 時執行 `docs:web:check`，未重新生成時失敗；尚未 `npm install` 的環境會跳過這項檢查。修改 `web/js` 的 JSDoc、匯出或 `types.d.ts` 後必須重新生成並一併提交。VS Code 可執行 **OpenBuildNet: Build Web reference**。
+TypeDoc 版本固定在根目錄 `package.json`；`node_modules` 不進 Git。請用 `npm ci` 依 `package-lock.json` 安裝，避免抓到舊版 TypeDoc。`Testing/unit/test_web_reference_docs.py` 會在已安裝 TypeDoc 時執行 `docs:web:check`，未重新生成時失敗；尚未 `npm ci` 的環境會跳過這項檢查。修改 `web/js` 的 JSDoc、匯出或 `types.d.ts` 後必須重新生成並一併提交。VS Code 可執行 **OpenBuildNet: Build Web reference**。
 
 ## 分工原則
 

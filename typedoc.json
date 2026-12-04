@@ -9,6 +9,7 @@
   "categorizeByGroup": true,
   "cleanOutputDir": true,
   "hideGenerator": true,
+  "disableSources": true,
   "githubPages": false,
   "skipErrorChecking": true
 }

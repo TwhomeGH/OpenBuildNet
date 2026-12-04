@@ -14,6 +14,22 @@ import { Application } from 'typedoc';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(ROOT);
+const EXPECTED_TYPEDOC = '0.28.20';
+let typedocVersion = '';
+try {
+  typedocVersion = JSON.parse(fs.readFileSync(
+    path.join(ROOT, 'node_modules', 'typedoc', 'package.json'), 'utf8')).version;
+} catch {
+  throw new Error('找不到 typedoc；請先執行 npm ci');
+}
+if (typedocVersion !== EXPECTED_TYPEDOC) {
+  throw new Error(
+    `TypeDoc ${typedocVersion} 與 package.json 固定的 ${EXPECTED_TYPEDOC} 不符；請執行 npm ci`,
+  );
+}
+if (typeof Application.bootstrapWithPlugins !== 'function') {
+  throw new Error(`TypeDoc ${typedocVersion} 不支援 bootstrapWithPlugins；請執行 npm ci`);
+}
 const config = JSON.parse(fs.readFileSync('typedoc.json', 'utf8'));
 const output = path.resolve(ROOT, config.out);
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'obn-typedoc-'));
