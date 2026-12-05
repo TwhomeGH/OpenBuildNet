@@ -152,6 +152,15 @@ python -B scripts/dashboard.py --port 18620 --host 0.0.0.0
 
 面板的「重新產生 token」會原子替換 `data/dashboard-token`，舊 cookie 立即失效，其他裝置需用新網址重開；寫檔失敗時保留舊 token。只有 dashboard 自己管理的檔案 token 能從頁面輪替；以 `--token` 或 `OPENBUILDNET_DASHBOARD_TOKEN` 提供時不顯示按鈕，需改設定後重啟。terminal 先前印出的網址在輪替後會過期，以頁面顯示的為準。
 
+CLI 等價操作（在主機 loopback 執行，不需要先取得舊 token；輸出含新 token，不要貼到公開訊息）：
+
+```powershell
+Invoke-RestMethod -Method Post http://127.0.0.1:18620/api/token/rotate |
+  Select-Object -ExpandProperty url
+```
+
+這會走同一個原子輪替端點，舊 cookie 立即失效。若回 409，代表 token 由 `--token`／環境變數管理，需換設定後重啟。直接刪除 `data/dashboard-token` **不會**立即讓執行中的服務換 token；要等重啟後才重新產生。
+
 沒有裝置清單或配對流程；首次連線本質上仍是把單一共用密鑰交給平板，輪替就是讓舊密鑰失效。Windows 防火牆需允許該連接埠的私人網路 inbound，例如以系統管理員執行：
 
 ```powershell

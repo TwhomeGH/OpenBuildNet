@@ -16,6 +16,7 @@
 - `/api/status` 等 API 未授權仍回 401；前端 `api.js` 遇到 401 會導向 `/login`。
 - LAN 存取面板增加 `/login` 提示，讓 cookie 遺失時知道從哪裡重新解鎖。
 - 解鎖頁只使用 inline CSS，CSP 不載入外部資源；登入 POST 保留 Host／Origin 檢查，僅 `/login` 接受瀏覽器在錯誤文件上的 `Origin: null`。
+- 文件補上 CLI 等價輪替方式：主機 loopback 呼叫 `POST /api/token/rotate`；直接刪除 token 檔不會立即讓執行中的服務換 token。
 
 ### 驗收
 
