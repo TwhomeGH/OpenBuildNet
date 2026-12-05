@@ -49,6 +49,8 @@
     - [解鎖頁](runs/20261205T234104Z-lan-login/login.png)
     - [登入後首頁](runs/20261205T234104Z-lan-login/home.png)
     - [手機解鎖頁](runs/20261205T234126Z-lan-login-mobile/login.png)
+  - [安全事件與最近登入](runs/20261205T235512Z-lan-login-audit/recent-logins.png)
+    - [手機登入與最近登入](runs/20261205T235410Z-lan-login-audit-mobile/recent-logins.png)
   - [版本比對精度與內容雜湊驗收](runs/20261204T045021Z-version-content/README.md)
     - [部署前狀態](runs/20261204T045021Z-version-content/status_before.txt)
     - [部署後狀態](runs/20261204T045021Z-version-content/status_after.txt)
@@ -82,6 +84,8 @@
 `Testing/integration/Test-SingleNodeDocker.ps1` 預設把 `input.txt`、`build.log`、`result.txt` 寫到 `data/runs/<UTC>-single-node-<案例>-<id>/`；統一測試入口以 `-OutputRoot` 指向暫存目錄，結束後清除，不留在系統暫存。
 `scripts/Send-ArchDevelopmentSnapshot.ps1` 每次上傳保留 `data/runs/<UTC>-worker-bundle/`，內含 `payload/`、`payload/version.json` 與上傳用的壓縮檔，供部署後比對版本及日後回滾。
 `data/dashboard-token` 是 LAN 存取的共享密鑰，首次以非 loopback 位址啟動 dashboard 時自動產生，由 Git 忽略；刪除後下次啟動會換新。也可在 loopback 的「設備監控 → LAN 存取」面板重新產生，舊 cookie 立即失效。token 檔在重啟間保留；平板 cookie 保留 365 天，cookie 遺失時可開 `/login` 重新輸入 token。
+
+`data/logs/dashboard-audit-<port>.ndjson` 是 dashboard 的安全事件紀錄，由 Git 忽略；各 dashboard 實例依連接埠分開。只記登入成功／失敗、未授權 API、Host／Origin 拒絕與 token 輪替；不記 token、cookie、query string 或 request body。單檔 1 MiB，保留 `.1` 到 `.5` 五份備份。
 目錄名與 manifest 時間是 UTC（`Z`／`+00:00`）；dashboard 與 CLI 顯示本地時間並標出 UTC 偏移。Windows 檔案總管的修改時間是本地時間，與目錄名可能相差一天；排序與追溯以 UTC 名稱和 manifest 為準。
 qa.frame 可用 `--output` 指定新目錄；qa.sequence 與 clip 保留可選的最後一個輸出目錄參數。
 明確指定的驗收目錄必須不存在，不會清空或覆寫舊批次。

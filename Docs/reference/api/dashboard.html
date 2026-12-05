@@ -46,6 +46,45 @@
                     <a class="variable" href="#TOKEN_MAX_AGE">TOKEN_MAX_AGE</a>
             </li>
             <li>
+                    <a class="variable" href="#AUDIT_LOG">AUDIT_LOG</a>
+            </li>
+            <li>
+                    <a class="variable" href="#AUDIT_MAX_BYTES">AUDIT_MAX_BYTES</a>
+            </li>
+            <li>
+                    <a class="variable" href="#AUDIT_BACKUPS">AUDIT_BACKUPS</a>
+            </li>
+            <li>
+                    <a class="function" href="#audit_log_path">audit_log_path</a>
+            </li>
+            <li>
+                    <a class="class" href="#AuditLog">AuditLog</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="function" href="#AuditLog.__init__">AuditLog</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#AuditLog.path">path</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#AuditLog.max_bytes">max_bytes</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#AuditLog.backups">backups</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#AuditLog.lock">lock</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#AuditLog.record">record</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#AuditLog.recent_logins">recent_logins</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
                     <a class="function" href="#token_cookie">token_cookie</a>
             </li>
             <li>
@@ -83,6 +122,21 @@
                         </li>
                         <li>
                                 <a class="variable" href="#PeerStatus.data">data</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
+                    <a class="class" href="#RecentLogin">RecentLogin</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="variable" href="#RecentLogin.ts">ts</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#RecentLogin.outcome">outcome</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#RecentLogin.source_ip">source_ip</a>
                         </li>
                 </ul>
 
@@ -131,6 +185,9 @@
                         </li>
                         <li>
                                 <a class="variable" href="#ServerInfo.token_managed">token_managed</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#ServerInfo.recent_logins">recent_logins</a>
                         </li>
                 </ul>
 
@@ -255,6 +312,9 @@
                         <li>
                                 <a class="variable" href="#DashboardServer.trust_loopback">trust_loopback</a>
                         </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.audit">audit</a>
+                        </li>
                 </ul>
 
             </li>
@@ -269,6 +329,9 @@
                         </li>
                         <li>
                                 <a class="function" href="#DashboardHandler.token_from_request">token_from_request</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#DashboardHandler.audit_event">audit_event</a>
                         </li>
                         <li>
                                 <a class="function" href="#DashboardHandler.authorized">authorized</a>
@@ -391,6 +454,182 @@ dashboard    </h1>
 </div>
 
 
+                </section>
+                <section id="AUDIT_LOG">
+                    <div class="attr variable">
+            <span class="name">AUDIT_LOG</span>        =
+<span class="default_value">Path(&#39;<repo>/data/logs/dashboard-audit.ndjson&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#AUDIT_LOG"></a>
+    
+            <div class="docstring"><p>預設安全事件 JSONL；正式 dashboard 使用帶 port 的檔名，避免測試實例污染。</p>
+</div>
+
+
+                </section>
+                <section id="AUDIT_MAX_BYTES">
+                    <div class="attr variable">
+            <span class="name">AUDIT_MAX_BYTES</span>        =
+<span class="default_value">1048576</span>
+
+        
+    </div>
+    <a class="headerlink" href="#AUDIT_MAX_BYTES"></a>
+    
+            <div class="docstring"><p>單一 audit 檔上限 1 MiB。</p>
+</div>
+
+
+                </section>
+                <section id="AUDIT_BACKUPS">
+                    <div class="attr variable">
+            <span class="name">AUDIT_BACKUPS</span>        =
+<span class="default_value">5</span>
+
+        
+    </div>
+    <a class="headerlink" href="#AUDIT_BACKUPS"></a>
+    
+            <div class="docstring"><p>最多保留 5 份輪替備份，總量約 6 MiB。</p>
+</div>
+
+
+                </section>
+                <section id="audit_log_path">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">audit_log_path</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">port</span><span class="p">:</span> <span class="nb">int</span></span><span class="return-annotation">) -> <span class="n">pathlib</span><span class="o">.</span><span class="n">_local</span><span class="o">.</span><span class="n">Path</span>:</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#audit_log_path"></a>
+    
+            <div class="docstring"><p>回傳指定 dashboard 連接埠的安全事件檔，讓多實例各自保留紀錄。</p>
+</div>
+
+
+                </section>
+                <section id="AuditLog">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">AuditLog</span>:
+
+        
+    </div>
+    <a class="headerlink" href="#AuditLog"></a>
+    
+            <div class="docstring"><p>安全事件 JSONL 日誌，支援大小輪替與最近登入查詢。</p>
+
+<p>只記錄結構化欄位；呼叫端不得傳入 token、cookie、query string 或 request
+body。寫入失敗不影響請求，只印到 stderr。</p>
+</div>
+
+
+                            <div id="AuditLog.__init__" class="classattr">
+                                <div class="attr function">
+            
+        <span class="name">AuditLog</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">path</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/data/logs/dashboard-audit.ndjson'</span><span class="p">)</span>,</span><span class="param">	<span class="n">max_bytes</span><span class="o">=</span><span class="mi">1048576</span>,</span><span class="param">	<span class="n">backups</span><span class="o">=</span><span class="mi">5</span></span>)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#AuditLog.__init__"></a>
+    
+            <div class="docstring"><p>建立日誌；檔案在第一次事件時才建立。</p>
+
+<p>Args:
+    path: 目前日誌檔位置。
+    max_bytes: 超過此大小就輪替。
+    backups: 保留的輪替檔數量。</p>
+</div>
+
+
+                            </div>
+                            <div id="AuditLog.path" class="classattr">
+                                <div class="attr variable">
+            <span class="name">path</span>
+
+        
+    </div>
+    <a class="headerlink" href="#AuditLog.path"></a>
+    
+    
+
+                            </div>
+                            <div id="AuditLog.max_bytes" class="classattr">
+                                <div class="attr variable">
+            <span class="name">max_bytes</span>
+
+        
+    </div>
+    <a class="headerlink" href="#AuditLog.max_bytes"></a>
+    
+    
+
+                            </div>
+                            <div id="AuditLog.backups" class="classattr">
+                                <div class="attr variable">
+            <span class="name">backups</span>
+
+        
+    </div>
+    <a class="headerlink" href="#AuditLog.backups"></a>
+    
+    
+
+                            </div>
+                            <div id="AuditLog.lock" class="classattr">
+                                <div class="attr variable">
+            <span class="name">lock</span>
+
+        
+    </div>
+    <a class="headerlink" href="#AuditLog.lock"></a>
+    
+    
+
+                            </div>
+                            <div id="AuditLog.record" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">record</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">event</span>, </span><span class="param"><span class="n">outcome</span>, </span><span class="param"><span class="n">source_ip</span>, </span><span class="param"><span class="n">path</span><span class="o">=</span><span class="s1">''</span>, </span><span class="param"><span class="n">detail</span><span class="o">=</span><span class="s1">''</span>, </span><span class="param"><span class="n">user_agent</span><span class="o">=</span><span class="s1">''</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#AuditLog.record"></a>
+    
+            <div class="docstring"><p>追加一筆安全事件；失敗時只回報 stderr，不影響目前請求。</p>
+
+<p>Args:
+    event: login、unauthorized、host_rejected 或 token_rotate。
+    outcome: success 或 failure。
+    source_ip: 直接 TCP client address。
+    path: 不含 query 的路徑。
+    detail: 固定的短原因，不可放 token 或請求內容。
+    user_agent: 瀏覽器 User-Agent，會截斷至 160 字元。</p>
+</div>
+
+
+                            </div>
+                            <div id="AuditLog.recent_logins" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">recent_logins</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">limit</span><span class="o">=</span><span class="mi">5</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#AuditLog.recent_logins"></a>
+    
+            <div class="docstring"><p>回傳最近幾筆登入事件，從目前檔與輪替備份由新到舊讀取。</p>
+</div>
+
+
+                            </div>
                 </section>
                 <section id="token_cookie">
                     <div class="attr function">
@@ -570,6 +809,60 @@ dashboard    </h1>
     <a class="headerlink" href="#PeerStatus.data"></a>
     
             <div class="docstring"><p>worker 診斷回覆原文；失敗時保留最後有效內容。</p>
+</div>
+
+
+                            </div>
+                </section>
+                <section id="RecentLogin">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">RecentLogin</span><wbr>(<span class="base">typing.TypedDict</span>):
+
+        
+    </div>
+    <a class="headerlink" href="#RecentLogin"></a>
+    
+            <div class="docstring"><p>最近登入事件；只提供給 loopback 頁面。</p>
+</div>
+
+
+                            <div id="RecentLogin.ts" class="classattr">
+                                <div class="attr variable">
+            <span class="name">ts</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RecentLogin.ts"></a>
+    
+            <div class="docstring"><p>事件時間（UTC ISO 8601）。</p>
+</div>
+
+
+                            </div>
+                            <div id="RecentLogin.outcome" class="classattr">
+                                <div class="attr variable">
+            <span class="name">outcome</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RecentLogin.outcome"></a>
+    
+            <div class="docstring"><p>success 或 failure。</p>
+</div>
+
+
+                            </div>
+                            <div id="RecentLogin.source_ip" class="classattr">
+                                <div class="attr variable">
+            <span class="name">source_ip</span><span class="annotation">: str</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RecentLogin.source_ip"></a>
+    
+            <div class="docstring"><p>直接連線來源位址。</p>
 </div>
 
 
@@ -767,6 +1060,19 @@ dashboard    </h1>
     <a class="headerlink" href="#ServerInfo.token_managed"></a>
     
             <div class="docstring"><p>token 是否由 dashboard 的檔案管理；True 時頁面可重新產生。</p>
+</div>
+
+
+                            </div>
+                            <div id="ServerInfo.recent_logins" class="classattr">
+                                <div class="attr variable">
+            <span class="name">recent_logins</span><span class="annotation">: list[<a href="#RecentLogin">RecentLogin</a>] | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ServerInfo.recent_logins"></a>
+    
+            <div class="docstring"><p>最近 5 次登入（成功與失敗）；只回給 loopback，LAN 來源為 None。</p>
 </div>
 
 
@@ -1305,6 +1611,18 @@ GET /api/status 看到取樣中，而不是被當成失敗。</p>
     
 
                             </div>
+                            <div id="DashboardServer.audit" class="classattr">
+                                <div class="attr variable">
+            <span class="name">audit</span><span class="annotation">: <a href="#AuditLog">AuditLog</a> | None</span>        =
+<span class="default_value">None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.audit"></a>
+    
+    
+
+                            </div>
                 </section>
                 <section id="DashboardHandler">
                     <div class="attr class">
@@ -1357,6 +1675,21 @@ GET /api/status 看到取樣中，而不是被當成失敗。</p>
     <a class="headerlink" href="#DashboardHandler.token_from_request"></a>
     
             <div class="docstring"><p>依序從 Authorization、cookie、query 取出 token。</p>
+</div>
+
+
+                            </div>
+                            <div id="DashboardHandler.audit_event" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">audit_event</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">event</span>, </span><span class="param"><span class="n">outcome</span>, </span><span class="param"><span class="n">path</span><span class="o">=</span><span class="s1">''</span>, </span><span class="param"><span class="n">detail</span><span class="o">=</span><span class="s1">''</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardHandler.audit_event"></a>
+    
+            <div class="docstring"><p>寫入安全事件；未設定 audit 時不做事，不影響請求。</p>
 </div>
 
 

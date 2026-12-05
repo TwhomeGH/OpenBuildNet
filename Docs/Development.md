@@ -161,6 +161,8 @@ Invoke-RestMethod -Method Post http://127.0.0.1:18620/api/token/rotate |
 
 這會走同一個原子輪替端點，舊 cookie 立即失效。若回 409，代表 token 由 `--token`／環境變數管理，需換設定後重啟。直接刪除 `data/dashboard-token` **不會**立即讓執行中的服務換 token；要等重啟後才重新產生。
 
+安全事件寫入 `data/logs/dashboard-audit-<port>.ndjson`（Git 忽略；各 dashboard 實例分開），只記登入成功／失敗、未授權 API、Host／Origin 拒絕與 token 輪替；欄位包含 UTC 時間、事件、結果、來源 IP 與截斷的 User-Agent。**不記錄 token、cookie、Authorization、query string 或 request body。** 單檔 1 MiB，依序輪替為 `.1` 到 `.5`，總量約 6 MiB。設備監控的 LAN 存取面板會顯示最近 5 次登入；這份清單只回傳給 loopback，LAN 裝置的 `/api/status` 不會取得其他裝置的來源 IP。
+
 沒有裝置清單或配對流程；首次連線本質上仍是把單一共用密鑰交給平板，輪替就是讓舊密鑰失效。Windows 防火牆需允許該連接埠的私人網路 inbound，例如以系統管理員執行：
 
 ```powershell

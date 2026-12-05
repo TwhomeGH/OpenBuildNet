@@ -44,6 +44,120 @@ TOKEN_COOKIE = 'obn_token'
 TOKEN_MAX_AGE = 60 * 60 * 24 * 365
 """cookie 保留一年；瀏覽器重啟不應讓平板失去存取。"""
 
+AUDIT_LOG = ROOT / 'data' / 'logs' / 'dashboard-audit.ndjson'
+"""預設安全事件 JSONL；正式 dashboard 使用帶 port 的檔名，避免測試實例污染。"""
+
+AUDIT_MAX_BYTES = 1_048_576
+"""單一 audit 檔上限 1 MiB。"""
+
+AUDIT_BACKUPS = 5
+"""最多保留 5 份輪替備份，總量約 6 MiB。"""
+
+
+def audit_log_path(port: int) -> Path:
+    """回傳指定 dashboard 連接埠的安全事件檔，讓多實例各自保留紀錄。"""
+    return ROOT / 'data' / 'logs' / f'dashboard-audit-{port}.ndjson'
+
+
+
+class AuditLog:
+    """安全事件 JSONL 日誌，支援大小輪替與最近登入查詢。
+
+    只記錄結構化欄位；呼叫端不得傳入 token、cookie、query string 或 request
+    body。寫入失敗不影響請求，只印到 stderr。
+    """
+
+    def __init__(self, path=AUDIT_LOG, max_bytes=AUDIT_MAX_BYTES, backups=AUDIT_BACKUPS):
+        """建立日誌；檔案在第一次事件時才建立。
+
+        Args:
+            path: 目前日誌檔位置。
+            max_bytes: 超過此大小就輪替。
+            backups: 保留的輪替檔數量。
+        """
+        self.path = Path(path)
+        self.max_bytes = max_bytes
+        self.backups = backups
+        self.lock = threading.Lock()
+
+    def _rotate_locked(self):
+        """在鎖內輪替：移除最舊檔、依序搬移、目前檔改成 .1。"""
+        oldest = self.path.with_name(f'{self.path.name}.{self.backups}')
+        if oldest.exists():
+            oldest.unlink()
+        for index in range(self.backups - 1, 0, -1):
+            source = self.path.with_name(f'{self.path.name}.{index}')
+            target = self.path.with_name(f'{self.path.name}.{index + 1}')
+            if source.exists():
+                os.replace(source, target)
+        if self.path.exists():
+            os.replace(self.path, self.path.with_name(f'{self.path.name}.1'))
+
+    def record(self, event, outcome, source_ip, path='', detail='', user_agent=''):
+        """追加一筆安全事件；失敗時只回報 stderr，不影響目前請求。
+
+        Args:
+            event: login、unauthorized、host_rejected 或 token_rotate。
+            outcome: success 或 failure。
+            source_ip: 直接 TCP client address。
+            path: 不含 query 的路徑。
+            detail: 固定的短原因，不可放 token 或請求內容。
+            user_agent: 瀏覽器 User-Agent，會截斷至 160 字元。
+        """
+        payload = {
+            'ts': datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'),
+            'event': event,
+            'outcome': outcome,
+            'source_ip': source_ip,
+        }
+        if path:
+            payload['path'] = path.split('?', 1)[0]
+        if detail:
+            payload['detail'] = detail
+        if user_agent:
+            payload['user_agent'] = user_agent[:160]
+        line = json.dumps(payload, ensure_ascii=False, separators=(',', ':')) + '\n'
+        try:
+            with self.lock:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                size = self.path.stat().st_size if self.path.exists() else 0
+                if size and size + len(line.encode('utf-8')) > self.max_bytes:
+                    self._rotate_locked()
+                with self.path.open('a', encoding='utf-8') as stream:
+                    stream.write(line)
+        except OSError as error:
+            print(f'audit log error: {error}', file=sys.stderr)
+
+    def recent_logins(self, limit=5):
+        """回傳最近幾筆登入事件，從目前檔與輪替備份由新到舊讀取。"""
+        found = []
+        files = [self.path] + [
+            self.path.with_name(f'{self.path.name}.{index}')
+            for index in range(1, self.backups + 1)
+        ]
+        with self.lock:
+            for file in files:
+                try:
+                    lines = file.read_text(encoding='utf-8').splitlines()
+                except (OSError, ValueError):
+                    continue
+                for line in reversed(lines):
+                    try:
+                        payload = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(payload, dict) or payload.get('event') != 'login':
+                        continue
+                    found.append({
+                        'ts': payload.get('ts', ''),
+                        'outcome': payload.get('outcome', ''),
+                        'source_ip': payload.get('source_ip', ''),
+                    })
+                    if len(found) >= limit:
+                        return found
+        return found
+
+
 
 def token_cookie(token: str) -> str:
     """建立 HttpOnly、SameSite=Strict 的持久 cookie。
@@ -117,6 +231,19 @@ class PeerStatus(TypedDict):
     """worker 診斷回覆原文；失敗時保留最後有效內容。"""
 
 
+class RecentLogin(TypedDict):
+    """最近登入事件；只提供給 loopback 頁面。"""
+
+    ts: str
+    """事件時間（UTC ISO 8601）。"""
+
+    outcome: str
+    """success 或 failure。"""
+
+    source_ip: str
+    """直接連線來源位址。"""
+
+
 class ServerInfo(TypedDict):
     """dashboard process 的識別與版本，供判斷是否需要重啟。"""
 
@@ -161,6 +288,9 @@ class ServerInfo(TypedDict):
 
     token_managed: bool
     """token 是否由 dashboard 的檔案管理；True 時頁面可重新產生。"""
+
+    recent_logins: list[RecentLogin] | None
+    """最近 5 次登入（成功與失敗）；只回給 loopback，LAN 來源為 None。"""
 
 
 class StatusSnapshot(TypedDict):
@@ -350,6 +480,7 @@ class Monitor:
                        'features': list(FEATURES),
                        'lan_url': None,
                        'token_managed': False,
+                       'recent_logins': None,
                        'python': sys.version.split()[0],
                        'executable': sys.executable,
                        'script': str(Path(__file__).resolve()),
@@ -463,6 +594,7 @@ class DashboardServer(ThreadingHTTPServer):
     token_lock: threading.Lock
     allowed_hosts: set[str]
     trust_loopback: bool = True
+    audit: AuditLog | None = None
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -482,6 +614,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if 'obn_token' in cookies:
             return cookies['obn_token'].value
         return (parse_qs(urlparse(self.path).query).get('token') or [None])[0]
+
+    def audit_event(self, event, outcome, path='', detail=''):
+        """寫入安全事件；未設定 audit 時不做事，不影響請求。"""
+        audit = getattr(self.server, 'audit', None)
+        if not audit:
+            return
+        audit.record(
+            event,
+            outcome,
+            self.client_address[0],
+            path=path,
+            detail=detail,
+            user_agent=self.headers.get('User-Agent', ''),
+        )
 
     def authorized(self):
         """loopback 免 token；其他來源必須與設定的 token 相符。"""
@@ -518,8 +664,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
         body = self.rfile.read(length).decode('utf-8', 'replace') if length else ''
         token = (parse_qs(body).get('token') or [''])[0]
         if not self.server.token or not token or not hmac.compare_digest(token, self.server.token):
+            self.audit_event('login', 'failure', path='/login', detail='invalid_token')
             self.send_login(200, 'token 不正確，請重新確認。')
             return
+        self.audit_event('login', 'success', path='/login', detail='form')
         self.headers_for(303, 'text/plain; charset=utf-8', 0)
         self.send_header('Location', '/')
         self.send_header('Set-Cookie', token_cookie(self.server.token))
@@ -529,12 +677,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
         """讀取任務／診斷或串流產物；拒絕任意路徑、第三方 Origin 與未授權來源。"""
         allowed = self.server.allowed_hosts
         origin = self.headers.get('Origin')
-        if self.headers.get('Host') not in allowed or (origin and urlparse(origin).netloc not in allowed):
-            self.send_error(403)
-            return
         parsed = urlparse(self.path)
         path = parsed.path
         token = (parse_qs(parsed.query).get('token') or [None])[0]
+        if self.headers.get('Host') not in allowed or (origin and urlparse(origin).netloc not in allowed):
+            self.audit_event('host_rejected', 'failure', path=path, detail='host_or_origin')
+            self.send_error(403)
+            return
         if path == '/login':
             if self.authorized():
                 self.headers_for(303, 'text/plain; charset=utf-8', 0)
@@ -545,12 +694,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if not self.authorized():
             if path == '/':
+                if token:
+                    self.audit_event('login', 'failure', path='/', detail='invalid_query_token')
                 error = '連結已失效，請重新輸入 token。' if token else ''
                 self.send_login(200, error)
             else:
+                self.audit_event('unauthorized', 'failure', path=path)
                 self.send_error(401, 'Unauthorized', '需要存取 token')
             return
         if path == '/' and token and self.server.token and hmac.compare_digest(token, self.server.token):
+            self.audit_event('login', 'success', path='/', detail='query_token')
             self.headers_for(303, 'text/plain; charset=utf-8', 0)
             self.send_header('Location', '/')
             self.send_header('Set-Cookie', token_cookie(token))
@@ -564,10 +717,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             elif path == '/api/status':
                 data = self.server.monitor.read()
                 loopback = self.server.trust_loopback and is_loopback(self.client_address[0])
-                # token 只回給 loopback：LAN 裝置不需要、也不該取得共享密鑰。
-                data['server'].update(
-                    lan_url=self.server.lan_url if loopback else None,
-                    token_managed=bool(loopback and self.server.token_managed),
+                audit = getattr(self.server, 'audit', None)
+                # token 與登入來源只回給 loopback，LAN 裝置不應取得其他裝置的資訊。
+                data['server']['lan_url'] = self.server.lan_url if loopback else None
+                data['server']['token_managed'] = bool(loopback and self.server.token_managed)
+                data['server']['recent_logins'] = (
+                    audit.recent_logins(5) if loopback and audit else None
                 )
                 self.json_response(data)
             elif match := re.fullmatch(r'/api/tasks/([0-9a-f]{32})(?:/files/([a-z]+))?', path):
@@ -609,12 +764,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             or (origin == 'null' and path == '/login')
         )
         if self.headers.get('Host') not in allowed or not origin_ok:
+            self.audit_event('host_rejected', 'failure', path=path, detail='host_or_origin')
             self.send_error(403)
             return
         if path == '/login':
             self.handle_login()
             return
         if not self.authorized():
+            self.audit_event('unauthorized', 'failure', path=path)
             self.send_error(401, 'Unauthorized', '需要存取 token')
             return
         if path != '/api/token/rotate':
@@ -624,6 +781,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_error(409, 'Conflict', 'loopback 模式不使用 token')
             return
         if not (self.server.token_managed and self.server.token):
+            self.audit_event('token_rotate', 'failure', path=path, detail='unmanaged_token')
             self.send_error(409, 'Conflict', 'token 由 --token 或環境變數管理，無法從頁面重新產生')
             return
         length = int(self.headers.get('Content-Length') or 0)
@@ -632,8 +790,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
         try:
             token = rotate_token(self.server)
         except OSError as error:
+            self.audit_event('token_rotate', 'failure', path=path, detail='write_failed')
             self.send_error(500, 'Token write failed', str(error))
             return
+        self.audit_event('token_rotate', 'success', path=path, detail='rotated')
         body = json.dumps({'url': self.server.lan_url}, ensure_ascii=False).encode('utf-8')
         self.headers_for(200, 'application/json; charset=utf-8', len(body))
         self.send_header('Set-Cookie', token_cookie(token))
@@ -735,6 +895,7 @@ def main():
     server.token_managed = token_managed
     server.lan = lan
     server.token_lock = threading.Lock()
+    server.audit = AuditLog(audit_log_path(server.server_port))
     server.allowed_hosts = allowed_hosts(args.host, server.server_port)
     server.index = TaskIndex([ROOT / 'data/runs', openbuildnet.STATE])
     server.index.scan()

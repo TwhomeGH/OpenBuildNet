@@ -20,6 +20,10 @@ function option(name, fallback) {
 
 (async () => {
   const url = option('url', 'http://127.0.0.1:18647');
+  const loopbackUrl = option('loopback-url', (() => {
+    const port = new URL(url).port;
+    return `http://127.0.0.1:${port}/`;
+  })());
   const width = Number(option('width', '1024'));
   const height = Number(option('height', '768'));
   const tokenFile = path.resolve(option('token-file', path.join(ROOT, 'data', 'dashboard-token')));
@@ -63,6 +67,23 @@ function option(name, fallback) {
       cookie ? `${cookie.httpOnly} / ${cookie.sameSite}` : '缺少 cookie',
     );
     await page.screenshot({ path: path.join(output, 'home.png'), fullPage: true });
+
+    const local = await context.newPage();
+    await local.goto(loopbackUrl, { waitUntil: 'networkidle' });
+    await local.click('button[data-view="nodes"]');
+    await local.waitForTimeout(800);
+    const recent = await local.locator('.recent-logins').innerText();
+    record(
+      '本機頁面顯示最近登入與來源',
+      /最近登入/.test(recent) && /成功/.test(recent) && /(\d{1,3}\.){3}\d{1,3}/.test(recent),
+      recent.replace(/\s+/g, ' '),
+    );
+    // 截圖前遮蔽 LAN 網址中的 token。
+    await local.evaluate(() => {
+      const input = document.querySelector('.lan-url');
+      if (input) input.value = input.value.replace(/\?token=.*/, '?token=…');
+    });
+    await local.screenshot({ path: path.join(output, 'recent-logins.png'), fullPage: true });
 
     const state = await context.storageState();
     const restarted = await browser.newContext({ storageState: state, viewport: { width, height } });

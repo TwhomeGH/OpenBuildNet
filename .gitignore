@@ -6,5 +6,6 @@ __pycache__/
 /.playwright-mcp/
 node_modules/
 /data/dashboard-token
+/data/logs/
 /data/.dashboard-token.*
 /data/release-signing-key.pem

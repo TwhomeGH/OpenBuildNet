@@ -1,5 +1,28 @@
 # ChangeHistory
 
+## 2026.12.6 Dashboard 安全事件紀錄
+
+**類型**: 功能 · **檔案**: `scripts/dashboard.py`、`web/js/nodes.js`、`web/js/types.d.ts`、`web/style.css`、`Testing/unit/test_dashboard.py`、`Testing/ui/dashboard_login_check.js`、`Docs/Development.md`、`data/README.md`、`.gitignore`、`TODO.md`
+
+### 修改
+
+- 新增 `AuditLog`：JSONL 安全事件寫入 `data/logs/dashboard-audit-<port>.ndjson`；單檔 1 MiB，保留 `.1`–`.5`，各 dashboard 實例分開。
+- 只記錄登入成功／失敗、未授權 API、Host／Origin 拒絕與 token 輪替；欄位含 UTC 時間、結果、來源 IP、截斷的 User-Agent。**不記 token、cookie、Authorization、query string 或 request body。**
+- `/api/status` 只對 loopback 回傳最近 5 次登入；LAN 裝置取得 `null`，避免披露其他裝置來源 IP。
+- 設備監控的 LAN 存取面板顯示最近登入（時間、成功／失敗、來源 IP）。
+- 寫入失敗只印 stderr，不讓稽核日誌故障中斷請求。
+
+### 驗收
+
+- 單元測試涵蓋輪替、只取登入事件、query 去識別、handler 來源位址、LAN 不取得最近登入。
+- 瀏覽器（1024×768、390×844）確認登入後本機頁面顯示 `成功 · 192.168.0.102`；截圖中的 LAN token 已遮蔽。
+- 日誌不含 token；證據：`data/runs/20261205T235512Z-lan-login-audit/`、`data/runs/20261205T235410Z-lan-login-audit-mobile/`。
+- `pytest Testing`：118 passed、1 skipped（新增 2 項）。
+
+### 邊界
+
+目前只記安全事件，不是完整 HTTP access log；影片或一般頁面讀取不逐筆記錄。保留量以大小為準（約 6 MiB），沒有日期保留政策。
+
 ## 2026.12.6 LAN 解鎖：持久 cookie 與登入頁
 
 **類型**: 修正 · **檔案**: `scripts/dashboard.py`、`web/login.html`、`web/js/api.js`、`web/js/nodes.js`、`Testing/unit/test_dashboard.py`、`Testing/unit/test_web_readability.py`、`Testing/ui/dashboard_login_check.js`、`Docs/Development.md`、`data/README.md`、`TODO.md`

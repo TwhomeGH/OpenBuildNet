@@ -564,6 +564,27 @@ footer {
   margin: 0;
   font-size: 14px;
 }
+.recent-logins {
+  grid-column: 1/-1;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.recent-logins h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.recent-logins p {
+  margin: 0;
+  font-size: 13px;
+}
+.recent-login {
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 
 .overview-summary {
   display: flex;

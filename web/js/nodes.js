@@ -136,10 +136,33 @@ function renderLanAccess(server) {
   lan.append(
     el(
       'p',
-      state.lanNotice || '其他裝置開啟此網址一次後會保留 cookie；不要把網址留在共用訊息中。',      state.lanNotice ? 'callout' : 'muted',
+      state.lanNotice || '其他裝置開啟此網址一次後會保留 cookie；不要把網址留在共用訊息中。',
+      state.lanNotice ? 'callout' : 'muted',
     ),
   );
+  lan.append(renderRecentLogins(server));
   return lan;
+}
+
+/** 顯示最近登入；資料只由 loopback API 回傳，LAN 裝置不會看到。 */
+function renderRecentLogins(server) {
+  const block = el('div', undefined, 'recent-logins');
+  block.append(el('h4', '最近登入'));
+  const logins = server.recent_logins || [];
+  if (!logins.length) {
+    block.append(el('p', '尚無登入紀錄。', 'muted'));
+    return block;
+  }
+  for (const item of logins) {
+    block.append(
+      el(
+        'div',
+        `${date(item.ts)} · ${item.outcome === 'success' ? '成功' : '失敗'} · ${item.source_ip}`,
+        'recent-login',
+      ),
+    );
+  }
+  return block;
 }
 
 function renderWorkerCard(peer, node, snapshot, expanded) {

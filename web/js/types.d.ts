@@ -170,6 +170,16 @@ export interface LocalSample {
   interval_seconds: number;
 }
 
+/** 最近登入事件；只回給 loopback 的本機頁面。 */
+export interface RecentLogin {
+  /** 事件時間（UTC ISO 8601）。 */
+  ts: string;
+  /** success 或 failure。 */
+  outcome: string;
+  /** 直接連線來源位址。 */
+  source_ip: string;
+}
+
 /** dashboard process 與磁碟版本的資訊。 */
 export interface ServerInfo {
   /** dashboard process PID。 */
@@ -190,6 +200,8 @@ export interface ServerInfo {
   lan_url?: string | null;
   /** token 是否由檔案管理。 */
   token_managed?: boolean;
+  /** 最近 5 次登入；只回給 loopback。 */
+  recent_logins?: RecentLogin[] | null;
   /** Python 版本。 */
   python: string;
   /** 啟動的程式路徑。 */

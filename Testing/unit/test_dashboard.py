@@ -13,7 +13,7 @@ from unittest.mock import patch
 from http.client import HTTPConnection
 
 import dashboard
-from dashboard import DashboardHandler, DashboardServer, Monitor
+from dashboard import AuditLog, DashboardHandler, DashboardServer, Monitor
 from dashboard_data import TaskIndex
 
 
@@ -159,6 +159,44 @@ class DashboardTests(unittest.TestCase):
             dashboard.write_token('second', path)
             self.assertEqual(path.read_text(encoding='utf-8').strip(), 'second')
 
+    def test_audit_log_rotates_filters_logins_and_drops_query(self):
+        """安全日誌按大小輪替、只取登入事件，且不保存 query 中的 token。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'audit.ndjson'
+            audit = AuditLog(path, max_bytes=10000, backups=2)
+            audit.record('login', 'failure', '192.0.2.1', path='/login?token=secret',
+                         detail='invalid_token')
+            audit.record('unauthorized', 'failure', '192.0.2.2', path='/api/status')
+            audit.record('login', 'success', '192.0.2.3', path='/login', detail='form')
+            records = [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines()]
+            self.assertEqual(len(records), 3)
+            self.assertEqual(records[0]['path'], '/login')
+            self.assertNotIn('secret', path.read_text(encoding='utf-8'))
+            self.assertEqual([item['source_ip'] for item in audit.recent_logins(5)],
+                             ['192.0.2.3', '192.0.2.1'])
+
+            small = AuditLog(Path(temporary) / 'rotating.ndjson', max_bytes=120, backups=2)
+            for index in range(5):
+                small.record('login', 'success', f'192.0.2.{index}', path='/login')
+            self.assertTrue(small.path.exists())
+            self.assertTrue(small.path.with_name('rotating.ndjson.1').exists())
+            self.assertLessEqual(len(small.recent_logins(10)), 10)
+
+    def test_handler_records_login_events_with_source(self):
+        """登入成功與失敗都寫入來源位址，且不把 token 寫進日誌。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            audit = AuditLog(Path(temporary) / 'audit.ndjson')
+            server = self.start_token_server()
+            server.audit = audit
+            self.request(server, 'POST', '/login',
+                         {'Content-Type': 'application/x-www-form-urlencoded'}, b'token=wrong')
+            self.request(server, 'POST', '/login',
+                         {'Content-Type': 'application/x-www-form-urlencoded'}, b'token=secret')
+            recent = audit.recent_logins(5)
+            self.assertEqual([item['outcome'] for item in recent], ['success', 'failure'])
+            self.assertTrue(all(item['source_ip'] == '127.0.0.1' for item in recent))
+            self.assertNotIn('secret', (Path(temporary) / 'audit.ndjson').read_text(encoding='utf-8'))
+
     def start_token_server(self, managed=True, trust_loopback=False):
         """建立只測 token 路徑的伺服器，避免啟動 SSH 或本機取樣。"""
         server = DashboardServer(('127.0.0.1', 0), DashboardHandler)
@@ -229,21 +267,27 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(server.token, 'secret')
 
     def test_status_exposes_lan_url_only_to_loopback(self):
-        """LAN 網址含 token，只回給 loopback；其他來源拿到 None。"""
+        """LAN 網址與最近登入只回給 loopback；其他來源拿到 None。"""
         server = self.start_token_server(managed=True, trust_loopback=True)
-        server.monitor = SimpleNamespace(read=lambda: {'server': {'pid': 1}, 'peers': {}})
-        status, _, body = self.request(server, 'GET', '/api/status')
-        self.assertEqual(status, 200)
-        payload = json.loads(body)['server']
-        self.assertEqual(payload['lan_url'], server.lan_url)
-        self.assertTrue(payload['token_managed'])
-        server.trust_loopback = False
-        status, _, body = self.request(
-            server, 'GET', '/api/status', {'Cookie': 'obn_token=secret'})
-        self.assertEqual(status, 200)
-        payload = json.loads(body)['server']
-        self.assertIsNone(payload['lan_url'])
-        self.assertFalse(payload['token_managed'])
+        with tempfile.TemporaryDirectory() as temporary:
+            audit = AuditLog(Path(temporary) / 'audit.ndjson')
+            audit.record('login', 'success', '192.0.2.9', path='/login')
+            server.audit = audit
+            server.monitor = SimpleNamespace(read=lambda: {'server': {'pid': 1}, 'peers': {}})
+            status, _, body = self.request(server, 'GET', '/api/status')
+            self.assertEqual(status, 200)
+            payload = json.loads(body)['server']
+            self.assertEqual(payload['lan_url'], server.lan_url)
+            self.assertTrue(payload['token_managed'])
+            self.assertEqual(payload['recent_logins'][0]['source_ip'], '192.0.2.9')
+            server.trust_loopback = False
+            status, _, body = self.request(
+                server, 'GET', '/api/status', {'Cookie': 'obn_token=secret'})
+            self.assertEqual(status, 200)
+            payload = json.loads(body)['server']
+            self.assertIsNone(payload['lan_url'])
+            self.assertFalse(payload['token_managed'])
+            self.assertIsNone(payload['recent_logins'])
 
     def test_lan_requests_require_token_and_exchange_cookie(self):
         """非 loopback 需要 token；以 query 換 cookie 後才能讀取。"""
