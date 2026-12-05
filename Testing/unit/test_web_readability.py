@@ -11,7 +11,7 @@ MAX_LINE = 200
 class WebReadabilityTests(unittest.TestCase):
     def web_files(self):
         """列出目前與未來的瀏覽器端原始碼；模組目錄可能還不存在。"""
-        files = [WEB / 'index.html', WEB / 'style.css', WEB / 'app.js']
+        files = [WEB / 'index.html', WEB / 'login.html', WEB / 'style.css', WEB / 'app.js']
         modules = WEB / 'js'
         if modules.is_dir():
             files.extend(sorted(modules.glob('*.js')))

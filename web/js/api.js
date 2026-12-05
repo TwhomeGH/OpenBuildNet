@@ -5,6 +5,10 @@
  */
 export async function get(url) {
   const response = await fetch(url);
+  if (response.status === 401) {
+    window.location.assign('/login');
+    throw Error('需要重新解鎖');
+  }
   if (!response.ok) throw Error(`讀取失敗（HTTP ${response.status}）`);
   return response.json();
 }

@@ -45,6 +45,10 @@
     - [任務頁 390](runs/20261204T074744Z-pages-responsive/tasks-390/screenshot.png)
     - [設備頁 768](runs/20261204T074744Z-pages-responsive/nodes-768/screenshot.png)
     - [設備頁 390](runs/20261204T074744Z-pages-responsive/nodes-390/screenshot.png)
+  - [LAN 解鎖與持久 cookie](runs/20261205T234104Z-lan-login/README.md)
+    - [解鎖頁](runs/20261205T234104Z-lan-login/login.png)
+    - [登入後首頁](runs/20261205T234104Z-lan-login/home.png)
+    - [手機解鎖頁](runs/20261205T234126Z-lan-login-mobile/login.png)
   - [版本比對精度與內容雜湊驗收](runs/20261204T045021Z-version-content/README.md)
     - [部署前狀態](runs/20261204T045021Z-version-content/status_before.txt)
     - [部署後狀態](runs/20261204T045021Z-version-content/status_after.txt)
@@ -77,7 +81,7 @@
 三支 `examples/accept_*.py` 驗收腳本預設建立 `runs/<UTC時間>-<類型>/`，啟動時印出絕對路徑。
 `Testing/integration/Test-SingleNodeDocker.ps1` 預設把 `input.txt`、`build.log`、`result.txt` 寫到 `data/runs/<UTC>-single-node-<案例>-<id>/`；統一測試入口以 `-OutputRoot` 指向暫存目錄，結束後清除，不留在系統暫存。
 `scripts/Send-ArchDevelopmentSnapshot.ps1` 每次上傳保留 `data/runs/<UTC>-worker-bundle/`，內含 `payload/`、`payload/version.json` 與上傳用的壓縮檔，供部署後比對版本及日後回滾。
-`data/dashboard-token` 是 LAN 存取的共享密鑰，首次以非 loopback 位址啟動 dashboard 時自動產生，由 Git 忽略；刪除後下次啟動會換新。也可在 loopback 的「設備監控 → LAN 存取」面板重新產生，舊 cookie 立即失效。
+`data/dashboard-token` 是 LAN 存取的共享密鑰，首次以非 loopback 位址啟動 dashboard 時自動產生，由 Git 忽略；刪除後下次啟動會換新。也可在 loopback 的「設備監控 → LAN 存取」面板重新產生，舊 cookie 立即失效。token 檔在重啟間保留；平板 cookie 保留 365 天，cookie 遺失時可開 `/login` 重新輸入 token。
 目錄名與 manifest 時間是 UTC（`Z`／`+00:00`）；dashboard 與 CLI 顯示本地時間並標出 UTC 偏移。Windows 檔案總管的修改時間是本地時間，與目錄名可能相差一天；排序與追溯以 UTC 名稱和 manifest 為準。
 qa.frame 可用 `--output` 指定新目錄；qa.sequence 與 clip 保留可選的最後一個輸出目錄參數。
 明確指定的驗收目錄必須不存在，不會清空或覆寫舊批次。

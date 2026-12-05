@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>OpenBuildNet · 解鎖</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0d1420;
+        --surface: #141d2b;
+        --line: #263145;
+        --ink: #e8eef7;
+        --muted: #9fadc0;
+        --teal: #6de0cb;
+        --red: #ffa6aa;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.6 'Segoe UI',
+          'Microsoft JhengHei',
+          sans-serif;
+      }
+      main {
+        width: min(30rem, 100%);
+        padding: 28px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+      }
+      .eyebrow {
+        margin: 0 0 6px;
+        color: var(--teal);
+        font-size: 12px;
+        letter-spacing: 2px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 28px;
+      }
+      p {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+      .error {
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: #442c33;
+        color: var(--red);
+      }
+      label {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 14px;
+      }
+      input {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #0f1724;
+        color: var(--ink);
+        font: inherit;
+      }
+      button {
+        width: 100%;
+        min-height: 44px;
+        margin-top: 12px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--teal);
+        color: #092019;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .hint {
+        margin: 16px 0 0;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">OPENBUILDNET / OBSERVATORY</p>
+      <h1>需要解鎖</h1>
+      <p>這個瀏覽器沒有有效的存取 cookie。請貼上主機「設備監控 → LAN 存取」面板中的 token。</p>
+      <!--ERROR-->
+      <form method="post" action="/login">
+        <label for="token">存取 token</label>
+        <input
+          id="token"
+          name="token"
+          type="password"
+          autocomplete="current-password"
+          autocapitalize="off"
+          spellcheck="false"
+          required
+          autofocus
+        />
+        <button type="submit">解鎖</button>
+      </form>
+      <p class="hint">解鎖後會在此裝置保留一年。清除網站資料或重新產生 token 後需要再輸入一次。</p>
+    </main>
+  </body>
+</html>

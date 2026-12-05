@@ -1,5 +1,32 @@
 # ChangeHistory
 
+## 2026.12.6 LAN 解鎖：持久 cookie 與登入頁
+
+**類型**: 修正 · **檔案**: `scripts/dashboard.py`、`web/login.html`、`web/js/api.js`、`web/js/nodes.js`、`Testing/unit/test_dashboard.py`、`Testing/unit/test_web_readability.py`、`Testing/ui/dashboard_login_check.js`、`Docs/Development.md`、`data/README.md`、`TODO.md`
+
+### 原因
+
+`data/dashboard-token` 沒有變、dashboard 重啟也沿用同一組 token，但原本的 `obn_token` 是 **session cookie**（沒有 `Max-Age`）。瀏覽器或 iPad 重開、關閉分頁或清除網站資料後 cookie 消失；接著 `/` 只回一段 401 文字，沒有重新輸入 token 的入口，因此看起來像 token 突然失效。
+
+### 修改
+
+- LAN cookie 改為持久 cookie：`Max-Age=31536000`（365 天）、`HttpOnly`、`SameSite=Strict`、`Path=/`；token 本身仍由 `data/dashboard-token` 保存，不在時間到後自動更換。
+- `/` 在 cookie 無效時顯示解鎖頁（200），不再只回 401 文字；新增 `/login` 表單與 `POST /login`，驗證成功後設定持久 cookie 並 303 回 `/`。
+- 帶 `?token=` 的網址仍可直接換 cookie，並延長為一年；token 輪替也使用同一個 cookie 設定。
+- `/api/status` 等 API 未授權仍回 401；前端 `api.js` 遇到 401 會導向 `/login`。
+- LAN 存取面板增加 `/login` 提示，讓 cookie 遺失時知道從哪裡重新解鎖。
+- 解鎖頁只使用 inline CSS，CSP 不載入外部資源；登入 POST 保留 Host／Origin 檢查，僅 `/login` 接受瀏覽器在錯誤文件上的 `Origin: null`。
+
+### 驗收
+
+- `test_dashboard.py`：22 passed、9 subtests；涵蓋登入頁、`POST /login`、持久 cookie、錯誤 token、輪替後舊 cookie。
+- 瀏覽器（1024×768、390×844）：未登入顯示表單、登入後回首頁、cookie 365 天且 HttpOnly／SameSite=Strict、以同一 cookie 的新 context 不需再登入。
+- 證據：`data/runs/20261205T234104Z-lan-login/`、`data/runs/20261205T234126Z-lan-login-mobile/`。
+
+### 邊界
+
+無痕模式、手動清除網站資料或重新產生 token 仍會使舊 cookie 失效，需重新輸入 token；這不是裝置配對或簽發系統。token 仍不可外流。
+
 ## 2026.12.4 Web 版面安全間距與響應式
 
 **類型**: 介面 · **檔案**: `web/style.css`、`web/index.html`、`web/js/overview.js`、`Testing/ui/dashboard_overview_check.js`、`Testing/ui/dashboard_tasks_check.js`、`Testing/ui/README.md`、`Docs/development/web-maintainability.md`、`TODO.md`、`data/README.md`

@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime, timedelta, timezone
 import hmac
+import html
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
@@ -36,6 +37,44 @@ TOKEN_ENV = 'OPENBUILDNET_DASHBOARD_TOKEN'
 """LAN 存取共用的單一 token 環境變數。"""
 
 _TOKEN_FILE = ROOT / 'data' / 'dashboard-token'  # LAN token；Git 忽略的本機檔案。
+
+TOKEN_COOKIE = 'obn_token'
+"""LAN 授權 cookie 名稱。"""
+
+TOKEN_MAX_AGE = 60 * 60 * 24 * 365
+"""cookie 保留一年；瀏覽器重啟不應讓平板失去存取。"""
+
+
+def token_cookie(token: str) -> str:
+    """建立 HttpOnly、SameSite=Strict 的持久 cookie。
+
+    token 本身不變，cookie 遺失時可從 /login 重新輸入；輪替 token 後舊 cookie
+    因值不同而立即失效。
+    """
+    cookie = SimpleCookie()
+    cookie[TOKEN_COOKIE] = token
+    morsel = cookie[TOKEN_COOKIE]
+    morsel['httponly'] = True
+    morsel['samesite'] = 'Strict'
+    morsel['path'] = '/'
+    morsel['max-age'] = TOKEN_MAX_AGE
+    return morsel.OutputString()
+
+
+def login_page(error: str = '') -> str:
+    """讀取登入頁並插入錯誤訊息；頁面不使用外部資源。"""
+    try:
+        template = (ROOT / 'web' / 'login.html').read_text(encoding='utf-8')
+    except OSError:
+        template = (
+            '<!doctype html><html lang="zh-Hant"><meta charset="utf-8">'
+            '<title>OpenBuildNet · 解鎖</title><body>'
+            '<form method="post" action="/login"><input name="token" type="password" required>'
+            '<button>解鎖</button></form><!--ERROR--></body></html>'
+        )
+    message = f'<p class="error">{html.escape(error)}</p>' if error else ''
+    return template.replace('<!--ERROR-->', message)
+
 
 
 
@@ -453,6 +492,39 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return False
         return hmac.compare_digest(provided, self.server.token)
 
+    def send_login(self, code=200, error=''):
+        """送出 LAN 解鎖頁；頁面只接受表單，不讀取外部靜態資源。"""
+        body = login_page(error).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header(
+            'Content-Security-Policy',
+            "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+            "base-uri 'none'; frame-ancestors 'none'",
+        )
+        self.end_headers()
+        self.wfile.write(body)
+
+    def handle_login(self):
+        """驗證登入表單；成功後設定持久 cookie 並導回首頁。"""
+        length = int(self.headers.get('Content-Length') or 0)
+        if length > 4096:
+            self.send_error(413)
+            return
+        body = self.rfile.read(length).decode('utf-8', 'replace') if length else ''
+        token = (parse_qs(body).get('token') or [''])[0]
+        if not self.server.token or not token or not hmac.compare_digest(token, self.server.token):
+            self.send_login(200, 'token 不正確，請重新確認。')
+            return
+        self.headers_for(303, 'text/plain; charset=utf-8', 0)
+        self.send_header('Location', '/')
+        self.send_header('Set-Cookie', token_cookie(self.server.token))
+        self.end_headers()
+
     def do_GET(self):
         """讀取任務／診斷或串流產物；拒絕任意路徑、第三方 Origin 與未授權來源。"""
         allowed = self.server.allowed_hosts
@@ -460,16 +532,28 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if self.headers.get('Host') not in allowed or (origin and urlparse(origin).netloc not in allowed):
             self.send_error(403)
             return
-        if not self.authorized():
-            self.send_error(401, 'Unauthorized', '需要存取 token')
-            return
         parsed = urlparse(self.path)
         path = parsed.path
         token = (parse_qs(parsed.query).get('token') or [None])[0]
+        if path == '/login':
+            if self.authorized():
+                self.headers_for(303, 'text/plain; charset=utf-8', 0)
+                self.send_header('Location', '/')
+                self.end_headers()
+            else:
+                self.send_login()
+            return
+        if not self.authorized():
+            if path == '/':
+                error = '連結已失效，請重新輸入 token。' if token else ''
+                self.send_login(200, error)
+            else:
+                self.send_error(401, 'Unauthorized', '需要存取 token')
+            return
         if path == '/' and token and self.server.token and hmac.compare_digest(token, self.server.token):
             self.headers_for(303, 'text/plain; charset=utf-8', 0)
             self.send_header('Location', '/')
-            self.send_header('Set-Cookie', f'obn_token={token}; HttpOnly; SameSite=Strict; Path=/')
+            self.send_header('Set-Cookie', token_cookie(token))
             self.end_headers()
             return
         try:
@@ -515,16 +599,25 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_error(404, 'File unavailable')
 
     def do_POST(self):
-        """只允許 LAN token 輪替；其他寫入一律拒絕，維持唯讀服務邊界。"""
+        """處理 LAN 登入與 token 輪替；其他寫入一律拒絕，維持唯讀邊界。"""
         allowed = self.server.allowed_hosts
         origin = self.headers.get('Origin')
-        if self.headers.get('Host') not in allowed or (origin and urlparse(origin).netloc not in allowed):
+        path = urlparse(self.path).path
+        origin_ok = (
+            not origin
+            or urlparse(origin).netloc in allowed
+            or (origin == 'null' and path == '/login')
+        )
+        if self.headers.get('Host') not in allowed or not origin_ok:
             self.send_error(403)
+            return
+        if path == '/login':
+            self.handle_login()
             return
         if not self.authorized():
             self.send_error(401, 'Unauthorized', '需要存取 token')
             return
-        if urlparse(self.path).path != '/api/token/rotate':
+        if path != '/api/token/rotate':
             self.send_error(404)
             return
         if not self.server.lan:
@@ -543,7 +636,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         body = json.dumps({'url': self.server.lan_url}, ensure_ascii=False).encode('utf-8')
         self.headers_for(200, 'application/json; charset=utf-8', len(body))
-        self.send_header('Set-Cookie', f'obn_token={token}; HttpOnly; SameSite=Strict; Path=/')
+        self.send_header('Set-Cookie', token_cookie(token))
         self.end_headers()
         self.wfile.write(body)
 

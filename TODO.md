@@ -48,6 +48,7 @@ v0.1 的目標是讓自治節點在沒有中央服務的情況下協商、執行
 - [x] 全局 Web 面板（1/1）。離線容錯驗收後，彙整已設定節點的最後回報時間、執行中任務及最近結果。第一版提供唯讀總覽，節點派工可獨立運作。
 - [x] 前端模組參考（1/1）。`web/js` 的公開函式與 `types.d.ts` 以 JSDoc + TypeDoc 生成 `Docs/reference/web`；`Testing/ui` 的 Node 測試工具不納入。
 - [x] Web 版面安全間距與響應式（1/1）。桌面加大頁面邊距與底部工作列安全距離；1100px 以下頂部導覽、820px 以下節點表改卡片，任務與設備頁在 768／390 也改為可讀版面。
+- [x] LAN token 遺失復原（1/1）。cookie 改為一年期持久 cookie；`/` 顯示解鎖頁，`/login` 可重新輸入 token，API 401 會導向解鎖頁。
 - [x] 多節點維運（5/5）。以 `config/dashboard.toml` 的 `peers` 為單一節點清單；SSH 只作傳輸，不為此新增中央服務。
   - [x] 版本包 manifest 與內容識別。新增 manifest schema、不可變 release ID、archive SHA-256、worker protocol／features、最低 bootstrap、channel、撤回／過期與同 release 略過；先供 SSH 推送使用，worker 向中央服務拉取另案評估。
   - [x] Manifest 簽章與信任根。Ed25519 canonical manifest、離線私鑰、進版控公鑰、本機與 worker trust 驗簽；首次信任後固定使用，輪替以明確信任重置流程處理。

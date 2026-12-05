@@ -40,6 +40,18 @@
                     <a class="variable" href="#TOKEN_ENV">TOKEN_ENV</a>
             </li>
             <li>
+                    <a class="variable" href="#TOKEN_COOKIE">TOKEN_COOKIE</a>
+            </li>
+            <li>
+                    <a class="variable" href="#TOKEN_MAX_AGE">TOKEN_MAX_AGE</a>
+            </li>
+            <li>
+                    <a class="function" href="#token_cookie">token_cookie</a>
+            </li>
+            <li>
+                    <a class="function" href="#login_page">login_page</a>
+            </li>
+            <li>
                     <a class="variable" href="#SAMPLE_SECONDS">SAMPLE_SECONDS</a>
             </li>
             <li>
@@ -262,6 +274,12 @@
                                 <a class="function" href="#DashboardHandler.authorized">authorized</a>
                         </li>
                         <li>
+                                <a class="function" href="#DashboardHandler.send_login">send_login</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#DashboardHandler.handle_login">handle_login</a>
+                        </li>
+                        <li>
                                 <a class="function" href="#DashboardHandler.do_GET">do_GET</a>
                         </li>
                         <li>
@@ -342,6 +360,67 @@ dashboard    </h1>
     <a class="headerlink" href="#TOKEN_ENV"></a>
     
             <div class="docstring"><p>LAN 存取共用的單一 token 環境變數。</p>
+</div>
+
+
+                </section>
+                <section id="TOKEN_COOKIE">
+                    <div class="attr variable">
+            <span class="name">TOKEN_COOKIE</span>        =
+<span class="default_value">&#39;obn_token&#39;</span>
+
+        
+    </div>
+    <a class="headerlink" href="#TOKEN_COOKIE"></a>
+    
+            <div class="docstring"><p>LAN 授權 cookie 名稱。</p>
+</div>
+
+
+                </section>
+                <section id="TOKEN_MAX_AGE">
+                    <div class="attr variable">
+            <span class="name">TOKEN_MAX_AGE</span>        =
+<span class="default_value">31536000</span>
+
+        
+    </div>
+    <a class="headerlink" href="#TOKEN_MAX_AGE"></a>
+    
+            <div class="docstring"><p>cookie 保留一年；瀏覽器重啟不應讓平板失去存取。</p>
+</div>
+
+
+                </section>
+                <section id="token_cookie">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">token_cookie</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">token</span><span class="p">:</span> <span class="nb">str</span></span><span class="return-annotation">) -> <span class="nb">str</span>:</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#token_cookie"></a>
+    
+            <div class="docstring"><p>建立 HttpOnly、SameSite=Strict 的持久 cookie。</p>
+
+<p>token 本身不變，cookie 遺失時可從 /login 重新輸入；輪替 token 後舊 cookie
+因值不同而立即失效。</p>
+</div>
+
+
+                </section>
+                <section id="login_page">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">login_page</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">''</span></span><span class="return-annotation">) -> <span class="nb">str</span>:</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#login_page"></a>
+    
+            <div class="docstring"><p>讀取登入頁並插入錯誤訊息；頁面不使用外部資源。</p>
 </div>
 
 
@@ -1297,6 +1376,36 @@ GET /api/status 看到取樣中，而不是被當成失敗。</p>
 
 
                             </div>
+                            <div id="DashboardHandler.send_login" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">send_login</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">code</span><span class="o">=</span><span class="mi">200</span>, </span><span class="param"><span class="n">error</span><span class="o">=</span><span class="s1">''</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardHandler.send_login"></a>
+    
+            <div class="docstring"><p>送出 LAN 解鎖頁；頁面只接受表單，不讀取外部靜態資源。</p>
+</div>
+
+
+                            </div>
+                            <div id="DashboardHandler.handle_login" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">handle_login</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardHandler.handle_login"></a>
+    
+            <div class="docstring"><p>驗證登入表單；成功後設定持久 cookie 並導回首頁。</p>
+</div>
+
+
+                            </div>
                             <div id="DashboardHandler.do_GET" class="classattr">
                                 <div class="attr function">
             
@@ -1322,7 +1431,7 @@ GET /api/status 看到取樣中，而不是被當成失敗。</p>
     </div>
     <a class="headerlink" href="#DashboardHandler.do_POST"></a>
     
-            <div class="docstring"><p>只允許 LAN token 輪替；其他寫入一律拒絕，維持唯讀服務邊界。</p>
+            <div class="docstring"><p>處理 LAN 登入與 token 輪替；其他寫入一律拒絕，維持唯讀邊界。</p>
 </div>
 
 

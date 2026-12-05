@@ -32,3 +32,12 @@ node Testing/ui/dashboard_tasks_check.js --url http://127.0.0.1:18643 --width 39
 ```
 
 `dashboard_tasks_check.js` 檢查任務列表、預設詳情、選取狀態、水平溢出與底部安全間距；用 `--width`／`--height` 驗證手機與 iPad。
+
+LAN cookie 遺失與重新解鎖用 `dashboard_login_check.js` 驗證：
+
+```powershell
+python scripts/dashboard.py --port 18647 --host 0.0.0.0
+node Testing/ui/dashboard_login_check.js --url http://<區網IP>:18647 --width 390 --height 844
+```
+
+腳本會確認未登入時出現 token 表單、登入後回首頁、cookie 為 365 天且 HttpOnly／SameSite=Strict，並用同一 storage state 開新 context 驗證不需再次登入。證據不寫入 token。

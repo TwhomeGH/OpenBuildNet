@@ -108,6 +108,8 @@ function renderLanAccess(server) {
     }, 1500);
   });
   lan.append(input, copy);
+  const loginUrl = new URL('/login', server.lan_url).toString();
+  lan.append(el('p', `cookie 遺失時開 ${loginUrl} 重新輸入 token。`, 'muted'));
   if (server.token_managed) {
     const rotate = el('button', '重新產生 token');
     rotate.type = 'button';
@@ -134,8 +136,7 @@ function renderLanAccess(server) {
   lan.append(
     el(
       'p',
-      state.lanNotice || '其他裝置開啟此網址一次後改用 cookie；不要把網址留在共用訊息中。',
-      state.lanNotice ? 'callout' : 'muted',
+      state.lanNotice || '其他裝置開啟此網址一次後會保留 cookie；不要把網址留在共用訊息中。',      state.lanNotice ? 'callout' : 'muted',
     ),
   );
   return lan;

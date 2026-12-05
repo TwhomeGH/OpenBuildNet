@@ -144,7 +144,9 @@ python scripts/openbuildnet.py show <task_id>
 python -B scripts/dashboard.py --port 18620 --host 0.0.0.0
 ```
 
-第一次啟動會自動產生 token 並寫入 `data/dashboard-token`（Git 忽略；POSIX 以 0600 建立，Windows 依使用者設定檔 ACL），終端印出 `http://<區網IP>:18620/?token=<字串>`。平板開一次後由 HttpOnly、SameSite=Strict cookie 接手，303 導向 `/`；之後直接開 `http://<區網IP>:18620/`。loopback 不受影響、不需要 token；非 loopback 未帶 token 回 401。Host 標頭只接受實際綁定位址、hostname 與本機 IPv4，避免 DNS rebinding。
+第一次啟動會自動產生 token 並寫入 `data/dashboard-token`（Git 忽略；POSIX 以 0600 建立，Windows 依使用者設定檔 ACL），終端印出 `http://<區網IP>:18620/?token=<字串>`。平板開一次後由 HttpOnly、SameSite=Strict cookie 接手，303 導向 `/`；cookie 保留 **365 天**，之後直接開 `http://<區網IP>:18620/` 即可。token 本身不會因重啟或時間自動失效；dashboard 重啟會沿用同一個 `data/dashboard-token`。
+
+若瀏覽器清除網站資料、使用無痕模式，或 token 被重新產生，cookie 會失效。此時 LAN 的 `/` 會顯示解鎖頁，不會只回一段 401 文字；到主機的「設備監控 → 本機設備 → LAN 存取」面板取得 token，貼到 `/login` 即可重新解鎖。也可以直接開啟 `http://<區網IP>:18620/login`。loopback 不受影響、不需要 token；非 loopback 未帶 token 時，API 仍回 401，頁面會導向解鎖頁。Host 標頭只接受實際綁定位址、hostname 與本機 IPv4，避免 DNS rebinding。
 
 主機端開 `http://127.0.0.1:18620/`（loopback 免 token），到「設備監控 → 本機設備」的 **LAN 存取** 面板可看到含 token 的完整網址，按「複製網址」帶到平板即可，不必手動輸入。含 token 的網址只回給 loopback；LAN 來源的 `/api/status` 不會取得 token。
 

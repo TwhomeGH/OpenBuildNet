@@ -178,10 +178,10 @@ class DashboardTests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         return server
 
-    def request(self, server, method, path, headers=None):
+    def request(self, server, method, path, headers=None, body=None):
         """送出一次請求並回傳狀態、標頭與內容。"""
         connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
-        connection.request(method, path, headers=headers or {})
+        connection.request(method, path, body=body, headers=headers or {})
         response = connection.getresponse()
         body = response.read()
         result = response.status, dict(response.getheaders()), body
@@ -201,9 +201,12 @@ class DashboardTests(unittest.TestCase):
         write.assert_called_once_with('rotated')
         self.assertEqual(status, 200)
         self.assertIn('obn_token=rotated', headers['Set-Cookie'])
+        self.assertIn('Max-Age=31536000', headers['Set-Cookie'])
         self.assertEqual(json.loads(body)['url'], f'{server.base_url}/?token=rotated')
         self.assertEqual(server.token, 'rotated')
-        self.assertEqual(self.request(server, 'GET', '/', {'Cookie': 'obn_token=secret'})[0], 401)
+        status, _, body = self.request(server, 'GET', '/', {'Cookie': 'obn_token=secret'})
+        self.assertEqual(status, 200)
+        self.assertIn(b'action="/login"', body)
         self.assertEqual(self.request(server, 'GET', '/', {'Cookie': 'obn_token=rotated'})[0], 200)
         self.assertEqual(
             self.request(server, 'POST', '/api/token/rotate', {'Cookie': 'obn_token=secret'})[0], 401)
@@ -262,12 +265,18 @@ class DashboardTests(unittest.TestCase):
             return result
 
         try:
-            self.assertEqual(request('/')[0], 401)
-            self.assertEqual(request('/?token=wrong')[0], 401)
+            status, headers, body = request('/')
+            self.assertEqual(status, 200)
+            self.assertIn(b'action="/login"', body)
+            self.assertNotIn('Set-Cookie', headers)
+            self.assertEqual(request('/login')[0], 200)
+            self.assertEqual(request('/api/status')[0], 401)
+            self.assertEqual(request('/?token=wrong')[0], 200)
             status, headers, _ = request('/?token=secret')
             self.assertEqual(status, 303)
             self.assertEqual(headers['Location'], '/')
             self.assertIn('obn_token=secret', headers['Set-Cookie'])
+            self.assertIn('Max-Age=31536000', headers['Set-Cookie'])
             status, _, body = request('/', {'Cookie': 'obn_token=secret'})
             self.assertEqual(status, 200)
             self.assertIn(b'OpenBuildNet', body)
@@ -275,6 +284,36 @@ class DashboardTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join()
+
+    def test_login_form_recovers_persistent_cookie(self):
+        """cookie 遺失時可由 /login 重新輸入 token，並取得持久 cookie。"""
+        server = self.start_token_server()
+        status, headers, body = self.request(server, 'GET', '/')
+        self.assertEqual(status, 200)
+        self.assertIn(b'action="/login"', body)
+        status, headers, body = self.request(
+            server,
+            'POST',
+            '/login',
+            {'Content-Type': 'application/x-www-form-urlencoded', 'Origin': 'null'},
+            b'token=secret',
+        )
+        self.assertEqual(status, 303)
+        self.assertEqual(headers['Location'], '/')
+        self.assertIn('obn_token=secret', headers['Set-Cookie'])
+        self.assertIn('Max-Age=31536000', headers['Set-Cookie'])
+        self.assertEqual(self.request(server, 'GET', '/', {'Cookie': 'obn_token=secret'})[0], 200)
+        status, headers, body = self.request(
+            server,
+            'POST',
+            '/login',
+            {'Content-Type': 'application/x-www-form-urlencoded'},
+            b'token=wrong',
+        )
+        self.assertEqual(status, 200)
+        self.assertNotIn('Set-Cookie', headers)
+        self.assertIn(b'token', body)
+        self.assertIn('token 不正確'.encode('utf-8'), body)
 
 class MonitorTests(unittest.TestCase):
     """驗證 worker 取樣狀態能區分排程、取樣中與連續失敗。"""
