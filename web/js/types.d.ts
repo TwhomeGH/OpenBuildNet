@@ -170,7 +170,7 @@ export interface LocalSample {
   interval_seconds: number;
 }
 
-/** 最近登入事件；只回給 loopback 的本機頁面。 */
+/** 最近登入事件；已授權來源可見。 */
 export interface RecentLogin {
   /** 事件時間（UTC ISO 8601）。 */
   ts: string;
@@ -200,7 +200,7 @@ export interface ServerInfo {
   lan_url?: string | null;
   /** token 是否由檔案管理。 */
   token_managed?: boolean;
-  /** 最近 5 次登入；只回給 loopback。 */
+  /** 最近 5 次登入；已授權來源可見。 */
   recent_logins?: RecentLogin[] | null;
   /** Python 版本。 */
   python: string;

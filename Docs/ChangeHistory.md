@@ -8,16 +8,16 @@
 
 - 新增 `AuditLog`：JSONL 安全事件寫入 `data/logs/dashboard-audit-<port>.ndjson`；單檔 1 MiB，保留 `.1`–`.5`，各 dashboard 實例分開。
 - 只記錄登入成功／失敗、未授權 API、Host／Origin 拒絕與 token 輪替；欄位含 UTC 時間、結果、來源 IP、截斷的 User-Agent。**不記 token、cookie、Authorization、query string 或 request body。**
-- `/api/status` 只對 loopback 回傳最近 5 次登入；LAN 裝置取得 `null`，避免披露其他裝置來源 IP。
-- 設備監控的 LAN 存取面板顯示最近登入（時間、成功／失敗、來源 IP）。
+- `/api/status` 對所有已授權來源回傳最近 5 次登入；含 token 的 LAN 網址與 token 管理狀態仍只回 loopback。已授權的 LAN 用戶可從平板看到登入失敗與來源 IP，不必回主機查看。
+- 設備監控的本機卡片顯示最近登入（時間、成功／失敗、來源 IP）；LAN 頁面也可見。
 - 寫入失敗只印 stderr，不讓稽核日誌故障中斷請求。
 
 ### 驗收
 
-- 單元測試涵蓋輪替、只取登入事件、query 去識別、handler 來源位址、LAN 不取得最近登入。
+- 單元測試涵蓋輪替、只取登入事件、query 去識別、handler 來源位址、LAN 與 loopback 都取得最近登入。
 - 瀏覽器（1024×768、390×844）確認登入後本機頁面顯示 `成功 · 192.168.0.102`；截圖中的 LAN token 已遮蔽。
-- 日誌不含 token；證據：`data/runs/20261205T235512Z-lan-login-audit/`、`data/runs/20261205T235410Z-lan-login-audit-mobile/`。
-- `pytest Testing`：118 passed、1 skipped（新增 2 項）。
+- 日誌不含 token；證據：`data/runs/20261206T073801Z-lan-recent-lax/`。
+- `pytest Testing`：119 passed、1 skipped（新增 3 項）。
 
 ### 邊界
 
@@ -33,7 +33,9 @@
 
 ### 修改
 
-- LAN cookie 改為持久 cookie：`Max-Age=31536000`（365 天）、`HttpOnly`、`SameSite=Strict`、`Path=/`；token 本身仍由 `data/dashboard-token` 保存，不在時間到後自動更換。
+- LAN cookie 改為持久 cookie：`Max-Age=31536000`（365 天）、`HttpOnly`、`SameSite=Lax`、`Path=/`；token 本身仍由 `data/dashboard-token` 保存，不在時間到後自動更換。Lax 讓從其他 App／書籤開啟的頂層導覽仍會帶 cookie。另有 `Expires` 與 `Priority=High`，且每次開首頁會刷新 cookie 期限。
+- 登入成功後導向 `/?login=1`；若瀏覽器沒有保留 cookie，解鎖頁會明確提示檢查網站資料／無痕模式，不再無聲地回到登入畫面。
+- `/favicon.ico` 回 204 且不記成未授權事件，避免瀏覽器自動請求污染安全日誌。
 - `/` 在 cookie 無效時顯示解鎖頁（200），不再只回 401 文字；新增 `/login` 表單與 `POST /login`，驗證成功後設定持久 cookie 並 303 回 `/`。
 - 帶 `?token=` 的網址仍可直接換 cookie，並延長為一年；token 輪替也使用同一個 cookie 設定。
 - `/api/status` 等 API 未授權仍回 401；前端 `api.js` 遇到 401 會導向 `/login`。
@@ -44,7 +46,7 @@
 ### 驗收
 
 - `test_dashboard.py`：22 passed、9 subtests；涵蓋登入頁、`POST /login`、持久 cookie、錯誤 token、輪替後舊 cookie。
-- 瀏覽器（1024×768、390×844）：未登入顯示表單、登入後回首頁、cookie 365 天且 HttpOnly／SameSite=Strict、以同一 cookie 的新 context 不需再登入。
+- 瀏覽器（1024×768、390×844）：未登入顯示表單、登入後回首頁、cookie 365 天且 HttpOnly／SameSite=Lax、以同一 cookie 的新 context 不需再登入。
 - 證據：`data/runs/20261205T234104Z-lan-login/`、`data/runs/20261205T234126Z-lan-login-mobile/`。
 
 ### 邊界

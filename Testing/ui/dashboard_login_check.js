@@ -62,11 +62,28 @@ function option(name, fallback) {
       cookie ? `${Math.round((cookie.expires - Date.now() / 1000) / 86400)} 天` : '缺少 cookie',
     );
     record(
-      'cookie 為 HttpOnly、SameSite=Strict',
-      !!cookie && cookie.httpOnly && cookie.sameSite === 'Strict',
+      'cookie 為 HttpOnly、SameSite=Lax',
+      !!cookie && cookie.httpOnly && cookie.sameSite === 'Lax',
       cookie ? `${cookie.httpOnly} / ${cookie.sameSite}` : '缺少 cookie',
     );
     await page.screenshot({ path: path.join(output, 'home.png'), fullPage: true });
+
+    await page.click('button[data-view="nodes"]');
+    await page.waitForTimeout(800);
+    const remoteRecent = await page.locator('.recent-logins').innerText();
+    record(
+      'LAN 頁面也顯示最近登入與來源',
+      /最近登入/.test(remoteRecent) && /成功/.test(remoteRecent) && /(\d{1,3}\.){3}\d{1,3}/.test(remoteRecent),
+      remoteRecent.replace(/\s+/g, ' '),
+    );
+    await page.screenshot({ path: path.join(output, 'lan-recent-logins.png'), fullPage: true });
+
+    const external = await context.newPage();
+    await external.setContent(`<a id="open" href="${url}">開啟儀表板</a>`);
+    await external.click('#open');
+    await external.waitForSelector('#heading', { timeout: 10000 });
+    record('從外部連結開啟仍保留登入', (await external.textContent('#heading')).includes('任務與成果'), 'SameSite=Lax');
+    await external.close();
 
     const local = await context.newPage();
     await local.goto(loopbackUrl, { waitUntil: 'networkidle' });

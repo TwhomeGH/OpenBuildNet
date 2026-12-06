@@ -78,6 +78,8 @@ function renderLocalCard(snapshot) {
         ),
       );
     if (server.lan_url) card.append(renderLanAccess(server));
+    if (server.lan && Array.isArray(server.recent_logins))
+      card.append(renderRecentLogins(server));
   }
   card.append(el('p', 'GPU、溫度：尚未接入；不以 0 代替未知。', 'muted'));
   return card;
@@ -140,11 +142,10 @@ function renderLanAccess(server) {
       state.lanNotice ? 'callout' : 'muted',
     ),
   );
-  lan.append(renderRecentLogins(server));
   return lan;
 }
 
-/** 顯示最近登入；資料只由 loopback API 回傳，LAN 裝置不會看到。 */
+/** 顯示最近登入；所有已授權來源（含 LAN）都可看到。 */
 function renderRecentLogins(server) {
   const block = el('div', undefined, 'recent-logins');
   block.append(el('h4', '最近登入'));

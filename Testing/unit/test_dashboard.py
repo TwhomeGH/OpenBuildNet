@@ -267,7 +267,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(server.token, 'secret')
 
     def test_status_exposes_lan_url_only_to_loopback(self):
-        """LAN 網址與最近登入只回給 loopback；其他來源拿到 None。"""
+        """LAN 網址仍只回 loopback；最近登入則給所有已授權來源。"""
         server = self.start_token_server(managed=True, trust_loopback=True)
         with tempfile.TemporaryDirectory() as temporary:
             audit = AuditLog(Path(temporary) / 'audit.ndjson')
@@ -287,7 +287,7 @@ class DashboardTests(unittest.TestCase):
             payload = json.loads(body)['server']
             self.assertIsNone(payload['lan_url'])
             self.assertFalse(payload['token_managed'])
-            self.assertIsNone(payload['recent_logins'])
+            self.assertEqual(payload['recent_logins'][0]['source_ip'], '192.0.2.9')
 
     def test_lan_requests_require_token_and_exchange_cookie(self):
         """非 loopback 需要 token；以 query 換 cookie 後才能讀取。"""
@@ -318,16 +318,26 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(request('/?token=wrong')[0], 200)
             status, headers, _ = request('/?token=secret')
             self.assertEqual(status, 303)
-            self.assertEqual(headers['Location'], '/')
+            self.assertEqual(headers['Location'], '/?login=1')
             self.assertIn('obn_token=secret', headers['Set-Cookie'])
             self.assertIn('Max-Age=31536000', headers['Set-Cookie'])
-            status, _, body = request('/', {'Cookie': 'obn_token=secret'})
+            status, headers, body = request('/', {'Cookie': 'obn_token=secret'})
             self.assertEqual(status, 200)
             self.assertIn(b'OpenBuildNet', body)
+            self.assertIn('SameSite=Lax', headers['Set-Cookie'])
         finally:
             server.shutdown()
             server.server_close()
             thread.join()
+
+    def test_favicon_is_not_logged_as_unauthorized(self):
+        """瀏覽器自動請求 favicon 不應污染安全事件日誌。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            audit = AuditLog(Path(temporary) / 'audit.ndjson')
+            server = self.start_token_server()
+            server.audit = audit
+            self.assertEqual(self.request(server, 'GET', '/favicon.ico')[0], 204)
+            self.assertFalse((Path(temporary) / 'audit.ndjson').exists())
 
     def test_login_form_recovers_persistent_cookie(self):
         """cookie 遺失時可由 /login 重新輸入 token，並取得持久 cookie。"""
@@ -343,9 +353,11 @@ class DashboardTests(unittest.TestCase):
             b'token=secret',
         )
         self.assertEqual(status, 303)
-        self.assertEqual(headers['Location'], '/')
+        self.assertEqual(headers['Location'], '/?login=1')
         self.assertIn('obn_token=secret', headers['Set-Cookie'])
         self.assertIn('Max-Age=31536000', headers['Set-Cookie'])
+        self.assertIn('expires=', headers['Set-Cookie'])
+        self.assertIn('Priority=High', headers['Set-Cookie'])
         self.assertEqual(self.request(server, 'GET', '/', {'Cookie': 'obn_token=secret'})[0], 200)
         status, headers, body = self.request(
             server,
@@ -358,6 +370,9 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn('Set-Cookie', headers)
         self.assertIn(b'token', body)
         self.assertIn('token 不正確'.encode('utf-8'), body)
+        status, _, body = self.request(server, 'GET', '/?login=1')
+        self.assertEqual(status, 200)
+        self.assertIn('沒有保留 cookie'.encode('utf-8'), body)
 
 class MonitorTests(unittest.TestCase):
     """驗證 worker 取樣狀態能區分排程、取樣中與連續失敗。"""

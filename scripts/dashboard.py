@@ -1,6 +1,7 @@
 """本機唯讀 dashboard：任務索引、產物串流與本機／SSH worker 診斷。"""
 import argparse
 from datetime import datetime, timedelta, timezone
+from email.utils import formatdate
 import hmac
 import html
 from http.cookies import SimpleCookie
@@ -160,19 +161,21 @@ class AuditLog:
 
 
 def token_cookie(token: str) -> str:
-    """建立 HttpOnly、SameSite=Strict 的持久 cookie。
+    """建立 HttpOnly、SameSite=Lax 的持久 cookie。
 
-    token 本身不變，cookie 遺失時可從 /login 重新輸入；輪替 token 後舊 cookie
-    因值不同而立即失效。
+    Lax 讓從其他 App／書籤開啟的頂層導覽仍會帶 cookie；POST 輪替仍有
+    Host／Origin 檢查。token 遺失時可從 /login 重新輸入。
     """
     cookie = SimpleCookie()
     cookie[TOKEN_COOKIE] = token
     morsel = cookie[TOKEN_COOKIE]
     morsel['httponly'] = True
-    morsel['samesite'] = 'Strict'
+    morsel['samesite'] = 'Lax'
     morsel['path'] = '/'
     morsel['max-age'] = TOKEN_MAX_AGE
-    return morsel.OutputString()
+    # 同時提供 Expires，讓不支援 Max-Age 的瀏覽器仍保留；Priority 降低被淘汰機率。
+    morsel['expires'] = formatdate(time.time() + TOKEN_MAX_AGE, usegmt=True)
+    return morsel.OutputString() + '; Priority=High'
 
 
 def login_page(error: str = '') -> str:
@@ -232,7 +235,7 @@ class PeerStatus(TypedDict):
 
 
 class RecentLogin(TypedDict):
-    """最近登入事件；只提供給 loopback 頁面。"""
+    """最近登入事件；已授權來源可見。"""
 
     ts: str
     """事件時間（UTC ISO 8601）。"""
@@ -290,7 +293,7 @@ class ServerInfo(TypedDict):
     """token 是否由 dashboard 的檔案管理；True 時頁面可重新產生。"""
 
     recent_logins: list[RecentLogin] | None
-    """最近 5 次登入（成功與失敗）；只回給 loopback，LAN 來源為 None。"""
+    """最近 5 次登入（成功與失敗）；已授權來源可見。"""
 
 
 class StatusSnapshot(TypedDict):
@@ -605,6 +608,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         """停用內建 access log；狀態由 /api/status 呈現。"""
 
+    def handle_one_request(self):
+        """客戶端中途關閉連線時安靜結束，不產生 traceback。"""
+        try:
+            super().handle_one_request()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            self.close_connection = True
+
     def token_from_request(self) -> str | None:
         """依序從 Authorization、cookie、query 取出 token。"""
         header = self.headers.get('Authorization', '')
@@ -669,7 +679,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         self.audit_event('login', 'success', path='/login', detail='form')
         self.headers_for(303, 'text/plain; charset=utf-8', 0)
-        self.send_header('Location', '/')
+        self.send_header('Location', '/?login=1')
         self.send_header('Set-Cookie', token_cookie(self.server.token))
         self.end_headers()
 
@@ -692,11 +702,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
             else:
                 self.send_login()
             return
+        if path == '/favicon.ico':
+            # 瀏覽器會自動請求；沒有資產也不應記成未授權安全事件。
+            self.send_response(204)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
         if not self.authorized():
             if path == '/':
+                retry = (parse_qs(parsed.query).get('login') or [None])[0]
                 if token:
                     self.audit_event('login', 'failure', path='/', detail='invalid_query_token')
-                error = '連結已失效，請重新輸入 token。' if token else ''
+                    error = '連結已失效，請重新輸入 token。'
+                elif retry:
+                    error = '登入成功，但瀏覽器沒有保留 cookie；請允許網站資料或關閉無痕模式後再試。'
+                else:
+                    error = ''
                 self.send_login(200, error)
             else:
                 self.audit_event('unauthorized', 'failure', path=path)
@@ -705,7 +726,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if path == '/' and token and self.server.token and hmac.compare_digest(token, self.server.token):
             self.audit_event('login', 'success', path='/', detail='query_token')
             self.headers_for(303, 'text/plain; charset=utf-8', 0)
-            self.send_header('Location', '/')
+            self.send_header('Location', '/?login=1')
             self.send_header('Set-Cookie', token_cookie(token))
             self.end_headers()
             return
@@ -718,12 +739,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 data = self.server.monitor.read()
                 loopback = self.server.trust_loopback and is_loopback(self.client_address[0])
                 audit = getattr(self.server, 'audit', None)
-                # token 與登入來源只回給 loopback，LAN 裝置不應取得其他裝置的資訊。
+                # token 與 LAN 網址只回給 loopback；最近登入則給所有已授權來源，
+                # 讓平常從 iPad 使用的人也能看到登入成功／失敗與來源。
                 data['server']['lan_url'] = self.server.lan_url if loopback else None
                 data['server']['token_managed'] = bool(loopback and self.server.token_managed)
-                data['server']['recent_logins'] = (
-                    audit.recent_logins(5) if loopback and audit else None
-                )
+                data['server']['recent_logins'] = audit.recent_logins(5) if audit else None
                 self.json_response(data)
             elif match := re.fullmatch(r'/api/tasks/([0-9a-f]{32})(?:/files/([a-z]+))?', path):
                 task_id, key = match.groups()
@@ -747,7 +767,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             ):
                 # 只放行頂層資產與 web/js/*.js；模組名稱限制字元，避免路徑跳脫。
                 relative = 'index.html' if path == '/' else path.lstrip('/')
-                self.send_file(ROOT / 'web' / relative)
+                cookie = None
+                loopback = self.server.trust_loopback and is_loopback(self.client_address[0])
+                if path == '/' and not loopback and self.server.token:
+                    # 每次開首頁刷新 cookie 期限與 SameSite 設定。
+                    cookie = token_cookie(self.server.token)
+                self.send_file(ROOT / 'web' / relative, cookie=cookie)
             else:
                 self.send_error(404)
         except (OSError, ValueError):
@@ -816,7 +841,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def send_file(self, path, attachment=False):
+    def send_file(self, path, attachment=False, cookie=None):
         """傳送已授權的檔案，支援單段 byte Range 與有界讀取。"""
         size = path.stat().st_size
         start, end, code = 0, size - 1, 200
@@ -839,6 +864,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             content_type = 'text/javascript; charset=utf-8'
         self.headers_for(code, content_type, max(0, end - start + 1))
         self.send_header('Accept-Ranges', 'bytes')
+        if cookie:
+            self.send_header('Set-Cookie', cookie)
         if code == 206:
             self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
         if attachment:

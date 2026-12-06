@@ -328,6 +328,9 @@
                                 <a class="function" href="#DashboardHandler.log_message">log_message</a>
                         </li>
                         <li>
+                                <a class="function" href="#DashboardHandler.handle_one_request">handle_one_request</a>
+                        </li>
+                        <li>
                                 <a class="function" href="#DashboardHandler.token_from_request">token_from_request</a>
                         </li>
                         <li>
@@ -641,10 +644,10 @@ body。寫入失敗不影響請求，只印到 stderr。</p>
     </div>
     <a class="headerlink" href="#token_cookie"></a>
     
-            <div class="docstring"><p>建立 HttpOnly、SameSite=Strict 的持久 cookie。</p>
+            <div class="docstring"><p>建立 HttpOnly、SameSite=Lax 的持久 cookie。</p>
 
-<p>token 本身不變，cookie 遺失時可從 /login 重新輸入；輪替 token 後舊 cookie
-因值不同而立即失效。</p>
+<p>Lax 讓從其他 App／書籤開啟的頂層導覽仍會帶 cookie；POST 輪替仍有
+Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
 </div>
 
 
@@ -824,7 +827,7 @@ body。寫入失敗不影響請求，只印到 stderr。</p>
     </div>
     <a class="headerlink" href="#RecentLogin"></a>
     
-            <div class="docstring"><p>最近登入事件；只提供給 loopback 頁面。</p>
+            <div class="docstring"><p>最近登入事件；已授權來源可見。</p>
 </div>
 
 
@@ -1072,7 +1075,7 @@ body。寫入失敗不影響請求，只印到 stderr。</p>
     </div>
     <a class="headerlink" href="#ServerInfo.recent_logins"></a>
     
-            <div class="docstring"><p>最近 5 次登入（成功與失敗）；只回給 loopback，LAN 來源為 None。</p>
+            <div class="docstring"><p>最近 5 次登入（成功與失敗）；已授權來源可見。</p>
 </div>
 
 
@@ -1664,6 +1667,21 @@ GET /api/status 看到取樣中，而不是被當成失敗。</p>
 
 
                             </div>
+                            <div id="DashboardHandler.handle_one_request" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">handle_one_request</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardHandler.handle_one_request"></a>
+    
+            <div class="docstring"><p>客戶端中途關閉連線時安靜結束，不產生 traceback。</p>
+</div>
+
+
+                            </div>
                             <div id="DashboardHandler.token_from_request" class="classattr">
                                 <div class="attr function">
             
@@ -1803,7 +1821,7 @@ GET /api/status 看到取樣中，而不是被當成失敗。</p>
                                 <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">send_file</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">path</span>, </span><span class="param"><span class="n">attachment</span><span class="o">=</span><span class="kc">False</span></span><span class="return-annotation">):</span></span>
+        <span class="name">send_file</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">path</span>, </span><span class="param"><span class="n">attachment</span><span class="o">=</span><span class="kc">False</span>, </span><span class="param"><span class="n">cookie</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
 
         
     </div>

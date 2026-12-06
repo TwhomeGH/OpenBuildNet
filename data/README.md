@@ -49,7 +49,7 @@
     - [解鎖頁](runs/20261205T234104Z-lan-login/login.png)
     - [登入後首頁](runs/20261205T234104Z-lan-login/home.png)
     - [手機解鎖頁](runs/20261205T234126Z-lan-login-mobile/login.png)
-  - [安全事件與最近登入](runs/20261205T235512Z-lan-login-audit/recent-logins.png)
+  - [安全事件與最近登入](runs/20261206T073801Z-lan-recent-lax/lan-recent-logins.png)
     - [手機登入與最近登入](runs/20261205T235410Z-lan-login-audit-mobile/recent-logins.png)
   - [版本比對精度與內容雜湊驗收](runs/20261204T045021Z-version-content/README.md)
     - [部署前狀態](runs/20261204T045021Z-version-content/status_before.txt)
