@@ -30,6 +30,48 @@ def load_peers(path=CONFIG):
     return peers
 
 
+def load_host(path=CONFIG):
+    """讀取 dashboard 的綁定位址設定。
+
+    Args:
+        path: TOML 設定檔；`host` 可省略，表示使用 loopback 預設。
+
+    Returns:
+        綁定位址；未設定時為 None。
+
+    Raises:
+        OSError: 檔案存在但無法讀取。
+        ValueError: `host` 不是非空字串或 TOML 無法解析。"""
+    path = Path(path)
+    if not path.exists():
+        return None
+    data = tomllib.loads(path.read_text(encoding='utf-8'))
+    host = data.get('host')
+    if host is None:
+        return None
+    if not isinstance(host, str) or not host.strip():
+        raise ValueError('host 必須是非空字串')
+    return host.strip()
+
+
+def resolve_host(cli_host=None, config=CONFIG):
+    """決定 dashboard 綁定位址；CLI 明確指定時覆寫設定檔。
+
+    Args:
+        cli_host: `--host` 提供的位址；None 表示未指定。
+        config: 設定檔路徑。
+
+    Returns:
+        (綁定位址, 來源說明)。"""
+    if cli_host:
+        return cli_host, '--host'
+    host = load_host(config)
+    if host:
+        return host, _display_path(config)
+    return '127.0.0.1', '預設 loopback'
+
+
+
 def _display_path(path):
     """盡量以專案相對路徑顯示設定檔位置。"""
     try:

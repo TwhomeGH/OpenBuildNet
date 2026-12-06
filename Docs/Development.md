@@ -110,18 +110,22 @@ python scripts/openbuildnet.py show <task_id>
 
 ## 本機觀測台
 
-`scripts/dashboard.py` 啟動唯讀觀測台，預設 <http://127.0.0.1:18620>。服務只綁 loopback，提供任務索引與設備監控，不執行派工或變更設定。
+`scripts/dashboard.py` 啟動唯讀觀測台，預設 <http://127.0.0.1:18620>；若 `config/dashboard.toml` 設定 `host`，會依該值綁定。提供任務索引與設備監控，不執行派工或變更設定。
 
-- 節點清單在 `config/dashboard.toml`；值是 `~/.ssh/config` 的 Host 別名，本機不需要列在這裡：
+- 節點與綁定位址在 `config/dashboard.toml`：
 
   ```toml
+  # 0.0.0.0 開放區網（需要 token）；127.0.0.1 僅本機
+  host = "0.0.0.0"
+
+  # ~/.ssh/config 的 Host 別名；本機不需要列在這裡
   peers = ["build-arch"]
   ```
 
-- VS Code：**Dashboard（節點設定）** 讀取設定檔；**Dashboard（僅本機）** 加上 `--no-peers`，不查 SSH。
-- 終端機：`python -B scripts/dashboard.py --port 18620`，或執行工作 **OpenBuildNet: Start dashboard**。
-- `--peer` 明確指定時**覆寫**設定檔（不是合併）；`--no-peers` 只顯示本機；`--config` 可指定其他 TOML 檔。設定檔缺少或 `peers = []` 時只顯示本機。
-- 重啟：工作 **OpenBuildNet: Restart dashboard**。它會確認 18620 的 process 命令列是本專案的 `scripts/dashboard.py`，沿用原本的 `--host`／`--config`／`--token`；節點由設定檔重讀，**不沿用舊 process 的臨時 `--peer`**。舊 process 若以 `--no-peers` 啟動，重啟仍沿用僅本機模式。停止後在同一個 task 終端前景啟動新 process；Ctrl+C 可停止，日誌直接顯示。埠被其他程式占用時拒絕。
+- VS Code：**Dashboard（config/dashboard.toml）** 依設定啟動；**Dashboard（僅本機）** 明確使用 `--host 127.0.0.1 --no-peers`，不查 SSH。**Start dashboard** 與 **Restart dashboard** 都讀同一份 `host`／`peers`；沒有另外的 LAN 啟動工作。
+- 終端機：`python -B scripts/dashboard.py --port 18620`；要暫時只開本機時加 `--host 127.0.0.1`。`--host` 明確指定時**覆寫**設定檔。
+- `--peer` 明確指定時**覆寫**設定檔（不是合併）；`--no-peers` 只顯示本機；`--config` 可指定其他 TOML 檔。設定檔缺少 `host` 時回到 loopback；缺少或 `peers = []` 時只顯示本機。
+- `Start dashboard` 是「埠忙碌就失敗」的單純啟動；`Restart dashboard` 會先確認 18620 的 process 是本專案的 `scripts/dashboard.py`，停止後在**同一個 task 終端前景**啟動。重啟的 host 優先序是：明確 `--host` → 設定檔 `host` → 舊 process 的 `--host` → loopback；因此設定檔的 LAN 偏好不會因重啟消失。節點仍由設定檔重讀，**不沿用舊 process 的臨時 `--peer`**；舊 process 若以 `--no-peers` 啟動，重啟仍沿用僅本機模式。Ctrl+C 可停止，日誌直接顯示。埠被其他程式占用時拒絕。
 - worker 診斷每 15 秒取樣；每個 peer 由獨立 daemon 檢查，單一節點逾時不阻塞其他節點。失敗時頁面保留最後有效讀值。
 - `capabilities`／`diagnostics` 回報 `protocol_version` 與 `features`；dashboard 顯示自己的協定與 worker 協定，缺失或不同時標示不相容，不當成正常。
 - 批次維運讀同一份 `config/dashboard.toml`：`status --all`、`deploy --all`、`rollback --all`；部署只封裝一次，單一節點失敗不中止其他人，批次退出碼 1 表示有失敗。詳見[原子更新與回滾](WindowsArchSSH.md#批次狀態與部署)。
@@ -138,10 +142,10 @@ python scripts/openbuildnet.py show <task_id>
 
 ### 平板或區網存取（選填）
 
-預設只綁 `127.0.0.1`。要在同一區網的平板開啟，直接綁定 `0.0.0.0`：
+預設程式仍是 loopback，但本專案的 `config/dashboard.toml` 目前設為 `host = "0.0.0.0"`，所以 Start／Restart 會直接開 LAN。要永久改回本機就改設定檔；要一次性覆寫：
 
 ```powershell
-python -B scripts/dashboard.py --port 18620 --host 0.0.0.0
+python -B scripts/dashboard.py --port 18620 --host 127.0.0.1
 ```
 
 第一次啟動會自動產生 token 並寫入 `data/dashboard-token`（Git 忽略；POSIX 以 0600 建立，Windows 依使用者設定檔 ACL），終端印出 `http://<區網IP>:18620/?token=<字串>`。平板開一次後由 HttpOnly、SameSite=Lax cookie 接手，303 導向 `/?login=1`；cookie 保留 **365 天**，之後直接開 `http://<區網IP>:18620/` 即可。token 本身不會因重啟或時間自動失效；dashboard 重啟會沿用同一個 `data/dashboard-token`。Lax 讓從其他 App／書籤開啟的頂層導覽仍會帶 cookie；token 輪替的 POST 仍有 Host／Origin 檢查。
@@ -169,7 +173,7 @@ Invoke-RestMethod -Method Post http://127.0.0.1:18620/api/token/rotate |
 New-NetFirewallRule -DisplayName "OpenBuildNet dashboard" -Direction Inbound -Protocol TCP -LocalPort 18620 -Action Allow -Profile Private
 ```
 
-VS Code 工作 **OpenBuildNet: Start dashboard (LAN)** 會用 `--host 0.0.0.0` 啟動，不需要事先設定環境變數；token 由服務自動產生並印在終端。
+VS Code 工作 **OpenBuildNet: Start dashboard** 會依 `config/dashboard.toml` 的 `host` 與 `peers` 啟動；目前設定為 `0.0.0.0`，因此會自動產生 token 並印在終端。若要暫時只開本機，使用 **Dashboard（僅本機）** 或加 `--host 127.0.0.1`。
 
 ## 文件站
 

@@ -43,6 +43,12 @@
                     <a class="function" href="#load_peers">load_peers</a>
             </li>
             <li>
+                    <a class="function" href="#load_host">load_host</a>
+            </li>
+            <li>
+                    <a class="function" href="#resolve_host">resolve_host</a>
+            </li>
+            <li>
                     <a class="function" href="#resolve_peers">resolve_peers</a>
             </li>
             <li>
@@ -132,6 +138,53 @@ nodes_config    </h1>
 <p>Raises:
     OSError: 檔案存在但無法讀取。
     ValueError: <code>peers</code> 型別錯誤或 TOML 無法解析。</p>
+</div>
+
+
+                </section>
+                <section id="load_host">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">load_host</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">path</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/config/dashboard.toml'</span><span class="p">)</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#load_host"></a>
+    
+            <div class="docstring"><p>讀取 dashboard 的綁定位址設定。</p>
+
+<p>Args:
+    path: TOML 設定檔；<code>host</code> 可省略，表示使用 loopback 預設。</p>
+
+<p>Returns:
+    綁定位址；未設定時為 None。</p>
+
+<p>Raises:
+    OSError: 檔案存在但無法讀取。
+    ValueError: <code>host</code> 不是非空字串或 TOML 無法解析。</p>
+</div>
+
+
+                </section>
+                <section id="resolve_host">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">resolve_host</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">cli_host</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">config</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/config/dashboard.toml'</span><span class="p">)</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#resolve_host"></a>
+    
+            <div class="docstring"><p>決定 dashboard 綁定位址；CLI 明確指定時覆寫設定檔。</p>
+
+<p>Args:
+    cli_host: <code>--host</code> 提供的位址；None 表示未指定。
+    config: 設定檔路徑。</p>
+
+<p>Returns:
+    (綁定位址, 來源說明)。</p>
 </div>
 
 

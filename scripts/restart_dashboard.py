@@ -8,6 +8,8 @@ import time
 
 import psutil
 
+from nodes_config import CONFIG, load_host
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = (ROOT / 'scripts' / 'dashboard.py').resolve()
 
@@ -98,10 +100,15 @@ def restart(port, host=None, peers=None, no_peers=False, token=None, config=None
             raise SystemExit(f'連接埠 {port} 由其他程式占用：PID {pid} {cmdline}')
         inherited = inherited or parse_options(cmdline[1:])
     if inherited is not None:
-        host = host or inherited.host
-        token = token or inherited.token
         config = config or inherited.config
+        token = token or inherited.token
         no_peers = no_peers or inherited.no_peers
+    try:
+        configured_host = load_host(config or CONFIG)
+    except (OSError, ValueError) as error:
+        raise SystemExit(f'無法讀取 dashboard 位址設定 {config or CONFIG}：{error}') from error
+    if not host:
+        host = configured_host or (inherited.host if inherited else None)
     if no_peers and peers:
         raise SystemExit('--peer 與 --no-peers 不能同時使用')
     for pid in pids:

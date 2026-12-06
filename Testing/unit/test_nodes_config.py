@@ -34,6 +34,22 @@ class NodesConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 nodes_config.command_peers(None, True, path)
 
+    def test_host_resolution_reads_config_and_cli_override(self):
+        """host 省略時讀設定；CLI 明確指定時覆寫；缺少時回 loopback。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'dashboard.toml'
+            path.write_text('host = "0.0.0.0"\npeers = ["a"]\n', encoding='utf-8')
+            self.assertEqual(nodes_config.load_host(path), '0.0.0.0')
+            self.assertEqual(nodes_config.resolve_host(None, path)[0], '0.0.0.0')
+            self.assertEqual(nodes_config.resolve_host('127.0.0.1', path)[0], '127.0.0.1')
+            path.write_text('peers = ["a"]\n', encoding='utf-8')
+            self.assertIsNone(nodes_config.load_host(path))
+            self.assertEqual(nodes_config.resolve_host(None, path)[0], '127.0.0.1')
+            bad = Path(temporary) / 'bad.toml'
+            bad.write_text('host = 1\n', encoding='utf-8')
+            with self.assertRaises(ValueError):
+                nodes_config.load_host(bad)
+
 
 if __name__ == '__main__':
     unittest.main()

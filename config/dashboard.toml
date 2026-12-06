@@ -1,3 +1,7 @@
+# dashboard 綁定位址。0.0.0.0 開放區網（需要 token）；127.0.0.1 僅本機。
+# Start／Restart 與 VS Code 的設定啟動都讀這個值；--host 可一次性覆寫。
+host = "0.0.0.0"
+
 # OpenBuildNet dashboard 監控的遠端節點。
 # 值是 ~/.ssh/config 的 Host 別名；本機節點不需要列在這裡。
 peers = ["build-arch"]

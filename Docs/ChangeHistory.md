@@ -1,5 +1,29 @@
 # ChangeHistory
 
+## 2026.12.6 Dashboard 啟動模式收斂到 config
+
+**類型**: 修正 · **檔案**: `config/dashboard.toml`、`scripts/nodes_config.py`、`scripts/dashboard.py`、`scripts/restart_dashboard.py`、`.vscode/tasks.json`、`.vscode/launch.json`、`Testing/unit/test_nodes_config.py`、`Testing/unit/test_restart_dashboard.py`、`Docs/Development.md`、`TODO.md`
+
+### 原因
+
+LAN 偏好只存在 `Start dashboard (LAN)` task 的 `--host`；一般的 Start 用 loopback，Restart 只沿用舊 process 的 host。舊 process 不存在時，純 Restart 會回到 loopback；如果舊 process 是 loopback，重啟也不會變 LAN。Start 與 Restart 因而像兩個不同模式。
+
+### 修改
+
+- `config/dashboard.toml` 新增 `host = "0.0.0.0"`；程式預設仍是 loopback，沒有 `host` 設定時不主動對外。
+- `dashboard.py` 省略 `--host` 時讀設定檔；`--host` 明確指定時覆寫。啟動輸出顯示實際綁定位址與來源。
+- `restart_dashboard.py` 的 host 優先序：明確 `--host` → 設定檔 `host` → 舊 process 的 host → loopback。沒有舊 process 時仍依設定檔開 LAN。
+- 移除重複的 **Start dashboard (LAN)** task；Start／Restart 共用同一份 host／peers。
+- **Dashboard（僅本機）** 明確加 `--host 127.0.0.1`；**Dashboard（config/dashboard.toml）** 依設定啟動。
+
+### 驗收
+
+- `python scripts/dashboard.py --port 18647`（不帶 host）輸出 `綁定：0.0.0.0（config/dashboard.toml）`，`/api/status` 回 `host=192.168.0.102`、`lan=true`。
+- 無執行中 process 時 `restart_dashboard.restart(18647)` 回 `host: 0.0.0.0`，不再落到 loopback。
+- 測試涵蓋 config host、CLI 覆寫、無 process 重啟與非法 host。
+- 證據：`data/runs/20261206T074951Z-dashboard-host-config/`。
+- `pytest Testing`：123 passed、1 skipped。
+
 ## 2026.12.6 Dashboard 安全事件紀錄
 
 **類型**: 功能 · **檔案**: `scripts/dashboard.py`、`web/js/nodes.js`、`web/js/types.d.ts`、`web/style.css`、`Testing/unit/test_dashboard.py`、`Testing/ui/dashboard_login_check.js`、`Docs/Development.md`、`data/README.md`、`.gitignore`、`TODO.md`

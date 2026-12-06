@@ -85,6 +85,33 @@ class RestartDashboardTests(unittest.TestCase):
         self.assertIn('--peer', arguments)
         self.assertIn('temporary', arguments)
 
+    def test_restart_without_process_uses_config_host(self):
+        """沒有執行中的 dashboard 時，重啟仍依設定檔維持 LAN。"""
+        with (
+            patch.object(restart, 'listener_pids', return_value=set()),
+            patch.object(restart, 'load_host', return_value='0.0.0.0'),
+        ):
+            config = restart.restart(18620)
+        self.assertEqual(config['host'], '0.0.0.0')
+
+    def test_explicit_host_wins_over_config(self):
+        """明確 --host 可暫時覆寫設定檔的 LAN 偏好。"""
+        with (
+            patch.object(restart, 'listener_pids', return_value=set()),
+            patch.object(restart, 'load_host', return_value='0.0.0.0'),
+        ):
+            config = restart.restart(18620, host='127.0.0.1')
+        self.assertEqual(config['host'], '127.0.0.1')
+
+    def test_invalid_config_host_is_rejected(self):
+        """設定檔 host 型別錯誤時不在猜測下啟動。"""
+        with (
+            patch.object(restart, 'listener_pids', return_value=set()),
+            patch.object(restart, 'load_host', side_effect=ValueError('bad host')),
+        ):
+            with self.assertRaises(SystemExit):
+                restart.restart(18620)
+
     def test_refuses_foreign_listener(self):
         """連接埠被其他程式占用時拒絕，不殺錯 process。"""
         with (

@@ -50,6 +50,7 @@ v0.1 的目標是讓自治節點在沒有中央服務的情況下協商、執行
 - [x] Web 版面安全間距與響應式（1/1）。桌面加大頁面邊距與底部工作列安全距離；1100px 以下頂部導覽、820px 以下節點表改卡片，任務與設備頁在 768／390 也改為可讀版面。
 - [x] LAN token 遺失復原（1/1）。cookie 改為一年期持久 cookie；`/` 顯示解鎖頁，`/login` 可重新輸入 token，API 401 會導向解鎖頁。
 - [x] Dashboard 安全事件紀錄（1/1）。只記登入、未授權、Host／Origin 拒絕與 token 輪替；JSONL 按 1 MiB 輪替保留 5 份，最近登入給所有已授權來源顯示。
+- [x] Dashboard 啟動模式單一來源（1/1）。`host` 與 `peers` 都放進 `config/dashboard.toml`；Start／Restart 共用，移除重複的 LAN 啟動工作，重啟不再因舊 process 而回到 loopback。
 - [x] 多節點維運（5/5）。以 `config/dashboard.toml` 的 `peers` 為單一節點清單；SSH 只作傳輸，不為此新增中央服務。
   - [x] 版本包 manifest 與內容識別。新增 manifest schema、不可變 release ID、archive SHA-256、worker protocol／features、最低 bootstrap、channel、撤回／過期與同 release 略過；先供 SSH 推送使用，worker 向中央服務拉取另案評估。
   - [x] Manifest 簽章與信任根。Ed25519 canonical manifest、離線私鑰、進版控公鑰、本機與 worker trust 驗簽；首次信任後固定使用，輪替以明確信任重置流程處理。

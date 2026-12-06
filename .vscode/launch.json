@@ -14,13 +14,13 @@
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/dashboard.py",
-      "args": ["--port", "18620", "--no-peers"],
+      "args": ["--port", "18620", "--host", "127.0.0.1", "--no-peers"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": true
     },
     {
-      "name": "OpenBuildNet: Dashboard（節點設定）",
+      "name": "OpenBuildNet: Dashboard（config/dashboard.toml）",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/dashboard.py",

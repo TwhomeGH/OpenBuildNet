@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 
 import psutil
 import openbuildnet
-from nodes_config import CONFIG, load_peers, resolve_peers, validate_aliases
+from nodes_config import CONFIG, load_peers, resolve_host, resolve_peers, validate_aliases
 from openbuildnet_peer import RECEIVE_COMMAND
 from dashboard_data import TaskIndex
 from version_info import FEATURES, PROTOCOL_VERSION, WorkerVersion, read_version
@@ -889,7 +889,8 @@ def main():
     """啟動唯讀服務；預設 loopback，對外綁定時要求共用 token。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=18620)
-    parser.add_argument('--host', default='127.0.0.1', help='綁定位址；非 loopback 需 token')
+    parser.add_argument('--host', default=None,
+                        help='綁定位址；省略時讀 config 的 host，預設 127.0.0.1')
     parser.add_argument('--token', default=os.environ.get(TOKEN_ENV),
                         help=f'LAN 存取 token；預設讀 {TOKEN_ENV}')
     parser.add_argument('--config', default=str(CONFIG),
@@ -908,7 +909,11 @@ def main():
         validate_aliases(peers, source=peer_source)
     except ValueError as error:
         parser.error(str(error))
-    lan = args.host not in LOOPBACK_HOSTS
+    try:
+        host, host_source = resolve_host(args.host, args.config)
+    except (OSError, ValueError) as error:
+        parser.error(f'無法讀取 dashboard 位址設定 {args.config}：{error}')
+    lan = host not in LOOPBACK_HOSTS
     token_managed = False
     if lan and not args.token:
         try:
@@ -917,23 +922,24 @@ def main():
             parser.error(f'無法建立 dashboard token：{error}')
         token_managed = True
         print(f'已自動產生 LAN token：{_TOKEN_FILE.relative_to(ROOT)}', flush=True)
-    server = DashboardServer((args.host, args.port), DashboardHandler)
+    server = DashboardServer((host, args.port), DashboardHandler)
     server.token = args.token
     server.token_managed = token_managed
     server.lan = lan
     server.token_lock = threading.Lock()
     server.audit = AuditLog(audit_log_path(server.server_port))
-    server.allowed_hosts = allowed_hosts(args.host, server.server_port)
+    server.allowed_hosts = allowed_hosts(host, server.server_port)
     server.index = TaskIndex([ROOT / 'data/runs', openbuildnet.STATE])
     server.index.scan()
     server.index_lock = threading.Lock()
-    host = display_host(args.host)
-    server.base_url = f'http://{host}:{server.server_port}'
+    display = display_host(host)
+    server.base_url = f'http://{display}:{server.server_port}'
     server.lan_url = f'{server.base_url}/?token={args.token}' if lan else None
-    server.monitor = Monitor(peers, server.server_port, host, lan)
+    server.monitor = Monitor(peers, server.server_port, display, lan)
     threading.Thread(target=server.monitor.run, daemon=True).start()
     suffix = '（LAN 存取需 token）' if lan else ''
-    print(f'OpenBuildNet dashboard: http://{host}:{server.server_port}{suffix}', flush=True)
+    print(f'OpenBuildNet dashboard: http://{display}:{server.server_port}{suffix}', flush=True)
+    print(f'綁定：{host}（{host_source}）', flush=True)
     print(f'節點：{", ".join(peers) if peers else "未設定"}（{peer_source}）', flush=True)
     if lan:
         print(f'LAN 首次開啟：{server.lan_url}', flush=True)
