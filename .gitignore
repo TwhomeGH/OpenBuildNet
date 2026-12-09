@@ -12,3 +12,5 @@ node_modules/
 /data/logs/
 /data/.dashboard-token.*
 /data/release-signing-key.pem
+Docs/UseCases/04-development-services.md
+examples/*/.build/*
