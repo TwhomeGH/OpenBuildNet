@@ -151,6 +151,74 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(dashboard.resolve_peers(['from-cli'], False, path)[0], ['from-cli'])
             self.assertEqual(dashboard.resolve_peers(None, True, path)[0], [])
 
+    def test_maintenance_overrides_roundtrip_and_merge(self):
+        """Web override 可持久化，且 false 可覆寫設定檔的維護預設。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'peer-maintenance.json'
+            until = datetime(2026, 12, 9, 18, 0, tzinfo=timezone.utc)
+            dashboard.write_maintenance_overrides(
+                {'build-arch': {'enabled': True, 'until': until}}, path)
+            loaded = dashboard.load_maintenance_overrides(path)
+            self.assertTrue(loaded['build-arch']['enabled'])
+            self.assertEqual(loaded['build-arch']['until'], until)
+            config = {'build-arch': None, 'other': None}
+            self.assertEqual(dashboard.merge_maintenance(config, loaded),
+                             {'build-arch': until, 'other': None})
+            dashboard.write_maintenance_overrides(
+                {'build-arch': {'enabled': False, 'until': None}}, path)
+            loaded = dashboard.load_maintenance_overrides(path)
+            self.assertEqual(dashboard.merge_maintenance(config, loaded), {'other': None})
+
+    def test_maintenance_endpoint_updates_state_and_runtime_file(self):
+        """已授權來源可切換維護；立即更新狀態並寫入 override。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            server = self.start_token_server(managed=False, trust_loopback=True)
+            server.monitor = Monitor(['build-arch'])
+            server.maintenance_file = Path(temporary) / 'peer-maintenance.json'
+            body = json.dumps({'peer': 'build-arch', 'enabled': True}).encode('utf-8')
+            status, _, response = self.request(
+                server, 'POST', '/api/maintenance',
+                {'Content-Type': 'application/json'}, body)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(response)['peer']['state'], 'maintenance')
+            self.assertEqual(server.monitor.read()['peers']['build-arch']['state'], 'maintenance')
+            self.assertEqual(json.loads(server.maintenance_file.read_text(encoding='utf-8')),
+                             {'build-arch': {'enabled': True, 'until': None}})
+
+            body = json.dumps({'peer': 'build-arch', 'enabled': False}).encode('utf-8')
+            status, _, response = self.request(
+                server, 'POST', '/api/maintenance',
+                {'Content-Type': 'application/json'}, body)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(response)['peer']['state'], 'pending')
+            self.assertFalse(server.monitor.maintenance_active('build-arch'))
+
+    def test_maintenance_endpoint_rejects_unauthorized_cross_origin_and_bad_peer(self):
+        """維護端點沿用授權與 Origin 邊界，並拒絕未設定節點。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            server = self.start_token_server(managed=False, trust_loopback=False)
+            server.monitor = Monitor(['build-arch'])
+            server.maintenance_file = Path(temporary) / 'peer-maintenance.json'
+            body = json.dumps({'peer': 'build-arch', 'enabled': True}).encode('utf-8')
+            self.assertEqual(self.request(
+                server, 'POST', '/api/maintenance', {'Content-Type': 'application/json'}, body)[0], 401)
+            status = self.request(
+                server, 'POST', '/api/maintenance',
+                {'Cookie': 'obn_token=secret', 'Origin': 'https://evil.test',
+                 'Content-Type': 'application/json'}, body)[0]
+            self.assertEqual(status, 403)
+            status = self.request(
+                server, 'POST', '/api/maintenance',
+                {'Cookie': 'obn_token=secret', 'Content-Type': 'application/json'},
+                json.dumps({'peer': 'missing', 'enabled': True}).encode('utf-8'))[0]
+            self.assertEqual(status, 400)
+            past = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            status = self.request(
+                server, 'POST', '/api/maintenance',
+                {'Cookie': 'obn_token=secret', 'Content-Type': 'application/json'},
+                json.dumps({'peer': 'build-arch', 'enabled': True, 'until': past}).encode('utf-8'))[0]
+            self.assertEqual(status, 400)
+
     def test_write_token_replaces_file_atomically(self):
         """重新產生時以完整內容替換檔案，不留下半寫入狀態。"""
         with tempfile.TemporaryDirectory() as temporary:

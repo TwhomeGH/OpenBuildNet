@@ -40,6 +40,9 @@
                     <a class="variable" href="#TOKEN_ENV">TOKEN_ENV</a>
             </li>
             <li>
+                    <a class="variable" href="#MAINTENANCE_FILE">MAINTENANCE_FILE</a>
+            </li>
+            <li>
                     <a class="variable" href="#TOKEN_COOKIE">TOKEN_COOKIE</a>
             </li>
             <li>
@@ -235,6 +238,18 @@
                     <a class="function" href="#write_token">write_token</a>
             </li>
             <li>
+                    <a class="function" href="#parse_maintenance_until">parse_maintenance_until</a>
+            </li>
+            <li>
+                    <a class="function" href="#load_maintenance_overrides">load_maintenance_overrides</a>
+            </li>
+            <li>
+                    <a class="function" href="#write_maintenance_overrides">write_maintenance_overrides</a>
+            </li>
+            <li>
+                    <a class="function" href="#merge_maintenance">merge_maintenance</a>
+            </li>
+            <li>
                     <a class="function" href="#rotate_token">rotate_token</a>
             </li>
             <li>
@@ -281,6 +296,9 @@
                         </li>
                         <li>
                                 <a class="function" href="#Monitor.apply_maintenance">apply_maintenance</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#Monitor.set_maintenance">set_maintenance</a>
                         </li>
                         <li>
                                 <a class="function" href="#Monitor.run">run</a>
@@ -336,6 +354,9 @@
                         <li>
                                 <a class="variable" href="#DashboardServer.audit">audit</a>
                         </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.maintenance_file">maintenance_file</a>
+                        </li>
                 </ul>
 
             </li>
@@ -365,6 +386,9 @@
                         </li>
                         <li>
                                 <a class="function" href="#DashboardHandler.handle_login">handle_login</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#DashboardHandler.handle_maintenance">handle_maintenance</a>
                         </li>
                         <li>
                                 <a class="function" href="#DashboardHandler.do_GET">do_GET</a>
@@ -447,6 +471,20 @@ dashboard    </h1>
     <a class="headerlink" href="#TOKEN_ENV"></a>
     
             <div class="docstring"><p>LAN 存取共用的單一 token 環境變數。</p>
+</div>
+
+
+                </section>
+                <section id="MAINTENANCE_FILE">
+                    <div class="attr variable">
+            <span class="name">MAINTENANCE_FILE</span>        =
+<span class="default_value">Path(&#39;<repo>/data/peer-maintenance.json&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#MAINTENANCE_FILE"></a>
+    
+            <div class="docstring"><p>Web 維護切換的 runtime override；Git 忽略。</p>
 </div>
 
 
@@ -1319,6 +1357,99 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
 
 
                 </section>
+                <section id="parse_maintenance_until">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">parse_maintenance_until</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">value</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#parse_maintenance_until"></a>
+    
+            <div class="docstring"><p>解析維護到期時間；None 表示無期限。</p>
+
+<p>Args:
+    value: ISO 8601 字串或 None。</p>
+
+<p>Returns:
+    timezone-aware datetime 或 None。</p>
+
+<p>Raises:
+    ValueError: 格式錯誤或缺少時區。</p>
+</div>
+
+
+                </section>
+                <section id="load_maintenance_overrides">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">load_maintenance_overrides</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">path</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/data/peer-maintenance.json'</span><span class="p">)</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#load_maintenance_overrides"></a>
+    
+            <div class="docstring"><p>讀取 Web 維護切換的 runtime override。</p>
+
+<p>Args:
+    path: JSON 檔位置；不存在時視為沒有 override。</p>
+
+<p>Returns:
+    別名到 {'enabled': bool, 'until': datetime | None} 的映射。</p>
+
+<p>Raises:
+    OSError: 檔案無法讀取。
+    ValueError: JSON 或欄位格式錯誤。</p>
+</div>
+
+
+                </section>
+                <section id="write_maintenance_overrides">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">write_maintenance_overrides</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">overrides</span>,</span><span class="param">	<span class="n">path</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/data/peer-maintenance.json'</span><span class="p">)</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#write_maintenance_overrides"></a>
+    
+            <div class="docstring"><p>以原子替換寫入維護 override，避免讀取端看到半寫入內容。</p>
+
+<p>Args:
+    overrides: load_maintenance_overrides 的格式。
+    path: JSON 檔位置。</p>
+
+<p>Raises:
+    OSError: 無法寫入。</p>
+</div>
+
+
+                </section>
+                <section id="merge_maintenance">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">merge_maintenance</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">config_maintenance</span>, </span><span class="param"><span class="n">overrides</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#merge_maintenance"></a>
+    
+            <div class="docstring"><p>合併設定預設與 Web override；override 對同一節點優先。</p>
+
+<p>Args:
+    config_maintenance: config 的別名到到期時間映射。
+    overrides: Web runtime override。</p>
+
+<p>Returns:
+    實際提供給 Monitor 的別名到到期時間映射。</p>
+</div>
+
+
+                </section>
                 <section id="rotate_token">
                     <div class="attr function">
             
@@ -1544,6 +1675,29 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
 
 
                             </div>
+                            <div id="Monitor.set_maintenance" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">set_maintenance</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">peer</span>, </span><span class="param"><span class="n">active</span>, </span><span class="param"><span class="n">until</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#Monitor.set_maintenance"></a>
+    
+            <div class="docstring"><p>由 Web 切換維護狀態；立即更新快照並重新排程。</p>
+
+<p>Args:
+    peer: 已設定的 SSH 別名。
+    active: True 表示暫停探測，False 表示恢復。
+    until: 到期時間；None 表示無期限。</p>
+
+<p>Raises:
+    KeyError: peer 不在目前監控清單。</p>
+</div>
+
+
+                            </div>
                             <div id="Monitor.run" class="classattr">
                                 <div class="attr function">
             
@@ -1765,6 +1919,18 @@ GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續�
     
 
                             </div>
+                            <div id="DashboardServer.maintenance_file" class="classattr">
+                                <div class="attr variable">
+            <span class="name">maintenance_file</span><span class="annotation">: pathlib._local.Path</span>        =
+<span class="default_value">Path(&#39;<repo>/data/peer-maintenance.json&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.maintenance_file"></a>
+    
+    
+
+                            </div>
                 </section>
                 <section id="DashboardHandler">
                     <div class="attr class">
@@ -1892,6 +2058,21 @@ GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續�
     <a class="headerlink" href="#DashboardHandler.handle_login"></a>
     
             <div class="docstring"><p>驗證登入表單；成功後設定持久 cookie 並導回首頁。</p>
+</div>
+
+
+                            </div>
+                            <div id="DashboardHandler.handle_maintenance" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">handle_maintenance</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardHandler.handle_maintenance"></a>
+    
+            <div class="docstring"><p>由已授權用戶切換節點維護；只改 dashboard 狀態，不連線 worker。</p>
 </div>
 
 

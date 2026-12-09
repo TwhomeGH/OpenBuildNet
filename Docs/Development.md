@@ -135,7 +135,7 @@ python scripts/openbuildnet.py show <task_id>
   build-arch = "2026-12-09T18:00:00+08:00"
   ```
 
-  維護中的節點不啟動 SSH、不計入 `failures`，卡片顯示「維護中（暫停取樣）」並保留最後有效讀值；到期後自動恢復探測。維護設定目前是 `config/dashboard.toml` 的一部分，需重啟 dashboard 才會重新載入。
+  維護中的節點不啟動 SSH、不計入 `failures`，卡片顯示「維護中（暫停取樣）」並保留最後有效讀值；到期後自動恢復探測。`config/dashboard.toml` 是設定預設；設備卡片的「設為維護／恢復取樣」可在 Web 立即切換，結果寫入 `data/peer-maintenance.json`，不需要重啟，也不需要 SSH。Web override 對同一節點優先於設定檔；例如設定檔是維護，按下恢復取樣後會以 override 解除，重啟仍維持解除，直到 Web 再切換或刪除 runtime 檔。iPad／已授權 LAN 也能操作；請求需要已授權 cookie、通過 Host／Origin 檢查，並會寫入安全事件日誌。
 - worker 診斷正常每 15 秒取樣；失敗時依序退避 30、60、120、240、300 秒，成功後回到 15 秒。每個 peer 由獨立 daemon 檢查，單一節點逾時不阻塞其他節點。失敗時頁面保留最後有效讀值。
 - `capabilities`／`diagnostics` 回報 `protocol_version` 與 `features`；dashboard 顯示自己的協定與 worker 協定，缺失或不同時標示不相容，不當成正常。
 - 批次維運讀同一份 `config/dashboard.toml`：`status --all`、`deploy --all`、`rollback --all`；部署只封裝一次，單一節點失敗不中止其他人，批次退出碼 1 表示有失敗。詳見[原子更新與回滾](WindowsArchSSH.md#批次狀態與部署)。
@@ -175,7 +175,7 @@ Invoke-RestMethod -Method Post http://127.0.0.1:18620/api/token/rotate |
 
 這會走同一個原子輪替端點，舊 cookie 立即失效。若回 409，代表 token 由 `--token`／環境變數管理，需換設定後重啟。直接刪除 `data/dashboard-token` **不會**立即讓執行中的服務換 token；要等重啟後才重新產生。
 
-安全事件寫入 `data/logs/dashboard-audit-<port>.ndjson`（Git 忽略；各 dashboard 實例分開），只記登入成功／失敗、未授權 API、Host／Origin 拒絕與 token 輪替；欄位包含 UTC 時間、事件、結果、來源 IP 與截斷的 User-Agent。**不記錄 token、cookie、Authorization、query string 或 request body。** 單檔 1 MiB，依序輪替為 `.1` 到 `.5`，總量約 6 MiB。設備監控會顯示最近 5 次登入；已授權的 LAN 用戶也看得到，方便從平板檢查登入失敗與來源。含 token 的 LAN 網址與 token 管理狀態仍只回 loopback。
+安全事件寫入 `data/logs/dashboard-audit-<port>.ndjson`（Git 忽略；各 dashboard 實例分開），只記登入成功／失敗、未授權 API、Host／Origin 拒絕、token 輪替與維護切換；欄位包含 UTC 時間、事件、結果、來源 IP 與截斷的 User-Agent。**不記錄 token、cookie、Authorization、query string 或 request body。** 單檔 1 MiB，依序輪替為 `.1` 到 `.5`，總量約 6 MiB。設備監控會顯示最近 5 次登入；已授權的 LAN 用戶也看得到，方便從平板檢查登入失敗與來源。含 token 的 LAN 網址與 token 管理狀態仍只回 loopback。
 
 沒有裝置清單或配對流程；首次連線本質上仍是把單一共用密鑰交給平板，輪替就是讓舊密鑰失效。Windows 防火牆需允許該連接埠的私人網路 inbound，例如以系統管理員執行：
 

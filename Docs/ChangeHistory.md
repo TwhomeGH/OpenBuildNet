@@ -1,5 +1,28 @@
 # ChangeHistory
 
+## 2026.12.9 Web 維護切換
+
+**類型**: 功能 · **檔案**: `scripts/dashboard.py`、`web/js/api.js`、`web/js/nodes.js`、`web/style.css`、`config/dashboard.toml`、`Testing/unit/test_dashboard.py`、`Testing/ui/dashboard_maintenance_check.js`、`Testing/ui/README.md`、`Docs/Development.md`、`data/README.md`、`.gitignore`、`TODO.md`
+
+### 修改
+
+- 設備卡新增「設為維護／恢復取樣」；已授權 LAN／iPad 可直接操作，不需要 SSH。
+- 新增 `POST /api/maintenance`：只接受已授權來源、JSON 與 Host／Origin 檢查；只允許設定中的 peer。
+- Web 切換寫入 `data/peer-maintenance.json` runtime override，立即更新 `Monitor`，重啟後仍保留；`config/dashboard.toml` 的 `[maintenance]` 作為預設。
+- 切換成功與失敗寫入 `dashboard-audit-<port>.ndjson`。
+- 恢復取樣後回到正常排程；維護狀態保留最後有效資料並清除失敗計數。
+
+### 驗收
+
+- 1024×768 headless Chrome：設為維護 → 卡片顯示「維護中（暫停取樣）」與「恢復取樣」；恢復 → 回到等待／失敗狀態；9/9 通過，無 JavaScript 錯誤。
+- API 測試涵蓋持久化、merge、LAN 授權、Origin 拒絕、未知 peer 與過期時間。
+- 證據：`data/runs/20261209T034815Z-maintenance-control/`。
+- `pytest Testing`：130 passed、1 skipped（新增 3 項維護 API 測試）。
+
+### 邊界
+
+Web 按鈕目前只切換無期限維護；需要到期時間時仍寫 `config/dashboard.toml`。維護只影響 dashboard 探測與呈現，不會改變 worker 的接單政策，也不會在 worker 上建立狀態。
+
 ## 2026.12.9 取樣退避與維護狀態
 
 **類型**: 修正 · **檔案**: `scripts/dashboard.py`、`scripts/nodes_config.py`、`config/dashboard.toml`、`web/js/nodes.js`、`web/js/overview.js`、`web/js/types.d.ts`、`Testing/unit/test_dashboard.py`、`Testing/unit/test_nodes_config.py`、`Docs/Development.md`、`TODO.md`

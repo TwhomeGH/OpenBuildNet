@@ -40,6 +40,9 @@ TOKEN_ENV = 'OPENBUILDNET_DASHBOARD_TOKEN'
 
 _TOKEN_FILE = ROOT / 'data' / 'dashboard-token'  # LAN token；Git 忽略的本機檔案。
 
+MAINTENANCE_FILE = ROOT / 'data' / 'peer-maintenance.json'
+"""Web 維護切換的 runtime override；Git 忽略。"""
+
 TOKEN_COOKIE = 'obn_token'
 """LAN 授權 cookie 名稱。"""
 
@@ -426,6 +429,112 @@ def write_token(token, path=_TOKEN_FILE):
         raise
 
 
+def parse_maintenance_until(value):
+    """解析維護到期時間；None 表示無期限。
+
+    Args:
+        value: ISO 8601 字串或 None。
+
+    Returns:
+        timezone-aware datetime 或 None。
+
+    Raises:
+        ValueError: 格式錯誤或缺少時區。"""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError('until 必須是 ISO 8601 字串或 null')
+    try:
+        until = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError(f'until 不是有效的 ISO 8601 時間：{value!r}') from error
+    if until.tzinfo is None:
+        raise ValueError('until 必須包含時區，例如 +08:00')
+    return until
+
+
+def load_maintenance_overrides(path=MAINTENANCE_FILE):
+    """讀取 Web 維護切換的 runtime override。
+
+    Args:
+        path: JSON 檔位置；不存在時視為沒有 override。
+
+    Returns:
+        別名到 {'enabled': bool, 'until': datetime | None} 的映射。
+
+    Raises:
+        OSError: 檔案無法讀取。
+        ValueError: JSON 或欄位格式錯誤。"""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(data, dict):
+        raise ValueError('維護 override 必須是 JSON 物件')
+    result = {}
+    for peer, value in data.items():
+        if not isinstance(peer, str) or not peer:
+            raise ValueError('維護 override 的節點名稱必須是非空字串')
+        if not isinstance(value, dict) or not isinstance(value.get('enabled'), bool):
+            raise ValueError(f'維護 override.{peer}.enabled 必須是布林值')
+        result[peer] = {
+            'enabled': value['enabled'],
+            'until': parse_maintenance_until(value.get('until')),
+        }
+    return result
+
+
+def write_maintenance_overrides(overrides, path=MAINTENANCE_FILE):
+    """以原子替換寫入維護 override，避免讀取端看到半寫入內容。
+
+    Args:
+        overrides: load_maintenance_overrides 的格式。
+        path: JSON 檔位置。
+
+    Raises:
+        OSError: 無法寫入。"""
+    payload = {
+        peer: {
+            'enabled': value['enabled'],
+            'until': value['until'].isoformat() if value['until'] else None,
+        }
+        for peer, value in overrides.items()
+    }
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(
+        prefix='.peer-maintenance.', dir=str(path.parent))
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+            json.dump(payload, stream, ensure_ascii=False, indent=2)
+            stream.write('\n')
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def merge_maintenance(config_maintenance, overrides):
+    """合併設定預設與 Web override；override 對同一節點優先。
+
+    Args:
+        config_maintenance: config 的別名到到期時間映射。
+        overrides: Web runtime override。
+
+    Returns:
+        實際提供給 Monitor 的別名到到期時間映射。"""
+    result = dict(config_maintenance)
+    for peer, value in overrides.items():
+        if value['enabled']:
+            result[peer] = value['until']
+        else:
+            result.pop(peer, None)
+    return result
+
+
 def rotate_token(server):
     """產生新 token、寫入檔案並更新執行中的服務設定。
 
@@ -578,9 +687,31 @@ class Monitor:
                     )
                 elif state['state'] == 'maintenance':
                     # 維護結束：保留最後有效資料，下一個排程立即重新探測。
-                    state.update(state='pending', checking=False, next_check_at=None,
-                                 maintenance_until=None, failures=0, error=None)
+                    state.update(state='pending', checking=False, checked_at=None,
+                                 next_check_at=None, maintenance_until=None,
+                                 failures=0, error=None)
                     self.next_due[peer] = 0.0
+
+    def set_maintenance(self, peer, active, until=None):
+        """由 Web 切換維護狀態；立即更新快照並重新排程。
+
+        Args:
+            peer: 已設定的 SSH 別名。
+            active: True 表示暫停探測，False 表示恢復。
+            until: 到期時間；None 表示無期限。
+
+        Raises:
+            KeyError: peer 不在目前監控清單。"""
+        if peer not in self.peers:
+            raise KeyError(peer)
+        with self.lock:
+            next_maintenance = dict(self.maintenance)
+            if active:
+                next_maintenance[peer] = until
+            else:
+                next_maintenance.pop(peer, None)
+            self.maintenance = next_maintenance
+        self.apply_maintenance()
 
     def run(self):
         """以單一背景執行緒取樣，不讓 HTTP 請求啟動 SSH 或堆積查詢。"""
@@ -707,6 +838,7 @@ class DashboardServer(ThreadingHTTPServer):
     allowed_hosts: set[str]
     trust_loopback: bool = True
     audit: AuditLog | None = None
+    maintenance_file: Path = MAINTENANCE_FILE
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -791,6 +923,64 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header('Location', '/?login=1')
         self.send_header('Set-Cookie', token_cookie(self.server.token))
         self.end_headers()
+
+    def handle_maintenance(self):
+        """由已授權用戶切換節點維護；只改 dashboard 狀態，不連線 worker。"""
+        length = int(self.headers.get('Content-Length') or 0)
+        if length > 4096:
+            self.send_error(413)
+            return
+        try:
+            payload = json.loads(self.rfile.read(length).decode('utf-8')) if length else {}
+        except (UnicodeError, ValueError):
+            self.audit_event('maintenance', 'failure', path='/api/maintenance',
+                             detail='invalid_json')
+            self.send_error(400, 'Bad Request', '需要 JSON 物件')
+            return
+        if not isinstance(payload, dict):
+            self.audit_event('maintenance', 'failure', path='/api/maintenance',
+                             detail='invalid_payload')
+            self.send_error(400, 'Bad Request', '需要 JSON 物件')
+            return
+        peer = payload.get('peer')
+        enabled = payload.get('enabled')
+        if not isinstance(peer, str) or peer not in self.server.monitor.peers:
+            self.audit_event('maintenance', 'failure', path='/api/maintenance',
+                             detail='unknown_peer')
+            self.send_error(400, 'Bad Request', '未設定的節點')
+            return
+        if not isinstance(enabled, bool):
+            self.audit_event('maintenance', 'failure', path='/api/maintenance',
+                             detail='invalid_enabled')
+            self.send_error(400, 'Bad Request', 'enabled 必須是布林值')
+            return
+        try:
+            until = parse_maintenance_until(payload.get('until')) if enabled else None
+        except ValueError as error:
+            self.audit_event('maintenance', 'failure', path='/api/maintenance',
+                             detail='invalid_until')
+            self.send_error(400, 'Bad Request', str(error))
+            return
+        if until is not None and until <= datetime.now(timezone.utc):
+            self.audit_event('maintenance', 'failure', path='/api/maintenance',
+                             detail='until_in_past')
+            self.send_error(400, 'Bad Request', '維護到期時間必須在未來')
+            return
+        path = getattr(self.server, 'maintenance_file', MAINTENANCE_FILE)
+        try:
+            overrides = load_maintenance_overrides(path)
+            overrides[peer] = {'enabled': enabled, 'until': until}
+            write_maintenance_overrides(overrides, path)
+        except (OSError, ValueError) as error:
+            self.audit_event('maintenance', 'failure', path='/api/maintenance',
+                             detail='write_failed')
+            self.send_error(500, 'Maintenance write failed', str(error))
+            return
+        self.server.monitor.set_maintenance(peer, enabled, until)
+        self.audit_event('maintenance', 'success', path='/api/maintenance',
+                         detail='enable' if enabled else 'disable')
+        peer_status = self.server.monitor.read()['peers'][peer]
+        self.json_response({'peer': peer_status})
 
     def do_GET(self):
         """讀取任務／診斷或串流產物；拒絕任意路徑、第三方 Origin 與未授權來源。"""
@@ -907,6 +1097,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.audit_event('unauthorized', 'failure', path=path)
             self.send_error(401, 'Unauthorized', '需要存取 token')
+            return
+        if path == '/api/maintenance':
+            self.handle_maintenance()
             return
         if path != '/api/token/rotate':
             self.send_error(404)
@@ -1026,6 +1219,12 @@ def main():
         maintenance = load_maintenance(args.config)
     except (OSError, ValueError) as error:
         parser.error(f'無法讀取維護設定 {args.config}：{error}')
+    try:
+        overrides = load_maintenance_overrides()
+    except (OSError, ValueError) as error:
+        print(f'維護 override 無法讀取，已忽略：{error}', file=sys.stderr, flush=True)
+        overrides = {}
+    maintenance = merge_maintenance(maintenance, overrides)
     ignored = sorted(set(maintenance) - set(peers))
     if ignored:
         print(f'維護設定包含未監控節點，已忽略：{", ".join(ignored)}', file=sys.stderr, flush=True)

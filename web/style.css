@@ -406,6 +406,9 @@ summary {
 .node {
   padding: 24px;
 }
+.node-action {
+  margin: 2px 0 10px;
+}
 .node-header {
   display: flex;
   justify-content: space-between;

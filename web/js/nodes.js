@@ -1,5 +1,6 @@
 import { $, countdown, el, fact, metric } from './dom.js';
 import { bytes, clock, date, sameVersion, sameWorkerVersion, shortVersion, versionNote } from './format.js';
+import { postJson } from './api.js';
 import { STATUS_MS, state } from './state.js';
 
 /** 設備卡片：本機、worker、LAN 存取與版本相容性。 */
@@ -213,6 +214,7 @@ function renderWorkerCard(peer, node, snapshot, expanded) {
     card.append(line);
   }
   card.append(el('p', `最後有效：${date(node.last_success)}`, 'muted'));
+  card.append(renderMaintenanceAction(peer, node, snapshot));
   if (node.error) card.append(el('p', node.error, 'callout'));
   const data = node.data;
   if (data) {
@@ -225,6 +227,27 @@ function renderWorkerCard(peer, node, snapshot, expanded) {
     card.append(renderWorkerRaw(data, expanded.has(peer)));
   } else card.append(el('p', '尚未取得 worker 診斷。', 'muted'));
   return card;
+}
+
+function renderMaintenanceAction(peer, node, snapshot) {
+  const active = node.state === 'maintenance';
+  const button = el('button', active ? '恢復取樣' : '設為維護', 'node-action');
+  button.type = 'button';
+  button.addEventListener('click', async () => {
+    const enable = !active;
+    if (!confirm(enable ? `暫停 ${peer} 的 SSH 取樣？` : `恢復 ${peer} 的 SSH 取樣？`)) return;
+    button.disabled = true;
+    try {
+      const data = await postJson('/api/maintenance', { peer, enabled: enable });
+      if (data?.peer) Object.assign(node, data.peer);
+      $('#notice').textContent = '';
+      renderNodes(snapshot);
+    } catch (error) {
+      $('#notice').textContent = `切換 ${peer} 維護狀態失敗：${error.message}`;
+      button.disabled = false;
+    }
+  });
+  return button;
 }
 
 function renderWorkerFacts(data, stale) {

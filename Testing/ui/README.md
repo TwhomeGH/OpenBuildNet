@@ -33,6 +33,15 @@ node Testing/ui/dashboard_tasks_check.js --url http://127.0.0.1:18643 --width 39
 
 `dashboard_tasks_check.js` 檢查任務列表、預設詳情、選取狀態、水平溢出與底部安全間距；用 `--width`／`--height` 驗證手機與 iPad。
 
+設備維護切換用 `dashboard_maintenance_check.js`；需要一個不可達 worker 的 dashboard：
+
+```powershell
+python scripts/dashboard.py --port 18650 --peer nobody@192.0.2.1
+node Testing/ui/dashboard_maintenance_check.js --url http://127.0.0.1:18650 --width 1024 --height 768
+```
+
+腳本會按「設為維護」確認卡片進入維護，再按「恢復取樣」確認回到失敗／重試狀態；證據含前後截圖，不寫入 token。測試後可刪除 `data/peer-maintenance.json`，恢復正式 runtime 狀態。
+
 LAN cookie 遺失與重新解鎖用 `dashboard_login_check.js` 驗證：
 
 ```powershell
