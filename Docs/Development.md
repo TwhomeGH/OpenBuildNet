@@ -126,7 +126,17 @@ python scripts/openbuildnet.py show <task_id>
 - 終端機：`python -B scripts/dashboard.py --port 18620`；要暫時只開本機時加 `--host 127.0.0.1`。`--host` 明確指定時**覆寫**設定檔。
 - `--peer` 明確指定時**覆寫**設定檔（不是合併）；`--no-peers` 只顯示本機；`--config` 可指定其他 TOML 檔。設定檔缺少 `host` 時回到 loopback；缺少或 `peers = []` 時只顯示本機。
 - `Start dashboard` 是「埠忙碌就失敗」的單純啟動；`Restart dashboard` 會先確認 18620 的 process 是本專案的 `scripts/dashboard.py`，停止後在**同一個 task 終端前景**啟動。重啟的 host 優先序是：明確 `--host` → 設定檔 `host` → 舊 process 的 `--host` → loopback；因此設定檔的 LAN 偏好不會因重啟消失。節點仍由設定檔重讀，**不沿用舊 process 的臨時 `--peer`**；舊 process 若以 `--no-peers` 啟動，重啟仍沿用僅本機模式。Ctrl+C 可停止，日誌直接顯示。埠被其他程式占用時拒絕。
-- worker 診斷每 15 秒取樣；每個 peer 由獨立 daemon 檢查，單一節點逾時不阻塞其他節點。失敗時頁面保留最後有效讀值。
+- 非預期中斷採指數退避：第一次失敗 30 秒後重試，之後 60、120、240，上限 300 秒；成功後回到 15 秒。`next_check_at` 是真正的下次重試時間，機器恢復後最多 5 分鐘內會再探測。失敗原因會區分 SSH 逾時、exit code、本機執行失敗與回覆格式錯誤。
+- 計畫性移作他用時，把節點放進 `[maintenance]`，不要讓它反覆失敗：
+
+  ```toml
+  [maintenance]
+  # true 表示無期限；也可用帶時區的到期時間
+  build-arch = "2026-12-09T18:00:00+08:00"
+  ```
+
+  維護中的節點不啟動 SSH、不計入 `failures`，卡片顯示「維護中（暫停取樣）」並保留最後有效讀值；到期後自動恢復探測。維護設定目前是 `config/dashboard.toml` 的一部分，需重啟 dashboard 才會重新載入。
+- worker 診斷正常每 15 秒取樣；失敗時依序退避 30、60、120、240、300 秒，成功後回到 15 秒。每個 peer 由獨立 daemon 檢查，單一節點逾時不阻塞其他節點。失敗時頁面保留最後有效讀值。
 - `capabilities`／`diagnostics` 回報 `protocol_version` 與 `features`；dashboard 顯示自己的協定與 worker 協定，缺失或不同時標示不相容，不當成正常。
 - 批次維運讀同一份 `config/dashboard.toml`：`status --all`、`deploy --all`、`rollback --all`；部署只封裝一次，單一節點失敗不中止其他人，批次退出碼 1 表示有失敗。詳見[原子更新與回滾](WindowsArchSSH.md#批次狀態與部署)。
 

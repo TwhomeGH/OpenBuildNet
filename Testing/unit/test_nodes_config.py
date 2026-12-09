@@ -50,6 +50,27 @@ class NodesConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 nodes_config.load_host(bad)
 
+    def test_maintenance_supports_indefinite_and_expiry(self):
+        """維護表支援 true 與帶時區時間；false 與空表不納入。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'dashboard.toml'
+            path.write_text(
+                '[maintenance]\na = true\nb = "2026-12-09T18:00:00+08:00"\nc = false\n',
+                encoding='utf-8',
+            )
+            table = nodes_config.load_maintenance(path)
+            self.assertIsNone(table['a'])
+            self.assertEqual(table['b'].isoformat(), '2026-12-09T18:00:00+08:00')
+            self.assertNotIn('c', table)
+            path.write_text('[maintenance]\n', encoding='utf-8')
+            self.assertEqual(nodes_config.load_maintenance(path), {})
+            path.write_text('maintenance = ["a"]\n', encoding='utf-8')
+            with self.assertRaises(ValueError):
+                nodes_config.load_maintenance(path)
+            path.write_text('[maintenance]\na = "2026-12-09T18:00:00"\n', encoding='utf-8')
+            with self.assertRaises(ValueError):
+                nodes_config.load_maintenance(path)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -94,7 +94,16 @@
                     <a class="variable" href="#SAMPLE_SECONDS">SAMPLE_SECONDS</a>
             </li>
             <li>
+                    <a class="variable" href="#RETRY_MAX_SECONDS">RETRY_MAX_SECONDS</a>
+            </li>
+            <li>
                     <a class="variable" href="#SSH_TIMEOUT_SECONDS">SSH_TIMEOUT_SECONDS</a>
+            </li>
+            <li>
+                    <a class="function" href="#retry_delay">retry_delay</a>
+            </li>
+            <li>
+                    <a class="function" href="#describe_probe_error">describe_probe_error</a>
             </li>
             <li>
                     <a class="class" href="#PeerStatus">PeerStatus</a>
@@ -119,6 +128,9 @@
                         </li>
                         <li>
                                 <a class="variable" href="#PeerStatus.error">error</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#PeerStatus.maintenance_until">maintenance_until</a>
                         </li>
                         <li>
                                 <a class="variable" href="#PeerStatus.data">data</a>
@@ -247,19 +259,28 @@
                                 <a class="variable" href="#Monitor.lock">lock</a>
                         </li>
                         <li>
+                                <a class="variable" href="#Monitor.maintenance">maintenance</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#Monitor.snapshot">snapshot</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Monitor.stop">stop</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Monitor.attempted">attempted</a>
+                                <a class="variable" href="#Monitor.next_due">next_due</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Monitor.active">active</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Monitor.version_checked">version_checked</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#Monitor.maintenance_active">maintenance_active</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#Monitor.apply_maintenance">apply_maintenance</a>
                         </li>
                         <li>
                                 <a class="function" href="#Monitor.run">run</a>
@@ -681,6 +702,20 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
 
 
                 </section>
+                <section id="RETRY_MAX_SECONDS">
+                    <div class="attr variable">
+            <span class="name">RETRY_MAX_SECONDS</span>        =
+<span class="default_value">300</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RETRY_MAX_SECONDS"></a>
+    
+            <div class="docstring"><p>連續失敗的最長退避間隔；機器恢復後最多 5 分鐘內會再探測。</p>
+</div>
+
+
+                </section>
                 <section id="SSH_TIMEOUT_SECONDS">
                     <div class="attr variable">
             <span class="name">SSH_TIMEOUT_SECONDS</span>        =
@@ -691,6 +726,48 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     <a class="headerlink" href="#SSH_TIMEOUT_SECONDS"></a>
     
             <div class="docstring"><p>單次 worker 診斷的等待上限；逾時視為本次取樣失敗。</p>
+</div>
+
+
+                </section>
+                <section id="retry_delay">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">retry_delay</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">failures</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#retry_delay"></a>
+    
+            <div class="docstring"><p>依連續失敗次數回傳退避秒數：30、60、120、240、300 秒。</p>
+
+<p>Args:
+    failures: 連續失敗次數，至少為 1。</p>
+
+<p>Returns:
+    下一次探測前的等待秒數。</p>
+</div>
+
+
+                </section>
+                <section id="describe_probe_error">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">describe_probe_error</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">error</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#describe_probe_error"></a>
+    
+            <div class="docstring"><p>把常見的探測例外轉成可操作的短原因。</p>
+
+<p>Args:
+    error: peer_diagnostics 拋出的例外。</p>
+
+<p>Returns:
+    不含 token 或完整命令列的錯誤說明。</p>
 </div>
 
 
@@ -720,7 +797,7 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     </div>
     <a class="headerlink" href="#PeerStatus.state"></a>
     
-            <div class="docstring"><p>pending（尚未取樣）、online（最近一次成功）或 unknown（最近一次失敗）。</p>
+            <div class="docstring"><p>pending、online、unknown（最近一次失敗）或 maintenance（設定為維護）。</p>
 </div>
 
 
@@ -759,7 +836,7 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     </div>
     <a class="headerlink" href="#PeerStatus.next_check_at"></a>
     
-            <div class="docstring"><p>下次排定取樣時間，等於 checked_at 加 SAMPLE_SECONDS。</p>
+            <div class="docstring"><p>下次排定取樣或重試時間；失敗時依指數退避延後。</p>
 </div>
 
 
@@ -772,7 +849,7 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     </div>
     <a class="headerlink" href="#PeerStatus.last_success"></a>
     
-            <div class="docstring"><p>最後一次成功取樣時間；失敗時不變。</p>
+            <div class="docstring"><p>最後一次成功取樣時間；失敗或維護時不變。</p>
 </div>
 
 
@@ -785,7 +862,7 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     </div>
     <a class="headerlink" href="#PeerStatus.failures"></a>
     
-            <div class="docstring"><p>連續失敗次數；成功後歸零，用來區分瞬斷與持續失聯。</p>
+            <div class="docstring"><p>連續失敗次數；成功後歸零，維護期間也歸零。</p>
 </div>
 
 
@@ -798,7 +875,20 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     </div>
     <a class="headerlink" href="#PeerStatus.error"></a>
     
-            <div class="docstring"><p>最近一次取樣失敗原因；成功後清除。</p>
+            <div class="docstring"><p>最近一次取樣失敗原因；成功或進入維護後清除。</p>
+</div>
+
+
+                            </div>
+                            <div id="PeerStatus.maintenance_until" class="classattr">
+                                <div class="attr variable">
+            <span class="name">maintenance_until</span><span class="annotation">: str | None</span>
+
+        
+    </div>
+    <a class="headerlink" href="#PeerStatus.maintenance_until"></a>
+    
+            <div class="docstring"><p>維護到期時間；None 表示目前不在維護。</p>
 </div>
 
 
@@ -811,7 +901,7 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     </div>
     <a class="headerlink" href="#PeerStatus.data"></a>
     
-            <div class="docstring"><p>worker 診斷回覆原文；失敗時保留最後有效內容。</p>
+            <div class="docstring"><p>worker 診斷回覆原文；失敗或維護時保留最後有效內容。</p>
 </div>
 
 
@@ -1318,13 +1408,20 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
                             <div id="Monitor.__init__" class="classattr">
                                 <div class="attr function">
             
-        <span class="name">Monitor</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">peers</span>, </span><span class="param"><span class="n">port</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="n">host</span><span class="o">=</span><span class="s1">'127.0.0.1'</span>, </span><span class="param"><span class="n">lan</span><span class="o">=</span><span class="kc">False</span></span>)</span>
+        <span class="name">Monitor</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">peers</span>, </span><span class="param"><span class="n">port</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="n">host</span><span class="o">=</span><span class="s1">'127.0.0.1'</span>, </span><span class="param"><span class="n">lan</span><span class="o">=</span><span class="kc">False</span>, </span><span class="param"><span class="n">maintenance</span><span class="o">=</span><span class="kc">None</span></span>)</span>
 
         
     </div>
     <a class="headerlink" href="#Monitor.__init__"></a>
     
             <div class="docstring"><p>建立快照容器；取樣與磁碟版本檢查由 run() 的單一背景執行緒推進。</p>
+
+<p>Args:
+    peers: SSH 管理別名清單。
+    port: dashboard 連接埠。
+    host: 畫面顯示位址。
+    lan: 是否為 LAN 模式。
+    maintenance: 別名到到期時間的映射；None 表示無期限，日期為到期時間。</p>
 </div>
 
 
@@ -1351,6 +1448,17 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     
 
                             </div>
+                            <div id="Monitor.maintenance" class="classattr">
+                                <div class="attr variable">
+            <span class="name">maintenance</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Monitor.maintenance"></a>
+    
+    
+
+                            </div>
                             <div id="Monitor.snapshot" class="classattr">
                                 <div class="attr variable">
             <span class="name">snapshot</span><span class="annotation">: <a href="#StatusSnapshot">StatusSnapshot</a></span>
@@ -1373,13 +1481,13 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     
 
                             </div>
-                            <div id="Monitor.attempted" class="classattr">
+                            <div id="Monitor.next_due" class="classattr">
                                 <div class="attr variable">
-            <span class="name">attempted</span><span class="annotation">: dict[str, float | None]</span>
+            <span class="name">next_due</span><span class="annotation">: dict[str, float]</span>
 
         
     </div>
-    <a class="headerlink" href="#Monitor.attempted"></a>
+    <a class="headerlink" href="#Monitor.next_due"></a>
     
     
 
@@ -1404,6 +1512,36 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     <a class="headerlink" href="#Monitor.version_checked"></a>
     
     
+
+                            </div>
+                            <div id="Monitor.maintenance_active" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">maintenance_active</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">peer</span>, </span><span class="param"><span class="n">now</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#Monitor.maintenance_active"></a>
+    
+            <div class="docstring"><p>回傳 peer 是否在維護中；None 表示無期限，日期為到期時間。</p>
+</div>
+
+
+                            </div>
+                            <div id="Monitor.apply_maintenance" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">apply_maintenance</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#Monitor.apply_maintenance"></a>
+    
+            <div class="docstring"><p>把設定中的維護狀態同步到快照；到期後恢復為等待取樣。</p>
+</div>
+
 
                             </div>
                             <div id="Monitor.run" class="classattr">
@@ -1446,10 +1584,11 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     </div>
     <a class="headerlink" href="#Monitor.check_peer"></a>
     
-            <div class="docstring"><p>執行一次 worker 診斷，並記錄排程、連續失敗次數與最後有效時間。</p>
+            <div class="docstring"><p>執行一次 worker 診斷，記錄排程、退避、連續失敗與最後有效時間。</p>
 
 <p>取樣開始前先寫入 checking 與 next_check_at，慢查詢期間仍可從
-GET /api/status 看到取樣中，而不是被當成失敗。</p>
+GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續次數
+指數退避；設定為維護時不啟動 SSH。</p>
 
 <p>Args:
     peer: 已設定的 SSH 管理別名。</p>

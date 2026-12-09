@@ -51,6 +51,7 @@ v0.1 的目標是讓自治節點在沒有中央服務的情況下協商、執行
 - [x] LAN token 遺失復原（1/1）。cookie 改為一年期持久 cookie；`/` 顯示解鎖頁，`/login` 可重新輸入 token，API 401 會導向解鎖頁。
 - [x] Dashboard 安全事件紀錄（1/1）。只記登入、未授權、Host／Origin 拒絕與 token 輪替；JSONL 按 1 MiB 輪替保留 5 份，最近登入給所有已授權來源顯示。
 - [x] Dashboard 啟動模式單一來源（1/1）。`host` 與 `peers` 都放進 `config/dashboard.toml`；Start／Restart 共用，移除重複的 LAN 啟動工作，重啟不再因舊 process 而回到 loopback。
+- [x] 取樣退避與維護狀態（1/1）。失敗採 30–300 秒指數退避並顯示下次重試；`[maintenance]` 可暫停指定節點探測、不計失敗，到期自動恢復。
 - [x] 多節點維運（5/5）。以 `config/dashboard.toml` 的 `peers` 為單一節點清單；SSH 只作傳輸，不為此新增中央服務。
   - [x] 版本包 manifest 與內容識別。新增 manifest schema、不可變 release ID、archive SHA-256、worker protocol／features、最低 bootstrap、channel、撤回／過期與同 release 略過；先供 SSH 推送使用，worker 向中央服務拉取另案評估。
   - [x] Manifest 簽章與信任根。Ed25519 canonical manifest、離線私鑰、進版控公鑰、本機與 worker trust 驗簽；首次信任後固定使用，輪替以明確信任重置流程處理。
@@ -104,6 +105,10 @@ v0.1 的目標是讓自治節點在沒有中央服務的情況下協商、執行
   - [ ] 候選首案 EXP-SCI-001：選取授權允許分發、具有參考值的公開分子資料，固定輸入、工具版本與數值容差。在不同執行環境重算同一項分子性質，逐一核對參考值並保存執行紀錄。排程前確認資料授權、任務審查與獨立驗證方式。
 
 ## EXP-01 契約對齊下一步
+
+- [ ] 開發工具服務化：[盤點與接入順序](Docs/UseCases/04-development-services.md)。Windows 原生 Swift 6.4.3 最小 package build／兩項 XCTest 已通過；遠端 build.runner、失敗診斷回收、SourceKit-LSP 工作階段及 iPad 本地工具鏈仍待驗證。OCR 保留為能力探針，不再擴充為主產品。
+
+- [ ] iPad 原生能力實驗：以 [Vision OCR 原型](examples/ipad-vision/README.md) 在 Swift Playgrounds 選圖、辨識及匯出 JSON，核對文字、來源 SHA-256、EXIF 方向與三次耗時。原型已備妥，Apple SDK 編譯與 iPad 實機驗收尚未完成；通過後再接報告匯入與 dashboard，不宣告為正式 worker 能力。
 
 - [x] 2026-12-03 Windows → Arch 實機驗收 `qa.frame` 的 `qa.expect` 尺寸契約。640×360 正例通過（`52280df85c8d4bbc91ad86ac10e4572c`）。同一張 512×288 PNG 指定 640×360 時回報尺寸不符（`4c8e555ac6614b768e3d2b08334274c6`），指定 512×288 時通過（`b56b433dc8684279a930deccd1ed4faa`），省略時採用 640×360 並回報尺寸不符（`a226b7eade9a425182dcf94ce8fbd8fc`）。四筆 SHA-256 均與來源一致，結束碼皆為 0。
 - [x] 2026-12-03 對齊尺寸反例退出碼 1 與失敗產物回傳。Windows → Arch 指定 640×360 反例（`0ee3e438a8e546e79548f084cb02dd22`）及省略預期尺寸反例（`ddd67274473840829ff58a5e25749000`）均為 `failed`／退出碼 1，Windows 成功取回 `frame.json`，核對 expected、actual、verdict 與來源 SHA-256。640×360 正例（`f78d47801cb44b70bc2a39b40675de6c`）、512×288 指定同尺寸正例（`a954200703094a95ab6d6770065e482f`）均為 `succeeded`／退出碼 0。一般非零退出沿用有界產物收集；收集失敗另記 `artifact_error`，保留原退出碼與資源錯誤。OOM、逾時及日誌超限不在本次報告回收範圍。舊退出碼 0 的驗收紀錄保留。

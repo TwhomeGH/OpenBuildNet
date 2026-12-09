@@ -18,16 +18,20 @@ export function renderOverview(snapshot, tasks) {
   const online = states.filter(({ state }) => state.kind === 'online').length;
   const failed = states.filter(({ state }) => state.kind === 'failed').length;
   const pending = states.filter(({ state }) => state.kind === 'pending').length;
+  const maintenance = states.filter(({ state }) => state.kind === 'maintenance').length;
   const accepting = states.filter(
     ({ node, state }) => state.kind === 'online' && node.data?.admission?.accepting,
   ).length;
-  const running = states.filter(({ node }) => node.data?.active_task?.task_id).length;
+  const running = states.filter(
+    ({ node, state }) => state.kind === 'online' && node.data?.active_task?.task_id,
+  ).length;
   summary.replaceChildren(
     ...[
       ['已設定節點', peers.length],
       ['正常', online],
       ['異常', failed],
       ['等待', pending],
+      ['維護', maintenance],
       ['可接單', accepting],
       ['執行中', running],
       ['本機任務', tasks.length],
@@ -81,7 +85,15 @@ export function renderOverview(snapshot, tasks) {
     availability.append(availabilityValue);
     const active = el('td');
     active.dataset.label = '執行中任務';
-    active.append(el('div', data?.active_task?.task_id || '無'));
+    const activeId = data?.active_task?.task_id;
+    active.append(
+      el(
+        'div',
+        activeId && state.kind !== 'online'
+          ? `${activeId}（最後讀值）`
+          : activeId || (state.kind === 'online' ? '無' : '未知'),
+      ),
+    );
     const version = el('td');
     version.dataset.label = '版本';
     version.append(el('div', versionLine(data?.worker_version)));
@@ -121,6 +133,13 @@ function renderRecent(tasks) {
 }
 
 function peerState(node) {
+  if (node.state === 'maintenance') {
+    return {
+      label: node.maintenance_until ? `維護中（至 ${date(node.maintenance_until)}）` : '維護中',
+      tone: 'wait',
+      kind: 'maintenance',
+    };
+  }
   if (!node.checked_at) return { label: '等待首次取樣', tone: 'wait', kind: 'pending' };
   if (node.checking) return { label: '取樣中', tone: 'wait', kind: 'pending' };
   if (node.state !== 'online')

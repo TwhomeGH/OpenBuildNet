@@ -1,5 +1,5 @@
 """驗證 dashboard 副本選擇、讀取範圍與影片 HTTP Range。"""
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -421,7 +421,8 @@ class MonitorTests(unittest.TestCase):
         self.assertIsNotNone(peer['last_success'])
         checked = datetime.fromisoformat(peer['checked_at'])
         due = datetime.fromisoformat(peer['next_check_at'])
-        self.assertEqual((due - checked).total_seconds(), dashboard.SAMPLE_SECONDS)
+        self.assertAlmostEqual(
+            (due - checked).total_seconds(), dashboard.SAMPLE_SECONDS, places=2)
 
     def test_failure_keeps_last_success_and_counts_consecutive_failures(self):
         """取樣失敗保留最後有效讀值，並累計連續失敗次數。"""
@@ -438,7 +439,53 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(peer['last_success'], last_success)
         self.assertIn('OSError', peer['error'])
         self.assertFalse(peer['checking'])
+        checked = datetime.fromisoformat(peer['checked_at'])
+        due = datetime.fromisoformat(peer['next_check_at'])
+        self.assertGreaterEqual((due - checked).total_seconds(), dashboard.retry_delay(2) - 1)
         json.dumps(peer)  # 快照必須可直接序列化，不夾帶 monotonic 內部值。
+
+    def test_failure_backoff_grows_and_caps(self):
+        """連續失敗依 30、60、120、240、300 秒退避，之後維持上限。"""
+        self.assertEqual([dashboard.retry_delay(n) for n in range(1, 8)],
+                         [30, 60, 120, 240, 300, 300, 300])
+        monitor = Monitor(['build-arch'])
+        with patch.object(dashboard, 'peer_diagnostics', side_effect=OSError('offline')):
+            for expected in (30, 60, 120, 240, 300, 300):
+                monitor.check_peer('build-arch')
+                peer = monitor.read()['peers']['build-arch']
+                checked = datetime.fromisoformat(peer['checked_at'])
+                due = datetime.fromisoformat(peer['next_check_at'])
+                self.assertGreaterEqual((due - checked).total_seconds(), expected - 1)
+        self.assertEqual(peer['failures'], 6)
+
+    def test_maintenance_skips_probe_and_expires(self):
+        """維護中的節點不探測、不計失敗；到期後恢復排程。"""
+        monitor = Monitor(['build-arch'], maintenance={'build-arch': None})
+        peer = monitor.read()['peers']['build-arch']
+        self.assertEqual(peer['state'], 'maintenance')
+        self.assertEqual(peer['failures'], 0)
+        self.assertIsNone(peer['next_check_at'])
+        with patch.object(dashboard, 'peer_diagnostics') as probe:
+            self.assertEqual(monitor.submit_checks(), 0)
+            monitor.check_peer('build-arch')
+        probe.assert_not_called()
+
+        past = datetime.now(timezone.utc) - timedelta(seconds=1)
+        monitor.maintenance['build-arch'] = past
+        monitor.apply_maintenance()
+        peer = monitor.read()['peers']['build-arch']
+        self.assertEqual(peer['state'], 'pending')
+        self.assertIsNone(peer['maintenance_until'])
+
+    def test_probe_errors_are_described_without_command_lines(self):
+        """逾時、SSH exit code 與格式錯誤轉成可操作的原因。"""
+        self.assertIn('逾時', dashboard.describe_probe_error(
+            dashboard.subprocess.TimeoutExpired(['ssh'], 12)))
+        self.assertIn('exit 255', dashboard.describe_probe_error(
+            dashboard.subprocess.CalledProcessError(255, ['ssh', 'secret-host'])))
+        self.assertIn('格式', dashboard.describe_probe_error(ValueError('bad json')))
+        self.assertNotIn('secret-host', dashboard.describe_probe_error(
+            dashboard.subprocess.CalledProcessError(255, ['ssh', 'secret-host'])))
 
     def test_server_info_records_process_port_and_versions(self):
         """dashboard 快照要能回答 PID、啟動時間、連接埠與版本。"""

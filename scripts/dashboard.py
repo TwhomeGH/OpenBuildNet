@@ -24,7 +24,8 @@ from urllib.parse import parse_qs, urlparse
 
 import psutil
 import openbuildnet
-from nodes_config import CONFIG, load_peers, resolve_host, resolve_peers, validate_aliases
+from nodes_config import (CONFIG, load_maintenance, load_peers, resolve_host,
+                          resolve_peers, validate_aliases)
 from openbuildnet_peer import RECEIVE_COMMAND
 from dashboard_data import TaskIndex
 from version_info import FEATURES, PROTOCOL_VERSION, WorkerVersion, read_version
@@ -198,8 +199,42 @@ def login_page(error: str = '') -> str:
 SAMPLE_SECONDS = 15
 """worker 診斷的取樣週期；前端依 next_check_at 顯示下次取樣時間。"""
 
+RETRY_MAX_SECONDS = 300
+"""連續失敗的最長退避間隔；機器恢復後最多 5 分鐘內會再探測。"""
+
 SSH_TIMEOUT_SECONDS = 12
 """單次 worker 診斷的等待上限；逾時視為本次取樣失敗。"""
+
+
+def retry_delay(failures):
+    """依連續失敗次數回傳退避秒數：30、60、120、240、300 秒。
+
+    Args:
+        failures: 連續失敗次數，至少為 1。
+
+    Returns:
+        下一次探測前的等待秒數。"""
+    exponent = min(max(failures, 1), 5)
+    return min(RETRY_MAX_SECONDS, SAMPLE_SECONDS * 2 ** exponent)
+
+
+def describe_probe_error(error):
+    """把常見的探測例外轉成可操作的短原因。
+
+    Args:
+        error: peer_diagnostics 拋出的例外。
+
+    Returns:
+        不含 token 或完整命令列的錯誤說明。"""
+    if isinstance(error, subprocess.TimeoutExpired):
+        return f'SSH 診斷逾時（{SSH_TIMEOUT_SECONDS} 秒）'
+    if isinstance(error, subprocess.CalledProcessError):
+        return f'SSH 診斷失敗（exit {error.returncode}）'
+    if isinstance(error, OSError):
+        return f'SSH 執行失敗（{type(error).__name__}）'
+    if isinstance(error, ValueError):
+        return 'worker 診斷回覆格式錯誤'
+    return f'{type(error).__name__}: 取樣失敗'
 
 
 class PeerStatus(TypedDict):
@@ -210,7 +245,7 @@ class PeerStatus(TypedDict):
     """
 
     state: str
-    """pending（尚未取樣）、online（最近一次成功）或 unknown（最近一次失敗）。"""
+    """pending、online、unknown（最近一次失敗）或 maintenance（設定為維護）。"""
 
     checking: bool
     """是否正在取樣；慢查詢期間前端顯示取樣中，不當成失敗。"""
@@ -219,19 +254,22 @@ class PeerStatus(TypedDict):
     """本次取樣開始時間；失敗時仍會更新，代表最後嘗試時間。"""
 
     next_check_at: str | None
-    """下次排定取樣時間，等於 checked_at 加 SAMPLE_SECONDS。"""
+    """下次排定取樣或重試時間；失敗時依指數退避延後。"""
 
     last_success: str | None
-    """最後一次成功取樣時間；失敗時不變。"""
+    """最後一次成功取樣時間；失敗或維護時不變。"""
 
     failures: int
-    """連續失敗次數；成功後歸零，用來區分瞬斷與持續失聯。"""
+    """連續失敗次數；成功後歸零，維護期間也歸零。"""
 
     error: str | None
-    """最近一次取樣失敗原因；成功後清除。"""
+    """最近一次取樣失敗原因；成功或進入維護後清除。"""
+
+    maintenance_until: str | None
+    """維護到期時間；None 表示目前不在維護。"""
 
     data: dict[str, Any] | None
-    """worker 診斷回覆原文；失敗時保留最後有效內容。"""
+    """worker 診斷回覆原文；失敗或維護時保留最後有效內容。"""
 
 
 class RecentLogin(TypedDict):
@@ -468,10 +506,19 @@ def is_loopback(address):
 class Monitor:
     """背景取樣本機與明確設定的 SSH 節點，失聯時保留最後有效資料。"""
 
-    def __init__(self, peers, port=None, host='127.0.0.1', lan=False):
-        """建立快照容器；取樣與磁碟版本檢查由 run() 的單一背景執行緒推進。"""
+    def __init__(self, peers, port=None, host='127.0.0.1', lan=False, maintenance=None):
+        """建立快照容器；取樣與磁碟版本檢查由 run() 的單一背景執行緒推進。
+
+        Args:
+            peers: SSH 管理別名清單。
+            port: dashboard 連接埠。
+            host: 畫面顯示位址。
+            lan: 是否為 LAN 模式。
+            maintenance: 別名到到期時間的映射；None 表示無期限，日期為到期時間。
+        """
         self.peers = peers
         self.lock = threading.Lock()
+        self.maintenance = dict(maintenance or {})
         started = read_version(ROOT / 'scripts')
         self.snapshot: StatusSnapshot = {
             'server': {'pid': os.getpid(),
@@ -494,18 +541,53 @@ class Monitor:
             'local': None,
             'peers': {peer: {'state': 'pending', 'checking': False, 'checked_at': None,
                              'next_check_at': None, 'last_success': None, 'failures': 0,
-                             'error': None, 'data': None} for peer in peers},
+                             'error': None, 'maintenance_until': None, 'data': None}
+                      for peer in peers},
         }
         self.stop = threading.Event()
-        self.attempted: dict[str, float | None] = {peer: None for peer in peers}  # 上次取樣起點
+        self.next_due: dict[str, float] = {peer: 0.0 for peer in peers}  # monotonic 截止點
         self.active: set[str] = set()  # 正在檢查的 peer，避免重複啟動
         self.version_checked = time.monotonic()
+        self.apply_maintenance()
+
+    def maintenance_active(self, peer, now=None):
+        """回傳 peer 是否在維護中；None 表示無期限，日期為到期時間。"""
+        if peer not in self.maintenance:
+            return False
+        until = self.maintenance[peer]
+        if until is None:
+            return True
+        return (now or datetime.now(timezone.utc)) < until
+
+    def apply_maintenance(self):
+        """把設定中的維護狀態同步到快照；到期後恢復為等待取樣。"""
+        now = datetime.now(timezone.utc)
+        with self.lock:
+            for peer in self.peers:
+                state = self.snapshot['peers'][peer]
+                active = self.maintenance_active(peer, now)
+                if active:
+                    until = self.maintenance[peer]
+                    state.update(
+                        state='maintenance',
+                        checking=False,
+                        next_check_at=None,
+                        maintenance_until=until.isoformat() if until else None,
+                        failures=0,
+                        error=None,
+                    )
+                elif state['state'] == 'maintenance':
+                    # 維護結束：保留最後有效資料，下一個排程立即重新探測。
+                    state.update(state='pending', checking=False, next_check_at=None,
+                                 maintenance_until=None, failures=0, error=None)
+                    self.next_due[peer] = 0.0
 
     def run(self):
         """以單一背景執行緒取樣，不讓 HTTP 請求啟動 SSH 或堆積查詢。"""
         psutil.cpu_percent()
         last = time.monotonic()
         while not self.stop.wait(1):
+            self.apply_maintenance()
             if time.monotonic() - self.version_checked > 30:
                 on_disk = read_version(ROOT / 'scripts')
                 with self.lock:
@@ -525,16 +607,17 @@ class Monitor:
 
     def submit_checks(self):
         """為到期的 peer 各啟動一個 daemon 檢查，慢節點不阻塞其他人。"""
+        self.apply_maintenance()
         now = time.monotonic()
         pending = []
         with self.lock:
             for peer in self.peers:
-                if peer in self.active:
+                if peer in self.active or self.maintenance_active(peer):
                     continue
-                started = self.attempted[peer]
-                if started is not None and now - started < SAMPLE_SECONDS:
+                if now < self.next_due[peer]:
                     continue
-                self.attempted[peer] = now
+                # 先佔用下一次排程，避免同一輪重複啟動。
+                self.next_due[peer] = now + SAMPLE_SECONDS
                 self.active.add(peer)
                 pending.append(peer)
         for peer in pending:
@@ -551,31 +634,57 @@ class Monitor:
                 self.active.discard(peer)
 
     def check_peer(self, peer):
-        """執行一次 worker 診斷，並記錄排程、連續失敗次數與最後有效時間。
+        """執行一次 worker 診斷，記錄排程、退避、連續失敗與最後有效時間。
 
         取樣開始前先寫入 checking 與 next_check_at，慢查詢期間仍可從
-        GET /api/status 看到取樣中，而不是被當成失敗。
+        GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續次數
+        指數退避；設定為維護時不啟動 SSH。
 
         Args:
             peer: 已設定的 SSH 管理別名。"""
-        started = time.monotonic()
+        if self.maintenance_active(peer):
+            self.apply_maintenance()
+            return
         checked = datetime.now(timezone.utc)
         with self.lock:
-            self.attempted[peer] = started
             state = self.snapshot['peers'][peer]
             state.update(checking=True, checked_at=checked.isoformat(),
-                         next_check_at=(checked + timedelta(seconds=SAMPLE_SECONDS)).isoformat())
+                         next_check_at=(checked + timedelta(seconds=SAMPLE_SECONDS)).isoformat(),
+                         maintenance_until=None)
         try:
             data = peer_diagnostics(peer)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             with self.lock:
-                state.update(state='unknown', checking=False,
-                             error=type(error).__name__ + ': 無法取得本次 SSH 診斷',
-                             failures=state['failures'] + 1)
+                if self.maintenance_active(peer):
+                    until = self.maintenance[peer]
+                    state.update(state='maintenance', checking=False, next_check_at=None,
+                                 maintenance_until=until.isoformat() if until else None,
+                                 failures=0, error=None)
+                    return
+                failures = state['failures'] + 1
+                delay = retry_delay(failures)
+                state.update(
+                    state='unknown',
+                    checking=False,
+                    error=describe_probe_error(error),
+                    failures=failures,
+                    next_check_at=(datetime.now(timezone.utc)
+                                   + timedelta(seconds=delay)).isoformat(),
+                )
+                self.next_due[peer] = time.monotonic() + delay
         else:
             with self.lock:
+                if self.maintenance_active(peer):
+                    until = self.maintenance[peer]
+                    state.update(state='maintenance', checking=False, next_check_at=None,
+                                 maintenance_until=until.isoformat() if until else None,
+                                 failures=0, error=None)
+                    return
+                now = datetime.now(timezone.utc)
                 state.update(state='online', checking=False, data=data, error=None, failures=0,
-                             last_success=datetime.now(timezone.utc).isoformat())
+                             last_success=now.isoformat(),
+                             next_check_at=(now + timedelta(seconds=SAMPLE_SECONDS)).isoformat())
+                self.next_due[peer] = time.monotonic() + SAMPLE_SECONDS
 
     def read(self) -> StatusSnapshot:
         """回傳快照；時間欄位讓前端標示資料是否過期與下次取樣。"""
@@ -913,6 +1022,14 @@ def main():
         host, host_source = resolve_host(args.host, args.config)
     except (OSError, ValueError) as error:
         parser.error(f'無法讀取 dashboard 位址設定 {args.config}：{error}')
+    try:
+        maintenance = load_maintenance(args.config)
+    except (OSError, ValueError) as error:
+        parser.error(f'無法讀取維護設定 {args.config}：{error}')
+    ignored = sorted(set(maintenance) - set(peers))
+    if ignored:
+        print(f'維護設定包含未監控節點，已忽略：{", ".join(ignored)}', file=sys.stderr, flush=True)
+    maintenance = {peer: until for peer, until in maintenance.items() if peer in peers}
     lan = host not in LOOPBACK_HOSTS
     token_managed = False
     if lan and not args.token:
@@ -935,7 +1052,7 @@ def main():
     display = display_host(host)
     server.base_url = f'http://{display}:{server.server_port}'
     server.lan_url = f'{server.base_url}/?token={args.token}' if lan else None
-    server.monitor = Monitor(peers, server.server_port, display, lan)
+    server.monitor = Monitor(peers, server.server_port, display, lan, maintenance)
     threading.Thread(target=server.monitor.run, daemon=True).start()
     suffix = '（LAN 存取需 token）' if lan else ''
     print(f'OpenBuildNet dashboard: http://{display}:{server.server_port}{suffix}', flush=True)

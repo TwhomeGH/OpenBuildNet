@@ -1,4 +1,5 @@
 """節點清單設定；dashboard、批次 status 與 deploy 共用同一份 config。"""
+from datetime import datetime
 from pathlib import Path
 import re
 import tomllib
@@ -69,6 +70,50 @@ def resolve_host(cli_host=None, config=CONFIG):
     if host:
         return host, _display_path(config)
     return '127.0.0.1', '預設 loopback'
+
+
+def load_maintenance(path=CONFIG):
+    """讀取節點維護設定。
+
+    `[maintenance]` 的鍵是 SSH 別名，值可以是 true（無期限）或帶時區的
+    ISO 8601 到期時間。到期後 dashboard 會自動恢復探測。
+
+    Args:
+        path: TOML 設定檔。
+
+    Returns:
+        別名到到期時間的映射；true 映射為 None。false 或不存在的節點不納入。
+
+    Raises:
+        OSError: 檔案存在但無法讀取。
+        ValueError: 維護表型別錯誤、別名格式不符，或時間缺少時區。"""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    data = tomllib.loads(path.read_text(encoding='utf-8'))
+    table = data.get('maintenance', {})
+    if not isinstance(table, dict):
+        raise ValueError('maintenance 必須是 [maintenance] 表，別名為鍵')
+    result = {}
+    for peer, value in table.items():
+        if not ALIAS.fullmatch(peer):
+            raise ValueError(f'invalid maintenance SSH alias: {peer!r}')
+        if value is False:
+            continue
+        if value is True:
+            result[peer] = None
+            continue
+        if not isinstance(value, str):
+            raise ValueError(f'maintenance.{peer} 必須是 true 或 ISO 8601 字串')
+        try:
+            until = datetime.fromisoformat(value)
+        except ValueError as error:
+            raise ValueError(f'maintenance.{peer} 不是有效的 ISO 8601 時間：{value!r}') from error
+        if until.tzinfo is None:
+            raise ValueError(f'maintenance.{peer} 必須包含時區，例如 +08:00')
+        result[peer] = until
+    return result
+
 
 
 

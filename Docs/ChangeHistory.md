@@ -1,5 +1,33 @@
 # ChangeHistory
 
+## 2026.12.9 取樣退避與維護狀態
+
+**類型**: 修正 · **檔案**: `scripts/dashboard.py`、`scripts/nodes_config.py`、`config/dashboard.toml`、`web/js/nodes.js`、`web/js/overview.js`、`web/js/types.d.ts`、`Testing/unit/test_dashboard.py`、`Testing/unit/test_nodes_config.py`、`Docs/Development.md`、`TODO.md`
+
+### 原因
+
+worker 探測固定每 15 秒一次。build-arch 從 12/8 23:58 起失聯，到了 12/9 11:28 已累積 2711 次失敗，約等於 11.3 小時；這不是瞬斷，而是機器被移作他用後仍以固定頻率重試。固定輪詢會讓失敗次數、日誌與 SSH 嘗試失去意義，也無法區分「意外失聯」與「刻意維護」。
+
+### 修改
+
+- 連續失敗改為指數退避：30、60、120、240 秒，上限 300 秒；成功後回到 15 秒。`next_check_at` 反映真正的下次重試。
+- 失敗原因改為可操作的分類；不再只顯示 `CalledProcessError`，會區分 SSH 逾時、exit code、本機執行失敗與回覆格式錯誤。
+- `config/dashboard.toml` 新增 `[maintenance]`：值為 `true`（無期限）或帶時區的 ISO 8601 到期時間；維護中的節點不啟動 SSH、不計失敗、保留最後有效讀值，到期後自動恢復探測。
+- 設備卡片顯示「維護中（暫停取樣）」與維護期限；全局總覽新增「維護」計數，維護中的節點不再計為異常。
+- 全局總覽的執行中任務只計入線上節點；非線上或維護節點的舊任務標示「最後讀值」，避免把舊狀態當成現在。
+
+### 驗收
+
+- 18648（不可達節點）：第一次失敗 `failures=1`，6 秒後仍為 1，下次重試約 30 秒後；未再每 15 秒探測。
+- 18649（同一節點設為維護）：`state=maintenance`、`failures=0`、`next_check_at=null`、`error=null`，不啟動 SSH。
+- 全局總覽 UI：摘要顯示「維護 1」，節點列顯示「維護中」，無水平溢出、無 JavaScript 錯誤。
+- 證據：`data/runs/20261209T033400Z-backoff-maintenance/`。
+- `pytest Testing`：127 passed、1 skipped（新增 4 項退避／維護測試）。
+
+### 邊界
+
+維護設定在 dashboard 啟動時載入；修改 `[maintenance]` 後需重啟 dashboard。維護狀態不寫入任務結果，也不會自動改變 worker 的接單政策；它只控制 dashboard 是否探測，以及如何呈現。
+
 ## 2026.12.6 Dashboard 啟動模式收斂到 config
 
 **類型**: 修正 · **檔案**: `config/dashboard.toml`、`scripts/nodes_config.py`、`scripts/dashboard.py`、`scripts/restart_dashboard.py`、`.vscode/tasks.json`、`.vscode/launch.json`、`Testing/unit/test_nodes_config.py`、`Testing/unit/test_restart_dashboard.py`、`Docs/Development.md`、`TODO.md`

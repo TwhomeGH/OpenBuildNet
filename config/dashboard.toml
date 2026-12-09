@@ -5,3 +5,8 @@ host = "0.0.0.0"
 # OpenBuildNet dashboard 監控的遠端節點。
 # 值是 ~/.ssh/config 的 Host 別名；本機節點不需要列在這裡。
 peers = ["build-arch"]
+
+# 維護中的節點暫停 SSH 探測，不計入失敗。值可為 true（無期限）或帶時區的到期時間。
+# 別名含 @ 或 . 時，TOML 鍵要加引號，例如 "nobody@example".
+# build-arch = "2026-12-09T18:00:00+08:00"
+[maintenance]

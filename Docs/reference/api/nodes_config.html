@@ -49,6 +49,9 @@
                     <a class="function" href="#resolve_host">resolve_host</a>
             </li>
             <li>
+                    <a class="function" href="#load_maintenance">load_maintenance</a>
+            </li>
+            <li>
                     <a class="function" href="#resolve_peers">resolve_peers</a>
             </li>
             <li>
@@ -185,6 +188,34 @@ nodes_config    </h1>
 
 <p>Returns:
     (綁定位址, 來源說明)。</p>
+</div>
+
+
+                </section>
+                <section id="load_maintenance">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">load_maintenance</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">path</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/config/dashboard.toml'</span><span class="p">)</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#load_maintenance"></a>
+    
+            <div class="docstring"><p>讀取節點維護設定。</p>
+
+<p><code>[maintenance]</code> 的鍵是 SSH 別名，值可以是 true（無期限）或帶時區的
+ISO 8601 到期時間。到期後 dashboard 會自動恢復探測。</p>
+
+<p>Args:
+    path: TOML 設定檔。</p>
+
+<p>Returns:
+    別名到到期時間的映射；true 映射為 None。false 或不存在的節點不納入。</p>
+
+<p>Raises:
+    OSError: 檔案存在但無法讀取。
+    ValueError: 維護表型別錯誤、別名格式不符，或時間缺少時區。</p>
 </div>
 
 

@@ -52,6 +52,8 @@
   - [安全事件與最近登入](runs/20261206T073801Z-lan-recent-lax/lan-recent-logins.png)
     - [手機登入與最近登入](runs/20261205T235410Z-lan-login-audit-mobile/recent-logins.png)
   - [Dashboard host 單一來源](runs/20261206T074951Z-dashboard-host-config/README.md)
+  - [取樣退避與維護狀態](runs/20261209T033400Z-backoff-maintenance/README.md)
+    - [維護中的全局總覽](runs/20261209T033400Z-backoff-maintenance/maintenance-ui/screenshot.png)
   - [版本比對精度與內容雜湊驗收](runs/20261204T045021Z-version-content/README.md)
     - [部署前狀態](runs/20261204T045021Z-version-content/status_before.txt)
     - [部署後狀態](runs/20261204T045021Z-version-content/status_after.txt)

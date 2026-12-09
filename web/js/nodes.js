@@ -78,8 +78,7 @@ function renderLocalCard(snapshot) {
         ),
       );
     if (server.lan_url) card.append(renderLanAccess(server));
-    if (server.lan && Array.isArray(server.recent_logins))
-      card.append(renderRecentLogins(server));
+    if (server.lan && Array.isArray(server.recent_logins)) card.append(renderRecentLogins(server));
   }
   card.append(el('p', 'GPU、溫度：尚未接入；不以 0 代替未知。', 'muted'));
   return card;
@@ -171,18 +170,36 @@ function renderWorkerCard(peer, node, snapshot, expanded) {
   const server = snapshot.server;
   const card = el('section', undefined, 'panel node');
   const head = el('div', undefined, 'node-header');
-  const pending = !node.checked_at;
-  const stale = !pending && (node.state !== 'online' || Date.now() - new Date(node.last_success) > 30000);
+  const maintenance = node.state === 'maintenance';
+  const pending = !node.checked_at && !maintenance;
+  const stale =
+    !pending && !maintenance && (node.state !== 'online' || Date.now() - new Date(node.last_success) > 30000);
   head.append(
     el('h2', peer),
     el(
       'span',
-      pending ? '等待首次取樣' : stale ? '連線／資料未知' : 'SSH 診斷正常',
-      `badge ${pending || stale ? 'wait' : 'good'}`,
+      maintenance
+        ? '維護中（暫停取樣）'
+        : pending
+          ? '等待首次取樣'
+          : stale
+            ? '連線／資料未知'
+            : 'SSH 診斷正常',
+      `badge ${maintenance || pending || stale ? 'wait' : 'good'}`,
     ),
   );
   card.append(head);
   if (pending) card.append(el('p', '尚未排定取樣。', 'muted'));
+  else if (maintenance)
+    card.append(
+      el(
+        'p',
+        node.maintenance_until
+          ? `維護中，暫停 SSH 取樣（至 ${date(node.maintenance_until)}）。`
+          : '維護中，暫停 SSH 取樣。',
+        'muted',
+      ),
+    );
   else {
     const line = el('p', undefined, 'muted');
     if (node.checking) line.append(`${clock(node.checked_at)} 取樣中…，完成後更新讀值。`);
@@ -199,7 +216,7 @@ function renderWorkerCard(peer, node, snapshot, expanded) {
   if (node.error) card.append(el('p', node.error, 'callout'));
   const data = node.data;
   if (data) {
-    card.append(renderWorkerFacts(data, stale));
+    card.append(renderWorkerFacts(data, stale || maintenance));
     card.append(el('p', `worker 版本 ${versionNote(data.worker_version)}`, 'muted'));
     const notes = renderCompatibility(data, localVersion, server);
     if (notes.length) card.append(...notes);

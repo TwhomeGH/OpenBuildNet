@@ -132,16 +132,18 @@ export interface PeerData {
 export interface PeerStatus {
   /** 本次取樣時間。 */
   checked_at?: string | null;
-  /** online 或 unknown。 */
+  /** online、unknown、pending 或 maintenance。 */
   state?: string;
   /** 最後成功時間。 */
   last_success?: string | null;
-  /** 下次排定取樣時間。 */
+  /** 下次取樣或退避重試時間。 */
   next_check_at?: string | null;
   /** 是否正在取樣。 */
   checking?: boolean;
   /** 連續失敗次數。 */
   failures?: number;
+  /** 維護到期時間；null 表示目前不在維護。 */
+  maintenance_until?: string | null;
   /** 查詢錯誤訊息。 */
   error?: string | null;
   /** 最後有效的診斷資料。 */
