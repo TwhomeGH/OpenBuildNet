@@ -108,6 +108,15 @@ v0.1 的目標是讓自治節點在沒有中央服務的情況下協商、執行
 ## EXP-01 契約對齊下一步
 
 - [ ] 開發工具服務化：[盤點與接入順序](Docs/UseCases/04-development-services.md)。Windows 原生 Swift 6.4.3 最小 package build／兩項 XCTest 已通過；遠端 build.runner、失敗診斷回收、SourceKit-LSP 工作階段及 iPad 本地工具鏈仍待驗證。OCR 保留為能力探針，不再擴充為主產品。
+  - [x] iPadOS 27.3 (24C65) 的 `build_service_ping` 已通過[實機驗收](examples/ipad-build-service/evidence/8DB5F0CE-508D-48F6-AD4B-FE27DE30E1FD.json)，含初始化、checkAlive 與關閉。
+  - [x] iPad [V2.2 實機驗收](examples/ipad-build-service/evidence/187FBB10-8B4D-44D4-8399-E4A5EFB7DFB7.json) 已建立並關閉工作階段，查詢平台、SDK 和工具鏈清單。僅登錄測試描述檔，SDK 僅見 none。V2、V2.1 已回收失敗診斷。
+  - [x] iPad [V3 實機驗收](examples/ipad-build-service/evidence/6E86140A-660C-4652-94CC-F8577218F294.json) 已核對三個 aggregate 目標的相依圖及缺失 Core 的 PIF 載入診斷。
+  - [x] iPad [V4 實機驗收](examples/ipad-build-service/evidence/1CF5419D-B8BE-478F-9901-3D42DE3FA15F.json) 通過 App、CoreTests、All 三組相依閉包檢查。單選排除無關目標，全選時 Core 只出現一次且在最前。
+  - [x] [V5.0 離線轉換](scripts/ipad_build_plan.py) 已驗證 V4 三組目標及相依邊，拒絕缺漏、重複、多餘或順序錯誤的目標。輸出不可直接派工。
+  - [x] V5.1 完成單筆預覽提交、一次性配對碼、Windows 驗證及 Dashboard 預覽。HTTP 測試與模擬畫面已通過。
+  - [x] V5.1 iPad 實機提交 App，Windows 收據 A1D500DF-9AC8-4A52-A24B-60F54F94EE88 顯示 Core → App，dispatchable=false。
+  - [x] V5.1.1 實機收據 760B5938-5AF9-4AA8-B72A-6D99ADC51EB6 已確認 App 預覽。
+  - [ ] [V5.1.3 實機驗收](examples/ipad-build-service/README.md) 確認輸入與提交短效配對碼時不再提示儲存密碼。開發模式配對一次，依序提交 All、App，撤銷後確認 CoreTests 被拒絕。重開 App 確認位址保留，核對分頁與建置資訊。實際工具鏈、SDK、編譯與測試分開驗收。
 
 - [ ] iPad 原生能力實驗：以 [Vision OCR 原型](examples/ipad-vision/README.md) 在 Swift Playgrounds 選圖、辨識及匯出 JSON，核對文字、來源 SHA-256、EXIF 方向與三次耗時。原型已備妥，Apple SDK 編譯與 iPad 實機驗收尚未完成；通過後再接報告匯入與 dashboard，不宣告為正式 worker 能力。
 

@@ -294,6 +294,68 @@ class DashboardTests(unittest.TestCase):
         connection.close()
         return result
 
+    def test_ipad_preview_lan_roundtrip(self):
+        server = self.start_token_server()
+        server.previews.directory = self.root / 'previews'
+        url = '/api/build-previews'
+        headers = {'Content-Type': 'application/json'}
+        auth = {**headers, 'Authorization': 'Bearer secret'}
+        self.assertEqual(self.request(server, 'GET', url)[0], 401)
+        self.assertEqual(self.request(server, 'POST', url+'/pair', headers, '{}')[0], 401)
+
+        def pair():
+            status, _, data = self.request(server, 'POST', url+'/pair', auth, '{}')
+            self.assertEqual(status, 200)
+            return {**headers, 'X-Preview-Code': json.loads(data)['code']}
+
+        evidence = dashboard.ROOT / 'examples/ipad-build-service/evidence/1CF5419D-B8BE-478F-9901-3D42DE3FA15F.json'
+        report = json.loads(evidence.read_bytes())
+        ws = report['workspace']
+        payload = dict(schema='openbuildnet.ipad-preview.v1', run_id=report['run_id'],
+                       selection=ws['selections'][2], depends_on=ws['actual'])
+        body = json.dumps(payload)
+        expired = pair()
+        server.previews.deadline = 0
+        self.assertEqual(self.request(server, 'POST', url, expired, body)[0], 403)
+        code = pair()
+        self.assertEqual(self.request(server, 'POST', url, auth, body)[0], 403)
+        self.assertEqual(self.request(server, 'POST', url, code, ' ' * 4097)[0], 413)
+        for bad in [dict(payload, command=['test']), dict(payload, depends_on={}),
+                    dict(payload, selection=dict(payload['selection'], actual=['App']))]:
+            self.assertEqual(self.request(server, 'POST', url, code, json.dumps(bad))[0], 422)
+        self.assertFalse(server.previews.directory.exists())
+        status, _, data = self.request(server, 'POST', url, code, body)
+        self.assertEqual(status, 200)
+        receipt = json.loads(data)
+        self.assertEqual(receipt['layers'], [['Core'], ['App', 'CoreTests']])
+        self.assertFalse(receipt['dispatchable'])
+        self.assertEqual(self.request(server, 'POST', url, code, body)[0], 403)
+        self.assertEqual(json.loads(self.request(server, 'POST', url, pair(), body)[2]), receipt)
+        self.assertEqual(json.loads(self.request(server, 'GET', url, auth)[2])['items'], [receipt])
+
+        def development_code():
+            status, _, response = self.request(server, 'POST', url+'/pair', auth, '{"mode":"development"}')
+            self.assertEqual(status, 200)
+            return {**headers, 'X-Preview-Code': json.loads(response)['code'], 'X-Preview-Session-Support': '1'}
+
+        first = development_code()
+        grant = json.loads(self.request(server, 'POST', url, first, body)[2])['preview_session']
+        self.assertEqual(self.request(server, 'POST', url, first, body)[0], 403)
+        self.assertFalse(server.previews.authorized(grant, '192.168.0.20'))
+        active = {**first, 'X-Preview-Code': grant}
+        app = dict(payload, selection=ws['selections'][0], depends_on={'App': ['Core'], 'Core': []})
+        status, _, second = self.request(server, 'POST', url, active, json.dumps(app))
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(second)['case'], 'App')
+        listing = self.request(server, 'GET', url, auth)[2]
+        self.assertGreater(json.loads(listing)['session_seconds'], 3500)
+        self.assertNotIn(grant.encode(), listing + second)
+        self.assertEqual(self.request(server, 'POST', url+'/pair', auth, '{"mode":"revoke"}')[0], 200)
+        self.assertEqual(self.request(server, 'POST', url, active, body)[0], 403)
+        token = json.loads(self.request(server, 'POST', url, development_code(), body)[2])['preview_session']
+        server.previews.deadline = 0
+        self.assertEqual(self.request(server, 'POST', url, {**active, 'X-Preview-Code': token}, body)[0], 403)
+
     def test_rotation_invalidates_old_cookie_and_sets_new_one(self):
         """輪替後舊 cookie 立即失效，呼叫端取得新 cookie 與新網址。"""
         server = self.start_token_server()

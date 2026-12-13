@@ -3,6 +3,36 @@ import json
 from pathlib import Path
 import re
 from datetime import datetime, timezone
+import psutil
+
+
+def live_details(result, files):
+    """只查看本機執行器及日誌，禁止從歷史任務啟動連線。"""
+    if result.get('status') != 'running':
+        return {}
+    info = {}
+    try:
+        start = datetime.fromisoformat(result['started_at'])
+        info['duration'] = max(0, int((datetime.now(timezone.utc) - start).total_seconds()))
+        if 'runner_pid' in result:
+            proc = psutil.Process(int(result['runner_pid']))
+            if proc.create_time() > start.timestamp() + 1:
+                info['status'] = 'unknown'
+    except (psutil.Error, OverflowError, ValueError, TypeError, KeyError):
+        if 'runner_pid' in result:
+            info['status'] = 'unknown'
+    if info.get('status') == 'unknown':
+        info['error'] = '無法確認本機派工程序仍在執行，遠端狀態未知。'
+        info.pop('duration', None)
+    elif 'log' in files:
+        try:
+            with files['log'].open('rb') as stream:
+                stream.seek(max(0, files['log'].stat().st_size - 8192))
+                lines = stream.read(8192).decode('utf-8', 'replace').strip().splitlines()
+                info['last_line'] = lines[-1][-280:] if lines else ''
+        except OSError:
+            pass
+    return info
 
 
 def read_json(path):
@@ -80,15 +110,21 @@ class TaskIndex:
                     report = {}
                 record = acceptance.get(task_id, {})
                 kind = report.get('type') or ('qa.frame' if 'actual' in report else 'qa.sequence' if 'per_frame_diff' in report else '任務')
+                case = record.get('case')
+                if result.get('probe') in ('APlain', 'BuildServiceProbe'):
+                    kind = 'ios.ipa'
+                    case = result['probe'] + (f" v{result['version']}" if result.get('version') else '')
                 tasks[task_id] = dict(id=task_id, status=result.get('status', 'unknown'),
                     exit_code=result.get('exit_code'), error=result.get('error'),
                     cleanup_error=result.get('cleanup_error'), copies=1,
                     recorded_at=datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(),
                     source=str(path.relative_to(root)), root=str(root), kind=kind,
-                    case=record.get('case'), node=record.get('target', '未記錄'),
-                    duration=record.get('end_to_end_seconds', record.get('elapsed_seconds')),
+                    case=case, node=record.get('target') or result.get('node') or result.get('target') or '未記錄',
+                    phase=result.get('phase'), started_at=result.get('started_at'),
+                    duration=record.get('end_to_end_seconds', record.get('elapsed_seconds', result.get('elapsed_seconds'))),
                     acceptance='recorded' if record else 'unknown', report=report,
                     files=files, raw=result)
+                tasks[task_id].update(live_details(result, files))
         self.tasks = tasks
         return {'tasks': [self.public(task) for task in sorted(tasks.values(), key=lambda t: t['recorded_at'], reverse=True)],
                 'invalid_records': invalid, 'roots': [str(root) for root in self.roots],
@@ -109,9 +145,11 @@ class TaskIndex:
         if log:
             try:
                 with log.open('rb') as stream:
+                    if task['status'] == 'running':
+                        stream.seek(max(0, log.stat().st_size - 1024 * 1024))
                     text = stream.read(1024 * 1024).decode('utf-8', 'replace')
             except OSError:
                 pass
         return {**self.public(task), 'raw': task['raw'], 'log': text,
-                'log_note': '顯示最多 1 MiB；可下載原始檔。',
+                'log_note': '執行中，顯示最新 1 MiB。' if task['status'] == 'running' else '顯示最多 1 MiB；可下載原始檔。',
                 'qa': read_json(task['files']['qa']) if 'qa' in task['files'] else None}

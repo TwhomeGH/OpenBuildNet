@@ -14,9 +14,10 @@
       <button class="nav active" data-view="tasks">▦ 任務與成果</button
       ><button class="nav" data-view="overview">▤ 全局總覽</button
       ><button class="nav" data-view="nodes">◉ 設備監控</button>
+      <button class="nav" data-view="previews">◇ 建構預覽</button>
       <div class="rail-foot">
-        <span class="live-dot"></span> 本機唯讀服務<br /><small
-          >資料留在你的設備<br />不執行派工或變更設定</small
+        <span class="live-dot"></span> 本機觀測服務<br /><small
+          >資料留在你的設備<br />預覽不會觸發派工</small
         >
       </div>
     </aside>
@@ -32,6 +33,22 @@
         </div>
       </header>
       <div id="notice" role="status"></div>
+      <section id="previews-view" hidden>
+        <div class="panel preview-connect">
+          <h2>從 iPad 提交預覽</h2>
+          <p>配對碼五分鐘內使用一次。開發模式允許同一來源 IP 持工作階段憑證重複提交預覽一小時。HTTP 未加密，限可信任的 LAN。重新產生會撤銷舊碼及工作階段。</p>
+          <select id="preview-mode" aria-label="配對方式">
+            <option value="once">單次提交</option>
+            <option value="development">開發模式 · 1 小時</option>
+          </select>
+          <button id="pair-preview" disabled>產生配對碼</button>
+          <button id="revoke-preview" disabled>撤銷配對</button>
+          <p id="preview-session" class="muted"></p>
+          <output id="preview-code"></output>
+        </div>
+        <div class="panel-heading"><h2>最近 20 筆需求</h2><span class="muted">僅預覽 · 未派工</span></div>
+        <div id="preview-list" aria-live="polite"></div>
+      </section>
       <section id="tasks-view">
         <div class="stats" id="stats"></div>
         <div class="workspace">

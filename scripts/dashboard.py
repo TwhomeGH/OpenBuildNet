@@ -28,6 +28,8 @@ from nodes_config import (CONFIG, load_maintenance, load_peers, resolve_host,
                           resolve_peers, validate_aliases)
 from openbuildnet_peer import RECEIVE_COMMAND
 from dashboard_data import TaskIndex
+from ipad_preview import PreviewInbox
+from macos_probe import MAC_PEER
 from version_info import FEATURES, PROTOCOL_VERSION, WorkerVersion, read_version
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -356,6 +358,40 @@ class StatusSnapshot(TypedDict):
     """本機 dashboard 讀取的程式版本，用來與 worker 回報值比對。"""
 
 
+def build_aliases(path=None):
+    """僅讀取本機 SSH 設定明列的建構主機，不解析萬用字元或受限派工帳號。"""
+    path = path or Path.home() / '.ssh' / 'config'
+    try:
+        lines = path.read_text(encoding='utf-8-sig').splitlines()
+    except (OSError, UnicodeError):
+        return []
+    names = []
+    for line in lines:
+        parts = line.partition('#')[0].replace('=', ' ', 1).split()
+        if parts and parts[0].lower() == 'host':
+            for name in parts[1:]:
+                if (re.fullmatch(r'build-[a-zA-Z0-9_.-]+', name)
+                        and not name.endswith('-authorized') and name not in names):
+                    names.append(name)
+    return names
+
+
+def mac_diagnostics():
+    """使用原生唯讀指令確認 macOS，無須遠端安裝 Docker worker。"""
+    command = ('set -e; test "$(uname -s)" = Darwin; sw_vers -productVersion; uname -m; '
+               'sysctl -n hw.logicalcpu; sysctl -n hw.memsize; sysctl -n vm.loadavg; '
+               'df -k /System/Volumes/Data | tail -1')
+    result = subprocess.run(
+        ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
+         '-o', 'ConnectTimeout=5', '--', MAC_PEER, command],
+        capture_output=True, timeout=SSH_TIMEOUT_SECONDS, check=True, text=True)
+    version, arch, cpus, memory, loads, disk = result.stdout.strip().splitlines()
+    return dict(native='macOS', os_version=version, architecture=arch, cpu_count=int(cpus),
+                memory_total=int(memory), load_1m=float(loads.strip('{} ').split()[0]),
+                disk_free=int(disk.split()[3]) * 1024,
+                admission={'accepting': False, 'reason': '專用 SSH 建構，未接通用佇列'})
+
+
 def peer_diagnostics(peer):
     """向既有 SSH 別名查詢 worker 診斷，回傳已驗證的 JSON 物件。
 
@@ -368,6 +404,8 @@ def peer_diagnostics(peer):
     Raises:
         ValueError: 回覆不是含 admission 的 JSON 物件。
         OSError, subprocess.SubprocessError: SSH 無法連線或查詢逾時。"""
+    if peer == MAC_PEER:
+        return mac_diagnostics()
     reply = subprocess.run(
         ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
          '-o', 'ConnectTimeout=5', '--', peer, RECEIVE_COMMAND],
@@ -554,6 +592,8 @@ def rotate_token(server):
     with server.token_lock:
         server.token = token
         server.lan_url = f'{server.base_url}/?token={token}' if server.lan else None
+        if hasattr(server, 'previews'):
+            server.previews.revoke()
     return token
 
 
@@ -615,7 +655,7 @@ def is_loopback(address):
 class Monitor:
     """背景取樣本機與明確設定的 SSH 節點，失聯時保留最後有效資料。"""
 
-    def __init__(self, peers, port=None, host='127.0.0.1', lan=False, maintenance=None):
+    def __init__(self, peers, port=None, host='127.0.0.1', lan=False, maintenance=None, discover=False):
         """建立快照容器；取樣與磁碟版本檢查由 run() 的單一背景執行緒推進。
 
         Args:
@@ -625,7 +665,9 @@ class Monitor:
             lan: 是否為 LAN 模式。
             maintenance: 別名到到期時間的映射；None 表示無期限，日期為到期時間。
         """
-        self.peers = peers
+        self.fixed_peers = list(peers)
+        self.discover = discover
+        self.peers = list(dict.fromkeys([*peers, *(build_aliases() if discover else [])]))
         self.lock = threading.Lock()
         self.maintenance = dict(maintenance or {})
         started = read_version(ROOT / 'scripts')
@@ -651,13 +693,30 @@ class Monitor:
             'peers': {peer: {'state': 'pending', 'checking': False, 'checked_at': None,
                              'next_check_at': None, 'last_success': None, 'failures': 0,
                              'error': None, 'maintenance_until': None, 'data': None}
-                      for peer in peers},
+                      for peer in self.peers},
         }
         self.stop = threading.Event()
-        self.next_due: dict[str, float] = {peer: 0.0 for peer in peers}  # monotonic 截止點
+        self.next_due: dict[str, float] = {peer: 0.0 for peer in self.peers}  # monotonic 截止點
         self.active: set[str] = set()  # 正在檢查的 peer，避免重複啟動
         self.version_checked = time.monotonic()
         self.apply_maintenance()
+
+    def refresh_aliases(self):
+        if not self.discover:
+            return
+        names = list(dict.fromkeys(self.fixed_peers + build_aliases()))
+        with self.lock:
+            nodes = self.snapshot['peers']
+            for peer in list(nodes):
+                if peer not in names and peer not in self.active:
+                    del nodes[peer]
+                    del self.next_due[peer]
+            for peer in names:
+                if peer not in nodes:
+                    nodes[peer] = dict(state='pending', checking=False, checked_at=None, next_check_at=None,
+                                       last_success=None, failures=0, error=None, maintenance_until=None, data=None)
+                    self.next_due[peer] = 0.0
+            self.peers = names
 
     def maintenance_active(self, peer, now=None):
         """回傳 peer 是否在維護中；None 表示無期限，日期為到期時間。"""
@@ -720,6 +779,7 @@ class Monitor:
         while not self.stop.wait(1):
             self.apply_maintenance()
             if time.monotonic() - self.version_checked > 30:
+                self.refresh_aliases()
                 on_disk = read_version(ROOT / 'scripts')
                 with self.lock:
                     self.snapshot['server']['version_on_disk'] = on_disk
@@ -839,6 +899,10 @@ class DashboardServer(ThreadingHTTPServer):
     trust_loopback: bool = True
     audit: AuditLog | None = None
     maintenance_file: Path = MAINTENANCE_FILE
+
+    def __init__(self, *args, **kwargs):
+        self.previews = PreviewInbox(ROOT / 'data/runs/ipad-previews')
+        super().__init__(*args, **kwargs)
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -1030,7 +1094,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         try:
-            if path == '/api/tasks':
+            if path == '/api/build-previews':
+                self.json_response({'items': self.server.previews.recent(), 'lan': self.server.lan,
+                                    'session_seconds': self.server.previews.session_seconds()})
+            elif path == '/api/tasks':
                 with self.server.index_lock:
                     result = self.server.index.scan()
                 self.json_response(result)
@@ -1077,8 +1144,46 @@ class DashboardHandler(BaseHTTPRequestHandler):
         except (OSError, ValueError):
             self.send_error(404, 'File unavailable')
 
+    def preview_request(self, issue):
+        """僅接受小型 JSON。發碼需 Dashboard 授權，收件需專用一次性碼。"""
+        self.close_connection = True
+        inbox = self.server.previews
+        code = self.headers.get('X-Preview-Code', '')
+        if not self.server.lan:
+            return self.send_error(409)
+        peer = self.client_address[0]
+        if not issue and not inbox.authorized(code, peer):
+            return self.send_error(403)
+        if self.headers.get_content_type() != 'application/json':
+            return self.send_error(415)
+        sizes = self.headers.get_all('Content-Length', [])
+        if ('Transfer-Encoding' in self.headers or len(sizes) != 1
+                or not re.fullmatch(r'[0-9]{1,5}', sizes[0]) or not 0 < int(sizes[0]) <= 4096):
+            return self.send_error(413)
+        try:
+            self.connection.settimeout(5)
+            raw = self.rfile.read(int(sizes[0]))
+            if len(raw) != int(sizes[0]):
+                return self.send_error(400)
+            if issue:
+                options = json.loads(raw)
+                if options == {'mode': 'revoke'}:
+                    inbox.revoke()
+                    return self.json_response({'revoked': True})
+                if options not in ({}, {'mode': 'development'}):
+                    return self.send_error(400)
+                self.json_response({'code': inbox.issue(development=bool(options)), 'address': self.server.base_url})
+            else:
+                self.json_response(inbox.receive(code, raw, peer, self.headers.get('X-Preview-Session-Support') == '1'))
+        except (ValueError, RecursionError):
+            self.send_error(422)
+        except PermissionError:
+            self.send_error(403)
+        except OSError:
+            self.send_error(503)
+
     def do_POST(self):
-        """處理 LAN 登入與 token 輪替；其他寫入一律拒絕，維持唯讀邊界。"""
+        """處理登入、維護、預覽與 token 輪替，不提供建構執行入口。"""
         allowed = self.server.allowed_hosts
         origin = self.headers.get('Origin')
         path = urlparse(self.path).path
@@ -1094,10 +1199,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if path == '/login':
             self.handle_login()
             return
+        if path == '/api/build-previews':
+            return self.preview_request(issue=False)
         if not self.authorized():
             self.audit_event('unauthorized', 'failure', path=path)
             self.send_error(401, 'Unauthorized', '需要存取 token')
             return
+        if path == '/api/build-previews/pair':
+            return self.preview_request(issue=True)
         if path == '/api/maintenance':
             self.handle_maintenance()
             return
@@ -1225,10 +1334,12 @@ def main():
         print(f'維護 override 無法讀取，已忽略：{error}', file=sys.stderr, flush=True)
         overrides = {}
     maintenance = merge_maintenance(maintenance, overrides)
-    ignored = sorted(set(maintenance) - set(peers))
+    discover = args.peer is None and not args.no_peers
+    known = set(peers) | (set(build_aliases()) if discover else set())
+    ignored = sorted(set(maintenance) - known)
     if ignored:
         print(f'維護設定包含未監控節點，已忽略：{", ".join(ignored)}', file=sys.stderr, flush=True)
-    maintenance = {peer: until for peer, until in maintenance.items() if peer in peers}
+    maintenance = {peer: until for peer, until in maintenance.items() if peer in known or discover}
     lan = host not in LOOPBACK_HOSTS
     token_managed = False
     if lan and not args.token:
@@ -1251,12 +1362,12 @@ def main():
     display = display_host(host)
     server.base_url = f'http://{display}:{server.server_port}'
     server.lan_url = f'{server.base_url}/?token={args.token}' if lan else None
-    server.monitor = Monitor(peers, server.server_port, display, lan, maintenance)
+    server.monitor = Monitor(peers, server.server_port, display, lan, maintenance, discover=discover)
     threading.Thread(target=server.monitor.run, daemon=True).start()
     suffix = '（LAN 存取需 token）' if lan else ''
     print(f'OpenBuildNet dashboard: http://{display}:{server.server_port}{suffix}', flush=True)
     print(f'綁定：{host}（{host_source}）', flush=True)
-    print(f'節點：{", ".join(peers) if peers else "未設定"}（{peer_source}）', flush=True)
+    print(f'節點：{", ".join(server.monitor.peers) or "未設定"}（{peer_source}）', flush=True)
     if lan:
         print(f'LAN 首次開啟：{server.lan_url}', flush=True)
     try:

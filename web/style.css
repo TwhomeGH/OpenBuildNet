@@ -1,3 +1,10 @@
+.preview-connect, .preview-card { padding: 20px; margin-bottom: 16px; overflow-wrap: anywhere; }
+.preview-card .panel-heading { padding: 0 0 8px; flex-wrap: wrap; }
+#preview-code { display: block; color: var(--teal); margin-top: 12px; font-family: monospace; }
+#preview-code strong { user-select: all; }
+.preview-stages, .preview-stages div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.preview-stages { margin: 16px 0; color: var(--teal); }
+.preview-stages strong { padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; }
 :root {
   color-scheme: dark;
   --bg: #0d121c;
