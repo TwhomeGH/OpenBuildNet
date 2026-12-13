@@ -40,6 +40,6 @@ Windows 本機使用 `LOCALAPPDATA` 下的 `OpenBuildNet/tasks`；Linux worker �
 
 ## 限制
 
-這是 Phase 1 的 worker 契約；Dashboard 的「派工歷史」頁同時會顯示本機 `data/runs/macos-probe` 的 macOS 建構結果，但那一段來自本機任務索引，不是 worker 的 `worker-history.ndjson`。`history` 目前走 SSH 的既有 `receive` 入口，尚未擴充授權政策的 operations 枚舉，因此不等同已授權的服務操作。
+這是 Phase 1 的 worker 契約；Dashboard 的「派工歷史」頁同時會顯示本機 `data/runs/macos-probe` 的 macOS 建構結果，但那一段來自本機任務索引，不是 worker 的 `worker-history.ndjson`。舊 dashboard process 的 `/api/status` 沒有 `history` feature 時，前端只顯示本機 macOS 歷史與重啟提示，不呼叫 endpoint。`history` 目前走 SSH 的既有 `receive` 入口，尚未擴充授權政策的 operations 枚舉，因此不等同已授權的服務操作。
 
 本次沒有可用的 Arch worker：`build-arch` 與 `build-macos` 是同一台機器，目前跑 macOS；遠端實機 history 要等切回 Arch 或使用另一台 Linux worker。

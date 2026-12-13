@@ -21,6 +21,18 @@ export async function renderHistoryView(snapshot, tasks, force = false) {
   const local = localBuilds(tasks);
   const localPanel = renderLocalBuilds(local);
   const peers = Object.keys(snapshot?.peers || {});
+  const features = snapshot?.server?.features || [];
+  if (!features.includes('history')) {
+    container.replaceChildren(
+      localPanel,
+      el(
+        'p',
+        '目前 dashboard 啟動的是舊版程式，尚未提供 worker history；本機 macOS 歷史仍可查看。請執行 OpenBuildNet: Restart dashboard 後重新載入。',
+        'callout',
+      ),
+    );
+    return;
+  }
   if (!peers.length) {
     container.replaceChildren(
       localPanel,

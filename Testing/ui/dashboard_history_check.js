@@ -212,6 +212,38 @@ function summary({ url, output, checks, observations }) {
     if (width <= 1100) record('窄螢幕導覽改為頂部', layout.railPosition === 'static', layout.railPosition);
     record('沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
 
+    const oldPage = await browser.newPage({ viewport: { width, height } });
+    const oldErrors = [];
+    oldPage.on('pageerror', (error) => oldErrors.push(error.message));
+    oldPage.on('console', (message) => {
+      if (message.type() === 'error') oldErrors.push(message.text());
+    });
+    await oldPage.route('**/api/status', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...status, server: { ...status.server, features: [] } }),
+      }),
+    );
+    await oldPage.route('**/api/tasks', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ tasks: [localTask], invalid_records: 0, roots: ['data/runs'] }),
+      }),
+    );
+    await oldPage.goto(url, { waitUntil: 'networkidle' });
+    await oldPage.click('button[data-view="history"]');
+    await oldPage.waitForTimeout(wait);
+    const oldText = await oldPage.textContent('#history-list');
+    record(
+      '舊版 dashboard 顯示重啟提示而非 HTTP 404',
+      /舊版程式/.test(oldText) && /本機 macOS 建構歷史/.test(oldText) && !/HTTP 404/.test(oldText),
+      oldText.slice(0, 160),
+    );
+    record('舊版頁面沒有 JavaScript 錯誤', oldErrors.length === 0, oldErrors.join(' | '));
+    await oldPage.close();
+
     const observations = {
       width,
       height,
