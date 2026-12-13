@@ -118,7 +118,7 @@ v0.1 的目標是讓自治節點在沒有中央服務的情況下協商、執行
   - [x] V5.1.1 實機收據 760B5938-5AF9-4AA8-B72A-6D99ADC51EB6 已確認 App 預覽。
   - [x] V5.1.3 關鍵實機驗收（2026-12-13 使用者確認）：輸入與提交短效配對碼不再提示儲存密碼；開發模式配對一次後，All、App 收據 `396A2A41-DBFF-4750-AC35-7CB000D59BD7` 使用同一 run ID；撤銷後 CoreTests 被拒絕。
   - [ ] V5.1.3 其餘實機觀察：配對碼遮蔽／顯示切換、重開 App 後位址保留、分頁與建置資訊仍需補紀錄。工具鏈、SDK、編譯與測試另行驗收。
-  - [ ] V6 SDK／工具鏈探測：以 `python scripts/macos_probe.py --v6` 盤點 sandbox 可讀的 SDK、toolchain、編譯器與環境；找不到時記錄平台限制，不宣告本地編譯能力。找到後再進最小 Swift 編譯與語法錯誤診斷。
+  - [ ] V6 SDK／工具鏈探測：以 `python scripts/macos_probe.py --v6` 盤點 sandbox 可讀的 SDK、toolchain、編譯器與環境；找不到時記錄平台限制，不宣告本地編譯能力。找到後再進最小 Swift 編譯與語法錯誤診斷。Mac 任務 `70b976cf74354a5990bcc2ccfb42c465` 已成功建構 IPA，待 iPad 側載取得 `toolchain` 報告。
 
 - [ ] iPad 原生能力實驗：以 [Vision OCR 原型](examples/ipad-vision/README.md) 在 Swift Playgrounds 選圖、辨識及匯出 JSON，核對文字、來源 SHA-256、EXIF 方向與三次耗時。原型已備妥，Apple SDK 編譯與 iPad 實機驗收尚未完成；通過後再接報告匯入與 dashboard，不宣告為正式 worker 能力。
 

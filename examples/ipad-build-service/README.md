@@ -182,3 +182,5 @@ python scripts/macos_probe.py --v6
 - `limitation`：找不到可讀 SDK 或編譯器時明確標示
 
 成功只代表「沙盒內可見能力已盤點」；`compile_capability`／`test_capability` 仍為 `unverified`。若沒有可用 SDK，下一步應記錄平台限制，而不是把 Playgrounds 的編譯能力當成第三方 App 能力。
+
+2026-12-13 Mac 建構任務 `70b976cf74354a5990bcc2ccfb42c465` 已成功（exit 0），IPA SHA-256 為 `9716001227ba72a12554a15ca23f2866366bc4407beb72bf872a4e93b6eeee29`。尚未側載，因此 iPad 端的 sandbox 盤點結果仍待補。
