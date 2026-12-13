@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-class MacroProbeV6Tests(unittest.TestCase):
+class MacosProbeV6Tests(unittest.TestCase):
     def test_v6_sources_are_present(self):
         """包裝 V6 所需的 Swift 來源不可缺漏。"""
         files = [
