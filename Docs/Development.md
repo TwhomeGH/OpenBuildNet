@@ -231,3 +231,11 @@ python scripts/openbuildnet_peer.py diagnostics build-arch
 ```
 
 查詢回傳節點的建構平台、映像和可用名額。執行遠端派工時，`active_task` 會包含任務 ID、`running` 狀態及 UTC 開始時間。空閒時或建構已完成且正在回傳結果時，此欄位可為 `null`。本機直接執行的任務不佔遠端名額。連線失敗會回報錯誤，接收端也需更新至支援診斷的版本。
+
+查詢 worker 端有界派工歷史：
+
+```powershell
+python scripts/openbuildnet_peer.py history build-arch --limit 20
+```
+
+回傳 summary、最近任務與 `active_task`；`legacy` 表示由舊 `result.json` 回填，`truncated` 表示已受 1000 筆或 1 MiB 上限裁切。這份資料尚未接入 Dashboard／Web。
