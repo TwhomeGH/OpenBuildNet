@@ -2,10 +2,33 @@ import Foundation
 
 /// 只讀檢查 App sandbox 內可見的 SDK、工具鏈與編譯器；不啟動程序。
 enum ToolchainProbe {
-    private static func redact(_ path: String) -> String {
+    private static func replace(_ value: String, pattern: String, with template: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return value }
+        let range = NSRange(value.startIndex..<value.endIndex, in: value)
+        return regex.stringByReplacingMatches(
+            in: value, options: [], range: range, withTemplate: template)
+    }
+
+    /// 遮蔽 App container 與 bundle UUID，避免 evidence 帶出裝置路徑。
+    static func redactText(_ value: String) -> String {
+        var result = replace(
+            value,
+            pattern: #"(?:/private)?/var/(?:mobile/)?[Cc]ontainers/Bundle/Application/[0-9A-Fa-f-]{36}"#,
+            with: "<APP_BUNDLE>")
+        result = replace(
+            result,
+            pattern: #"(?:/private)?/var/(?:mobile/)?[Cc]ontainers/Data/Application/[0-9A-Fa-f-]{36}"#,
+            with: "<APP_CONTAINER>")
         let home = NSHomeDirectory()
-        guard !home.isEmpty else { return path }
-        return path.replacingOccurrences(of: home, with: "<APP_CONTAINER>")
+        if !home.isEmpty {
+            result = result.replacingOccurrences(of: "/private" + home, with: "<APP_CONTAINER>")
+            result = result.replacingOccurrences(of: home, with: "<APP_CONTAINER>")
+        }
+        return result
+    }
+
+    private static func redact(_ path: String) -> String {
+        redactText(path)
     }
 
     private static func inspect(_ path: String) -> [String: Any] {

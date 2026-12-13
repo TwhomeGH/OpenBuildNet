@@ -133,7 +133,8 @@ public struct ContentView: View {
                 let text = reply.output.trimmingCharacters(in: .whitespacesAndNewlines)
                 let failed = text.hasPrefix("error:") || text.hasPrefix("fatal error:")
                 let state = failed ? "failed" : (text.isEmpty ? "empty" : "received")
-                inventory[key] = ["status": state, "output": text]
+                let output = ProbeVariant.version == "6" ? ToolchainProbe.redactText(text) : text
+                inventory[key] = ["status": state, "output": output]
                 record("\(key)_\(state)")
                 if failed && failure == nil {
                     failure = text

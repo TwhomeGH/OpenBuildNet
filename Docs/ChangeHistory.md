@@ -52,13 +52,15 @@
 - `macos_probe.py` 建構前後清理最舊的 `data/runs/macos-probe/<32 位 task ID>/`；預設保留 30 個任務、總量 1 GiB，可用環境變數調整。
 - Mac 遠端 `~/OpenBuildNet/macos-probe/` 建構前後也清理，預設保留最新 5 個任務；`--reuse-library` 指定的任務不刪。
 - 只處理 32 位十六進位 task ID；目前任務、近六小時內仍在執行的任務與非任務目錄不刪除。
-- 新增 V6 只讀 SDK／工具鏈探測；報告列出候選路徑、可讀 SDK／toolchain／compiler 與環境，路徑以 `<APP_CONTAINER>` 遮蔽。
-- V6 找不到 SDK 或編譯器時標記限制，不宣告本地編譯能力。
+- 新增 V6 只讀 SDK／工具鏈探測；報告列出候選路徑、可讀 SDK／toolchain／compiler 與環境，路徑以 `<APP_CONTAINER>`／`<APP_BUNDLE>` 遮蔽。
+- V6 找不到 SDK 或編譯器時標記限制，不宣告本地編譯能力；實機 `928F7214-...` 確認 sandbox 無可讀 Apple SDK／toolchain／compiler。
+- 新增 [Apple 授權與 V6 結論](UseCases/04-development-services.md#2026-12-13-v6-sdk-探測結果與-apple-限制)；V6B 本地 Apple 編譯暫停。
 
 ### 驗收
 
 - `pytest Testing/unit/test_macos_probe.py`：7 項通過，涵蓋數量上限、bytes 上限、目前任務保護、非任務目錄、執行中與過期殘留。
-- V6 Mac 建構任務 `70b976cf74354a5990bcc2ccfb42c465` 成功，IPA SHA-256 已核對；iPad sandbox 盤點仍待實機。
+- V6 Mac 建構任務 `a282c71be84245b8ae4996aa61d6c9fb` 使用 redaction 修正後成功建構，IPA SHA-256 `65fb88b4c2b6ddac020677af7baba609bf8f7bd6e8f528adec2e739eb8c98609`；待 iPad 重新側載取得遮蔽後報告。
+- 舊報告 `70b976...` 與使用者提供的 `928F...` 仍含 bundle／toolchain container UUID，不能直接提交。
 
 ### 邊界
 

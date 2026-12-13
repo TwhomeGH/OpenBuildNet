@@ -63,3 +63,34 @@ Playgrounds 能編譯 App，只證明 Playgrounds 的開發流程可用；不代
 - [服務連線與程序內模式](https://github.com/swiftlang/swift-build/blob/main/Sources/SwiftBuild/SWBBuildServiceConnection.swift)
 - [Process 的平台限制](https://github.com/swiftlang/swift-build/blob/main/Sources/SWBUtil/Process.swift)
 - [BuildService 的 Core 初始化](https://github.com/swiftlang/swift-build/blob/main/Sources/SWBBuildService/BuildService.swift)
+
+## 2026-12-13 V6 SDK 探測結果與 Apple 限制
+
+V6 實機報告 `928F7214-0751-4F5B-B471-F1DA4ECAC9CD` 的流程全部完成：Swift Build 初始化、工作階段、三項清單、PIF 正反例與關閉都成功。但能力結果是負面的：
+
+- `found_sdks`、`found_toolchains`、`found_compilers` 都是空陣列。
+- `inventory.sdks` 只有 `SDK(canonicalName: 'none')`；`inventory.toolchains` 只有探針自己建立的 metadata，不是真實工具鏈。
+- `/Applications/Xcode.app`、`/System/Library/Developer`、`/usr/bin/swiftc`、`/usr/bin/xcrun` 都不存在或不可讀。
+- `compile_capability`／`test_capability` 仍是 `unverified`。
+
+因此，這個第三方 App 的 sandbox 沒有可用的 Apple SDK 或 Swift 編譯器；V6 的 `succeeded` 只代表探測流程，不代表能編譯。
+
+### 官方條款查核
+
+| 來源 | 與本專案相關的限制 |
+| --- | --- |
+| [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf) §2.2、§2.7 | Apple Software 授權僅限在執行 macOS 的 Apple 品牌產品上使用；不得在非 Apple 硬體上安裝／使用／執行 Apple SDK；不得重新散布、出租、上傳或再授權 Apple Software。 |
+| [Apple Developer Program License Agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) §3.3.1(B) | App 不得下載或安裝 executable code；只有符合條件的 interpreted code 例外，不能用來引入新的原生功能或繞過簽章／sandbox。 |
+| [App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) §2.5.2 | App 必須自包含，不得下載、安裝或執行會改變功能的程式碼。教育類 App 讓使用者測試程式碼有嚴格例外，且原始碼必須完全可見、可編輯；這不是一般建置產品的授權。 |
+| 同上 §4.7 | 允許的是 HTML5／JavaScript mini app、chatbot、plug-in 等，不是把 Apple SDK 或原生 Swift 編譯器嵌入第三方 App。 |
+
+Swift 編譯器本身有開源專案，不代表 **Apple SDK** 可以隨 App 散布；目前缺的正是 Apple SDK 與可用的 Apple 工具鏈。即使技術上把編譯器放進 App，也無法用這份授權把 SDK 一併提供。
+
+### 結論與下一步
+
+- 關閉 V6B「在目前 iPad App sandbox 內編譯 Swift」；這不是再找一個路徑就能解決的技術缺口，而是平台與授權邊界。
+- iPad 維持為 OpenBuildNet 的**提交／預覽端**；實際 Apple 建構留在 Mac／Arch 或使用者的 Swift Playgrounds 流程。
+- 若仍要研究本地編譯，下一個問題必須先取得 Apple 的明確書面許可，或改為研究不依賴 Apple SDK 的獨立 runtime；不能把 Playgrounds 的內部工具鏈當成第三方 App 能力。
+- 本節是條款與平台能力整理，不是法律意見；產品化前仍需法務確認。
+
+V6 evidence 的 container／bundle UUID 已在 `ToolchainProbe` 的 redaction 修正中處理；舊報告若要提交，仍需先遮蔽 `toolchain.bundle` 與 `inventory.toolchains.output` 內的 UUID。

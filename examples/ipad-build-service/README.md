@@ -189,4 +189,6 @@ python scripts/macos_probe.py --v6
 
 成功只代表「沙盒內可見能力已盤點」；`compile_capability`／`test_capability` 仍為 `unverified`。若沒有可用 SDK，下一步應記錄平台限制，而不是把 Playgrounds 的編譯能力當成第三方 App 能力。
 
-2026-12-13 Mac 建構任務 `70b976cf74354a5990bcc2ccfb42c465` 已成功（exit 0），IPA SHA-256 為 `9716001227ba72a12554a15ca23f2866366bc4407beb72bf872a4e93b6eeee29`。尚未側載，因此 iPad 端的 sandbox 盤點結果仍待補。
+實機報告 `928F7214-0751-4F5B-B471-F1DA4ECAC9CD` 已確認 sandbox 沒有可讀 SDK、真實 toolchain 或編譯器；V6 不進入編譯階段。Apple 授權與 App Review 邊界見[開發工具能力盤點](../../../Docs/UseCases/04-development-services.md#2026-12-13-v6-sdk-探測結果與-apple-限制)。新增的 redaction 會把 container 與 bundle UUID 改成 `<APP_CONTAINER>`／`<APP_BUNDLE>`；舊報告仍需手動遮蔽。
+
+2026-12-13 Mac 建構任務 `a282c71be84245b8ae4996aa61d6c9fb` 已使用 redaction 修正後建構成功（exit 0），IPA SHA-256 為 `65fb88b4c2b6ddac020677af7baba609bf8f7bd6e8f528adec2e739eb8c98609`。先前 `928F7214-...` 實機結果已確認能力限制；待用新 IPA 重跑一次，取得不需手動遮蔽的 evidence。
