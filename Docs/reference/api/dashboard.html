@@ -229,6 +229,12 @@
 
             </li>
             <li>
+                    <a class="function" href="#build_aliases">build_aliases</a>
+            </li>
+            <li>
+                    <a class="function" href="#mac_diagnostics">mac_diagnostics</a>
+            </li>
+            <li>
                     <a class="function" href="#peer_diagnostics">peer_diagnostics</a>
             </li>
             <li>
@@ -268,6 +274,12 @@
                                 <a class="function" href="#Monitor.__init__">Monitor</a>
                         </li>
                         <li>
+                                <a class="variable" href="#Monitor.fixed_peers">fixed_peers</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Monitor.discover">discover</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#Monitor.peers">peers</a>
                         </li>
                         <li>
@@ -290,6 +302,9 @@
                         </li>
                         <li>
                                 <a class="variable" href="#Monitor.version_checked">version_checked</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#Monitor.refresh_aliases">refresh_aliases</a>
                         </li>
                         <li>
                                 <a class="function" href="#Monitor.maintenance_active">maintenance_active</a>
@@ -318,6 +333,9 @@
             <li>
                     <a class="class" href="#DashboardServer">DashboardServer</a>
                             <ul class="memberlist">
+                        <li>
+                                <a class="function" href="#DashboardServer.__init__">DashboardServer</a>
+                        </li>
                         <li>
                                 <a class="variable" href="#DashboardServer.index">index</a>
                         </li>
@@ -357,6 +375,9 @@
                         <li>
                                 <a class="variable" href="#DashboardServer.maintenance_file">maintenance_file</a>
                         </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.previews">previews</a>
+                        </li>
                 </ul>
 
             </li>
@@ -392,6 +413,9 @@
                         </li>
                         <li>
                                 <a class="function" href="#DashboardHandler.do_GET">do_GET</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#DashboardHandler.preview_request">preview_request</a>
                         </li>
                         <li>
                                 <a class="function" href="#DashboardHandler.do_POST">do_POST</a>
@@ -1289,6 +1313,36 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
 
                             </div>
                 </section>
+                <section id="build_aliases">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">build_aliases</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">path</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#build_aliases"></a>
+    
+            <div class="docstring"><p>僅讀取本機 SSH 設定明列的建構主機，不解析萬用字元或受限派工帳號。</p>
+</div>
+
+
+                </section>
+                <section id="mac_diagnostics">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">mac_diagnostics</span><span class="signature pdoc-code condensed">(<span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#mac_diagnostics"></a>
+    
+            <div class="docstring"><p>使用原生唯讀指令確認 macOS，無須遠端安裝 Docker worker。</p>
+</div>
+
+
+                </section>
                 <section id="peer_diagnostics">
                     <div class="attr function">
             
@@ -1539,7 +1593,7 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
                             <div id="Monitor.__init__" class="classattr">
                                 <div class="attr function">
             
-        <span class="name">Monitor</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">peers</span>, </span><span class="param"><span class="n">port</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="n">host</span><span class="o">=</span><span class="s1">'127.0.0.1'</span>, </span><span class="param"><span class="n">lan</span><span class="o">=</span><span class="kc">False</span>, </span><span class="param"><span class="n">maintenance</span><span class="o">=</span><span class="kc">None</span></span>)</span>
+        <span class="name">Monitor</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">peers</span>,</span><span class="param">	<span class="n">port</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">host</span><span class="o">=</span><span class="s1">'127.0.0.1'</span>,</span><span class="param">	<span class="n">lan</span><span class="o">=</span><span class="kc">False</span>,</span><span class="param">	<span class="n">maintenance</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">discover</span><span class="o">=</span><span class="kc">False</span></span>)</span>
 
         
     </div>
@@ -1555,6 +1609,28 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
     maintenance: 別名到到期時間的映射；None 表示無期限，日期為到期時間。</p>
 </div>
 
+
+                            </div>
+                            <div id="Monitor.fixed_peers" class="classattr">
+                                <div class="attr variable">
+            <span class="name">fixed_peers</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Monitor.fixed_peers"></a>
+    
+    
+
+                            </div>
+                            <div id="Monitor.discover" class="classattr">
+                                <div class="attr variable">
+            <span class="name">discover</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Monitor.discover"></a>
+    
+    
 
                             </div>
                             <div id="Monitor.peers" class="classattr">
@@ -1641,6 +1717,19 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
         
     </div>
     <a class="headerlink" href="#Monitor.version_checked"></a>
+    
+    
+
+                            </div>
+                            <div id="Monitor.refresh_aliases" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">refresh_aliases</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#Monitor.refresh_aliases"></a>
     
     
 
@@ -1780,6 +1869,20 @@ GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續�
 </div>
 
 
+                            <div id="DashboardServer.__init__" class="classattr">
+                                <div class="attr function">
+            
+        <span class="name">DashboardServer</span><span class="signature pdoc-code condensed">(<span class="param"><span class="o">*</span><span class="n">args</span>, </span><span class="param"><span class="o">**</span><span class="n">kwargs</span></span>)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.__init__"></a>
+    
+            <div class="docstring"><p>Constructor.  May be extended, do not override.</p>
+</div>
+
+
+                            </div>
                             <div id="DashboardServer.index" class="classattr">
                                 <div class="attr variable">
             <span class="name">index</span><span class="annotation">: <a href="dashboard_data.html#TaskIndex">dashboard_data.TaskIndex</a></span>
@@ -1927,6 +2030,17 @@ GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續�
         
     </div>
     <a class="headerlink" href="#DashboardServer.maintenance_file"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.previews" class="classattr">
+                                <div class="attr variable">
+            <span class="name">previews</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.previews"></a>
     
     
 
@@ -2092,6 +2206,21 @@ GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續�
 
 
                             </div>
+                            <div id="DashboardHandler.preview_request" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">preview_request</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">issue</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardHandler.preview_request"></a>
+    
+            <div class="docstring"><p>僅接受小型 JSON。發碼需 Dashboard 授權，收件需專用一次性碼。</p>
+</div>
+
+
+                            </div>
                             <div id="DashboardHandler.do_POST" class="classattr">
                                 <div class="attr function">
             
@@ -2102,7 +2231,7 @@ GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續�
     </div>
     <a class="headerlink" href="#DashboardHandler.do_POST"></a>
     
-            <div class="docstring"><p>處理 LAN 登入與 token 輪替；其他寫入一律拒絕，維持唯讀邊界。</p>
+            <div class="docstring"><p>處理登入、維護、預覽與 token 輪替，不提供建構執行入口。</p>
 </div>
 
 
