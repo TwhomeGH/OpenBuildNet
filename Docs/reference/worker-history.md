@@ -19,8 +19,10 @@ openbuildnet.worker-history.v1
 Worker 在任務完成時把摘要寫入：
 
 ```text
-~/.local/share/openbuildnet/tasks/worker-history.ndjson
+~/OpenBuildNet/tasks/worker-history.ndjson
 ```
+
+Windows 本機使用 `LOCALAPPDATA` 下的 `OpenBuildNet/tasks`；Linux worker 使用登入帳號家目錄。
 
 首次寫入時，會從尚未有歷史紀錄的 `tasks/<task_id>/result.json` 回填 `legacy` 摘要；舊紀錄缺少的精確耗時或輸入大小不會被推測。
 

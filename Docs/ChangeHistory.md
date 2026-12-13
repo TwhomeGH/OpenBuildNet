@@ -16,7 +16,8 @@
 ### 驗收
 
 - `pytest Testing/unit/test_worker_history.py`：6 項通過，涵蓋回填、去重、bytes、百分位、裁切、history 操作與 limit 上限。
-- 全套測試待重新生成 API 參考後確認。
+- `pytest Testing`：164 passed、1 skipped、45 subtests；pdoc 重新生成且 `--check` 一致。
+- 尚未部署到 build-arch：目前 SSH 回報 `Permission denied (publickey)`，因此遠端實機 history 尚未驗收。
 
 ### 邊界
 
