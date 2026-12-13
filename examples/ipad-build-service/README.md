@@ -158,3 +158,9 @@ python -m pytest -q Testing/unit/test_ipad_build_plan.py
 HTTP 傳輸未加密。配對碼限此預覽入口，五分鐘內成功一次即失效，重新產生會取代前一組。若回覆中斷，先確認 Dashboard 收件紀錄，再視需要取得新碼重送。相同 run ID 和案例的相同需求沿用原收據。
 
 提交使用 `POST /api/build-previews`、`X-Preview-Code` 和最多 4096 bytes 的 JSON，欄位為 schema、run_id、selection、depends_on。僅傳送所選案例及對應相依邊。伺服器依固定工作區重新驗證，無法藉此證明裝置身分。收據位於 `data/runs/ipad-previews/`，Dashboard 顯示最近 20 筆。預覽不執行命令、不選擇節點、不建立建構任務。
+
+### 2026-12-13 V5.1.3 實機結果
+
+使用者確認輸入與提交短效配對碼時不再提示儲存密碼；開發模式配對一次後，All 與 App 使用同一個 run ID `396A2A41-DBFF-4750-AC35-7CB000D59BD7` 完成提交，收據維持 `dispatchable=false`。撤銷配對後 CoreTests 被拒絕。
+
+配對碼遮蔽／顯示切換、重開 App 後位址保留、分頁與建置資訊尚未留下獨立紀錄；工具鏈、SDK、編譯與測試仍維持未驗證。
