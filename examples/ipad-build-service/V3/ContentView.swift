@@ -126,6 +126,7 @@ public struct ContentView: View {
             var workspace = [String: Any]()
             var diagnostics = [String]()
             var inventory = [String: [String: String]]()
+            var developerPath = ""
             var sessionState = "not_started"
             var closeError: String?
             @MainActor func capture(_ key: String, _ reply: SWBServiceConsoleResult) {
@@ -155,6 +156,7 @@ public struct ContentView: View {
                 let directory = URL.cachesDirectory
                     .appending(path: "OpenBuildNet/\(runID)/Developer", directoryHint: .isDirectory)
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                developerPath = directory.path
                 record("developer_directory_ready")
                 record("preparing_metadata")
                 let root = directory.appending(path: "Toolchains/OpenBuildNet.xctoolchain")
@@ -246,6 +248,9 @@ public struct ContentView: View {
                 result["fixture_id_in_dump"] = reply["output"]?.contains(fixtureID) ?? false
             }
             if let closeError { result["session_close_error"] = closeError }
+            if ProbeVariant.version == "6" {
+                result["toolchain"] = ToolchainProbe.inventory(developerPath: developerPath)
+            }
             if let failure { result["error"] = failure }
             if let failedStage { result["failed_stage"] = failedStage }
             do {

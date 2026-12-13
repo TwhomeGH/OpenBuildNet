@@ -164,3 +164,21 @@ HTTP 傳輸未加密。配對碼限此預覽入口，五分鐘內成功一次即
 使用者確認輸入與提交短效配對碼時不再提示儲存密碼；開發模式配對一次後，All 與 App 使用同一個 run ID `396A2A41-DBFF-4750-AC35-7CB000D59BD7` 完成提交，收據維持 `dispatchable=false`。撤銷配對後 CoreTests 被拒絕。
 
 配對碼遮蔽／顯示切換、重開 App 後位址保留、分頁與建置資訊尚未留下獨立紀錄；工具鏈、SDK、編譯與測試仍維持未驗證。
+
+## V6 SDK 與工具鏈探測
+
+V6 只讀檢查 App sandbox 可見的 SDK、toolchain、編譯器與環境，不執行 `swiftc`、`xcrun` 或任何子程序，也不宣稱能編譯。
+
+```powershell
+python scripts/macos_probe.py --v6
+```
+
+報告新增 `toolchain`：
+
+- `developer_path`、`app_container`：已用 `<APP_CONTAINER>` 遮蔽家目錄
+- `environment`：只保留 `DEVELOPER_DIR`、`SDKROOT`、`TOOLCHAINS`、`PATH`、`HOME`、`TMPDIR`
+- `candidates`：已知 Xcode／Developer／系統路徑的存在、可讀性與有限子項
+- `found_sdks`、`found_toolchains`、`found_compilers`：有限深度掃描結果
+- `limitation`：找不到可讀 SDK 或編譯器時明確標示
+
+成功只代表「沙盒內可見能力已盤點」；`compile_capability`／`test_capability` 仍為 `unverified`。若沒有可用 SDK，下一步應記錄平台限制，而不是把 Playgrounds 的編譯能力當成第三方 App 能力。

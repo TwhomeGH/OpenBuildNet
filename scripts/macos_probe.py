@@ -24,9 +24,10 @@ def main():
     variants.add_argument("--v3", action="store_true", help="建構 PIF 與相依圖探針")
     variants.add_argument("--v4", action="store_true", help="建構目標選擇與相依閉包探針")
     variants.add_argument("--v51", action="store_true", help="建構 LAN 單筆預覽提交版")
+    variants.add_argument("--v6", action="store_true", help="建構唯讀 SDK／工具鏈探針")
     parser.add_argument("--reuse-library", type=uuid.UUID, help="沿用指定 Mac 函式庫試編任務的 SwiftPM 快取")
     args = parser.parse_args()
-    version = "5.1.3" if args.v51 else 4 if args.v4 else 3 if args.v3 else 2 if args.v2 else 1
+    version = "6" if args.v6 else "5.1.3" if args.v51 else 4 if args.v4 else 3 if args.v3 else 2 if args.v2 else 1
     name = "APlain" if args.control else "BuildServiceProbe"
     task = uuid.uuid4().hex
     dest = ROOT / "data/runs/macos-probe" / task
@@ -48,13 +49,13 @@ def main():
             prefix = name + ".swiftpm/"
             bundle.write(src / "MacProbeManifest.swift", prefix + "Package.swift")
             bundle.write(src / "MacProbe.resolved", prefix + "Package.resolved")
-            view = "V4" if args.v51 else f"V{version}" if version != 1 else "Sources/IPadBuildServiceProbe"
+            view = "V6" if args.v6 else "V4" if args.v51 else f"V{version}" if version != 1 else "Sources/IPadBuildServiceProbe"
             files = sorted((src / view).glob("*.swift"))
-            if args.v4 or args.v51:
-                files.extend(src / "V3" / leaf for leaf in ("ContentView.swift", "WorkspaceProbe.swift"))
+            if args.v4 or args.v51 or args.v6:
+                files.extend(src / "V3" / leaf for leaf in ("ContentView.swift", "WorkspaceProbe.swift", "ToolchainProbe.swift"))
             if args.v51:
                 files.append(src / "V51/LANSubmission.swift")
-            elif args.v3 or args.v4:
+            elif args.v3 or args.v4 or args.v6:
                 files.append(src / "Offline/SubmissionPanel.swift")
             for file in [src / "ProbeApp.swift", *files]:
                 bundle.write(file, prefix + "Sources/IPadBuildServiceProbe/" + file.name)
