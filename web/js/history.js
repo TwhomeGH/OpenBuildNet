@@ -77,6 +77,7 @@ function renderLocalBuilds(tasks) {
     ['逾時', statuses.timed_out || 0],
     ['p50 耗時', duration(percentile(durations, 0.5))],
     ['p95 耗時', duration(percentile(durations, 0.95))],
+    ['耗時樣本', `${durations.length}/${tasks.length}`],
     ['輸入', size(sumBytes(tasks, 'input_bytes'))],
     ['產物', size(sumBytes(tasks, 'artifact_bytes'))],
     ['日誌', size(sumBytes(tasks, 'log_bytes'))],
