@@ -5,6 +5,7 @@
 | [Python API 參考](api/index.html) | `scripts/*.py` 的 docstring 與型別註解 | 由 `python scripts/render_reference_docs.py` 生成，不要手改。 |
 | [前端模組參考](web/index.html) | `web/js/*.js` 的 JSDoc 與 `web/js/types.d.ts` | 由 TypeDoc 生成，不要手改；`Testing/ui` 的 Node 測試工具不在這個範圍。 |
 | [worker 診斷](worker-diagnostics.md) | CLI 操作流程與實測輸出 | 手寫，只描述操作步驟；欄位語意以 API 參考的 `DiagnosticsReply`、`WorkerVersion`、`PeerStatus` 與 `StatusSnapshot` 為準。 |
+| [worker 派工歷史](worker-history.md) | `history` 操作與帳本邊界 | 手寫操作與限制；欄位語意以 API 參考的 `HistoryReply`、`HistoryItem` 為準。 |
 
 ## 重新生成 API 參考
 

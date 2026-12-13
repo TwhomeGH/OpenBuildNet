@@ -1,17 +1,20 @@
 """執行本機 OpenBuildNet 任務，並依任務 ID 查詢持久化結果。"""
 import argparse
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path, PureWindowsPath
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
 import uuid
 
 from bounded_process import run_bounded
+import worker_history
 
 IMAGE = "openbuildnet-dev:v0.1"
 STATE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "OpenBuildNet" / "tasks"
@@ -90,8 +93,12 @@ def run(task, *, task_id=None, execution_deadline=None):
     directory = STATE / task_id
     directory.mkdir(parents=True)
     log_path = directory / "build.log"
+    started = datetime.now(timezone.utc)
+    started_monotonic = time.monotonic()
+    input_bytes = sum(len(contents) for contents in inputs.values())
     result = {"task_id": task_id, "status": "running", "exit_code": None,
-              "log": str(log_path), "artifact": None}
+              "log": str(log_path), "artifact": None,
+              "started_at": started.isoformat(), "input_bytes": input_bytes}
     result_path = directory / "result.json"
 
     def save():
@@ -181,7 +188,13 @@ def run(task, *, task_id=None, execution_deadline=None):
                 docker("rm", "--force", container, capture_output=True, timeout=15)
             except (OSError, subprocess.SubprocessError) as error:
                 result["cleanup_error"] = str(error)
+        result["ended_at"] = datetime.now(timezone.utc).isoformat()
+        result["elapsed_seconds"] = round(time.monotonic() - started_monotonic, 3)
         save()
+        try:
+            worker_history.record(STATE, result)
+        except (OSError, ValueError, KeyError) as error:
+            print(f"worker history error: {error}", file=sys.stderr)
     return result
 
 

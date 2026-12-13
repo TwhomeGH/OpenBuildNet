@@ -22,6 +22,7 @@ import uuid
 
 import nodes_config
 import openbuildnet
+import worker_history
 from version_info import WorkerVersion, read_version
 from worker_events import LinuxResourceEvents
 
@@ -645,8 +646,24 @@ def _receive(request, *, before_accept=None):
         Returns:
             診斷資料、接受結果或拒絕原因。"""
     operation = request["operation"]
-    if operation not in ("capabilities", "diagnostics", "submit"):
+    if operation not in ("capabilities", "diagnostics", "history", "submit"):
         raise ValueError("unknown operation")
+    if operation == "history":
+        if before_accept is not None:
+            rejection = before_accept()
+            if rejection:
+                return rejection
+        limit = request.get("limit", 20)
+        if type(limit) is not int or not 1 <= limit <= 200:
+            raise ValueError("history limit must be an integer from 1 to 200")
+        openbuildnet.STATE.mkdir(parents=True, exist_ok=True)
+        response = worker_history.summary(openbuildnet.STATE, limit)
+        active_path = openbuildnet.STATE / "peer-active.json"
+        try:
+            response["active_task"] = json.loads(active_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            response["active_task"] = None
+        return response
 
     platform = openbuildnet.docker(
         "image", "inspect", "--format", "{{.Os}}/{{.Architecture}}",
@@ -941,6 +958,9 @@ def main():
     receive.add_argument("--schema-directory", type=Path)
     commands.add_parser("capabilities").add_argument("peer")
     commands.add_parser("diagnostics").add_argument("peer")
+    history = commands.add_parser("history")
+    history.add_argument("peer")
+    history.add_argument("--limit", type=int, default=20)
     status = commands.add_parser("status")
     status.add_argument("peer", nargs="?")
     status.add_argument("--all", action="store_true",
@@ -1007,6 +1027,8 @@ def main():
             if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@-]*", args.peer):
                 raise ValueError("expected an SSH host alias or user@host")
             request = {"operation": args.action}
+            if args.action == "history":
+                request["limit"] = args.limit
             if args.action in ("submit", "invoke"):
                 if args.output is None:
                     args.output = Path(__file__).resolve().parents[1] / "data" / "runs"

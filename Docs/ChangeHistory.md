@@ -1,5 +1,27 @@
 # ChangeHistory
 
+## 2026.12.13 Worker 派工歷史契約
+
+**類型**: 功能 · **檔案**: `scripts/worker_history.py`、`scripts/openbuildnet.py`、`scripts/openbuildnet_peer.py`、`scripts/version_info.py`、`Testing/unit/test_worker_history.py`、`Docs/reference/worker-history.md`、`Docs/reference/README.md`、`Docs/development/README.md`、`TODO.md`
+
+### 修改
+
+- 任務完成時寫入有界 `worker-history.ndjson`；最多 1000 筆或 1 MiB，超過時保留最新並標記 `truncated`。
+- 首次使用時從既有 `result.json` 回填 `legacy` 摘要，不推測缺少的耗時或輸入大小。
+- 任務結果新增 `started_at`、`ended_at`、`elapsed_seconds`、`input_bytes`；歷史另記錄產物與日誌大小。
+- 新增 `history` 操作：不經 Docker、不佔容量，回傳 summary、最近紀錄與 `active_task`。
+- CLI：`python scripts/openbuildnet_peer.py history <peer> --limit 20`。
+- `FEATURES` 增加 `history`，worker payload 納入 `worker_history.py`。
+
+### 驗收
+
+- `pytest Testing/unit/test_worker_history.py`：6 項通過，涵蓋回填、去重、bytes、百分位、裁切、history 操作與 limit 上限。
+- 全套測試待重新生成 API 參考後確認。
+
+### 邊界
+
+尚未接入 Dashboard／Web；也未擴充授權政策的 operations 枚舉。`history` 只代表 worker 保留範圍，不是所有歷史；不會保存命令、日誌或產物內容。
+
 ## 2026.12.13 macos-probe 產物保留與 V6 探針
 
 **類型**: 功能與修正 · **檔案**: `scripts/macos_probe.py`、`examples/ipad-build-service/V6/ProbeVariant.swift`、`examples/ipad-build-service/V3/ToolchainProbe.swift`、`Testing/unit/test_macos_probe.py`、`examples/ipad-build-service/README.md`、`data/README.md`

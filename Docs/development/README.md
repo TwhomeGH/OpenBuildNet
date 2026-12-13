@@ -11,6 +11,7 @@
 | Windows → Arch 上傳、SSH 與接收端更新 | [遠端節點指南](../WindowsArchSSH.md) |
 | 修改資源量測、配額與監看排程 | [Worker 資源規格](../WorkerResources.md) |
 | 從 CLI 判讀名額、停接原因及清理狀態 | [Worker 診斷參考](../reference/worker-diagnostics.md) |
+| 查 worker 的派工歷史與用量摘要 | [Worker 派工歷史](../reference/worker-history.md) |
 | 查模組 API、型別與欄位（由 docstring 生成） | [參考文件](../reference/README.md) |
 | 啟動本機唯讀觀測台、用 VS Code 除錯 | [開發手冊｜本機觀測台](../Development.md#本機觀測台) |
 | 盤點 Web 前端結構、行長與重構順序 | [Web 可讀性盤點](web-maintainability.md) |

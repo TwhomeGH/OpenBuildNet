@@ -11,12 +11,13 @@ from typing import TypedDict
 PROTOCOL_VERSION = 1
 """worker 接收端協定版本；manifest 與 diagnostics 共用。"""
 
-FEATURES = ('capabilities', 'diagnostics', 'submit', 'cleanup_pending')
+FEATURES = ('capabilities', 'diagnostics', 'history', 'submit', 'cleanup_pending')
 """此版本提供的操作與行為；順序固定以便版本檔比較。"""
 
-WORKER_FILES = ('openbuildnet.py', 'openbuildnet_peer.py', 'worker_events.py',
-                'bounded_process.py', 'version_info.py', 'nodes_config.py',
-                'authorized_receiver.py', 'build_authorization.py', 'contract_validation.py')
+WORKER_FILES = ('openbuildnet.py', 'openbuildnet_peer.py', 'worker_history.py',
+                'worker_events.py', 'bounded_process.py', 'version_info.py',
+                'nodes_config.py', 'authorized_receiver.py', 'build_authorization.py',
+                'contract_validation.py')
 """worker payload 的程式檔；部署清單與本機內容雜湊共用這份定義。"""
 
 
