@@ -1,0 +1,20 @@
+{
+  "compile_capability": "unverified",
+  "connection_mode": "inProcessStatic",
+  "elapsed_seconds": 0.074951708316802979,
+  "events": [
+    "2026-12-13T08:17:25Z  initializing",
+    "2026-12-13T08:17:25Z  ping",
+    "2026-12-13T08:17:25Z  ping_succeeded",
+    "2026-12-13T08:17:25Z  closing",
+    "2026-12-13T08:17:25Z  closed"
+  ],
+  "os_version": "Version 27.3 (Build 24C65)",
+  "run_id": "8DB5F0CE-508D-48F6-AD4B-FE27DE30E1FD",
+  "schema": "openbuildnet.ipad-build-service-probe.v1",
+  "started_at": "2026-12-13T08:17:25Z",
+  "status": "succeeded",
+  "test_capability": "unverified",
+  "transitive_dependencies": "record Package.resolved separately",
+  "upstream_revision": "f7dc84bb5464a9bf7e8438f55d92c35a7228f330"
+}

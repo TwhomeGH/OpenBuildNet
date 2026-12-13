@@ -1,0 +1,89 @@
+{
+  "compile_capability": "unverified",
+  "connection_mode": "inProcessStatic",
+  "developer_path_mode": "metadata_only",
+  "diagnostics": [],
+  "elapsed_seconds": 0.4921675833174959,
+  "events": [
+    "2026-12-13T08:53:58Z  initializing",
+    "2026-12-13T08:53:58Z  ping",
+    "2026-12-13T08:53:58Z  ping_succeeded",
+    "2026-12-13T08:53:58Z  preparing_developer_directory",
+    "2026-12-13T08:53:58Z  developer_directory_ready",
+    "2026-12-13T08:53:58Z  preparing_metadata",
+    "2026-12-13T08:53:58Z  metadata_ready",
+    "2026-12-13T08:53:58Z  creating_session",
+    "2026-12-13T08:53:59Z  session_created",
+    "2026-12-13T08:53:59Z  query_platforms",
+    "2026-12-13T08:53:59Z  platforms_received",
+    "2026-12-13T08:53:59Z  query_sdks",
+    "2026-12-13T08:53:59Z  sdks_received",
+    "2026-12-13T08:53:59Z  query_toolchains",
+    "2026-12-13T08:53:59Z  toolchains_received",
+    "2026-12-13T08:53:59Z  send_pif",
+    "2026-12-13T08:53:59Z  workspace_info",
+    "2026-12-13T08:53:59Z  workspace_context",
+    "2026-12-13T08:53:59Z  dependency_graph",
+    "2026-12-13T08:53:59Z  graph_matched",
+    "2026-12-13T08:53:59Z  missing_core",
+    "2026-12-13T08:53:59Z  negative_passed",
+    "2026-12-13T08:53:59Z  closing_session",
+    "2026-12-13T08:53:59Z  session_closed",
+    "2026-12-13T08:53:59Z  closing",
+    "2026-12-13T08:53:59Z  closed"
+  ],
+  "fixture_id_in_dump": true,
+  "fixture_identifier": "org.openbuildnet.probe.metadata",
+  "inventory": {
+    "platforms": {
+      "output": "Platform(name: 'android', identifier: 'android', path: '/', version: 'nil')\nPlatform(name: 'freebsd', identifier: 'freebsd', path: '/', version: 'nil')\nPlatform(name: 'linux', identifier: 'linux', path: '/', version: 'nil')\nPlatform(name: 'none', identifier: 'none', path: '/', version: 'nil')\nPlatform(name: 'openbsd', identifier: 'openbsd', path: '/', version: 'nil')\nPlatform(name: 'qnx', identifier: 'qnx', path: '/', version: 'nil')\nPlatform(name: 'staticlinux', identifier: 'staticlinux', path: '/', version: 'nil')\nPlatform(name: 'webassembly', identifier: 'webassembly', path: '/', version: 'nil')",
+      "status": "received"
+    },
+    "sdks": {
+      "output": "SDK(canonicalName: 'none', path: '/')",
+      "status": "received"
+    },
+    "toolchains": {
+      "output": "Toolchain(identifier: 'org.openbuildnet.probe.metadata', path: '/var/mobile/Containers/Data/Application/<APP_CONTAINER>/Library/Caches/OpenBuildNet/6E86140A-660C-4652-94CC-F8577218F294/Developer/Toolchains/OpenBuildNet.xctoolchain')",
+      "status": "received"
+    }
+  },
+  "os_version": "Version 27.3 (Build 24C65)",
+  "probe_version": "3.0",
+  "run_id": "6E86140A-660C-4652-94CC-F8577218F294",
+  "schema": "openbuildnet.ipad-build-service-probe.v3",
+  "session_state": "closed",
+  "started_at": "2026-12-13T08:53:58Z",
+  "status": "succeeded",
+  "test_capability": "unverified",
+  "transitive_dependencies": "record Package.resolved separately",
+  "upstream_revision": "f7dc84bb5464a9bf7e8438f55d92c35a7228f330",
+  "workspace": {
+    "actual": {
+      "App": [
+        "Core"
+      ],
+      "Core": [],
+      "CoreTests": [
+        "Core"
+      ]
+    },
+    "expected": {
+      "App": [
+        "Core"
+      ],
+      "Core": [],
+      "CoreTests": [
+        "Core"
+      ]
+    },
+    "negative": "passed",
+    "negative_error": "object PIFObjectReference(signature: \"TARGET-Core@v11_negative\", type: SWBProtocol.PIFObjectType.target) was referenced, but is missing",
+    "positive": "passed",
+    "targets": [
+      "App",
+      "Core",
+      "CoreTests"
+    ]
+  }
+}

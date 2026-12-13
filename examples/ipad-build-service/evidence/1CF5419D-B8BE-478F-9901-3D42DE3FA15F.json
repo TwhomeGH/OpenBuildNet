@@ -1,0 +1,141 @@
+{
+  "compile_capability": "unverified",
+  "connection_mode": "inProcessStatic",
+  "developer_path_mode": "metadata_only",
+  "diagnostics": [],
+  "elapsed_seconds": 0.4455882916226983,
+  "events": [
+    "2026-12-13T09:04:53Z  initializing",
+    "2026-12-13T09:04:53Z  ping",
+    "2026-12-13T09:04:53Z  ping_succeeded",
+    "2026-12-13T09:04:53Z  preparing_developer_directory",
+    "2026-12-13T09:04:53Z  developer_directory_ready",
+    "2026-12-13T09:04:53Z  preparing_metadata",
+    "2026-12-13T09:04:53Z  metadata_ready",
+    "2026-12-13T09:04:53Z  creating_session",
+    "2026-12-13T09:04:53Z  session_created",
+    "2026-12-13T09:04:53Z  query_platforms",
+    "2026-12-13T09:04:53Z  platforms_received",
+    "2026-12-13T09:04:53Z  query_sdks",
+    "2026-12-13T09:04:53Z  sdks_received",
+    "2026-12-13T09:04:53Z  query_toolchains",
+    "2026-12-13T09:04:53Z  toolchains_received",
+    "2026-12-13T09:04:53Z  send_pif",
+    "2026-12-13T09:04:53Z  workspace_info",
+    "2026-12-13T09:04:53Z  workspace_context",
+    "2026-12-13T09:04:53Z  dependency_graph",
+    "2026-12-13T09:04:53Z  graph_matched",
+    "2026-12-13T09:04:54Z  selection_queries_finished",
+    "2026-12-13T09:04:54Z  missing_core",
+    "2026-12-13T09:04:54Z  negative_passed",
+    "2026-12-13T09:04:54Z  closing_session",
+    "2026-12-13T09:04:54Z  session_closed",
+    "2026-12-13T09:04:54Z  closing",
+    "2026-12-13T09:04:54Z  closed"
+  ],
+  "fixture_id_in_dump": true,
+  "fixture_identifier": "org.openbuildnet.probe.metadata",
+  "inventory": {
+    "platforms": {
+      "output": "Platform(name: 'android', identifier: 'android', path: '/', version: 'nil')\nPlatform(name: 'freebsd', identifier: 'freebsd', path: '/', version: 'nil')\nPlatform(name: 'linux', identifier: 'linux', path: '/', version: 'nil')\nPlatform(name: 'none', identifier: 'none', path: '/', version: 'nil')\nPlatform(name: 'openbsd', identifier: 'openbsd', path: '/', version: 'nil')\nPlatform(name: 'qnx', identifier: 'qnx', path: '/', version: 'nil')\nPlatform(name: 'staticlinux', identifier: 'staticlinux', path: '/', version: 'nil')\nPlatform(name: 'webassembly', identifier: 'webassembly', path: '/', version: 'nil')",
+      "status": "received"
+    },
+    "sdks": {
+      "output": "SDK(canonicalName: 'none', path: '/')",
+      "status": "received"
+    },
+    "toolchains": {
+      "output": "Toolchain(identifier: 'org.openbuildnet.probe.metadata', path: '/var/mobile/Containers/Data/Application/<APP_CONTAINER>/Library/Caches/OpenBuildNet/1CF5419D-B8BE-478F-9901-3D42DE3FA15F/Developer/Toolchains/OpenBuildNet.xctoolchain')",
+      "status": "received"
+    }
+  },
+  "os_version": "Version 27.3 (Build 24C65)",
+  "probe_version": "4.0",
+  "run_id": "1CF5419D-B8BE-478F-9901-3D42DE3FA15F",
+  "schema": "openbuildnet.ipad-build-service-probe.v4",
+  "session_state": "closed",
+  "started_at": "2026-12-13T09:04:53Z",
+  "status": "succeeded",
+  "test_capability": "unverified",
+  "transitive_dependencies": "record Package.resolved separately",
+  "upstream_revision": "f7dc84bb5464a9bf7e8438f55d92c35a7228f330",
+  "workspace": {
+    "actual": {
+      "App": [
+        "Core"
+      ],
+      "Core": [],
+      "CoreTests": [
+        "Core"
+      ]
+    },
+    "expected": {
+      "App": [
+        "Core"
+      ],
+      "Core": [],
+      "CoreTests": [
+        "Core"
+      ]
+    },
+    "negative": "passed",
+    "negative_error": "object PIFObjectReference(signature: \"TARGET-Core@v11_negative\", type: SWBProtocol.PIFObjectType.target) was referenced, but is missing",
+    "positive": "passed",
+    "selections": [
+      {
+        "actual": [
+          "Core",
+          "App"
+        ],
+        "case": "App",
+        "expected_members": [
+          "App",
+          "Core"
+        ],
+        "requested": [
+          "App"
+        ],
+        "status": "passed"
+      },
+      {
+        "actual": [
+          "Core",
+          "CoreTests"
+        ],
+        "case": "CoreTests",
+        "expected_members": [
+          "Core",
+          "CoreTests"
+        ],
+        "requested": [
+          "CoreTests"
+        ],
+        "status": "passed"
+      },
+      {
+        "actual": [
+          "Core",
+          "App",
+          "CoreTests"
+        ],
+        "case": "All",
+        "expected_members": [
+          "App",
+          "Core",
+          "CoreTests"
+        ],
+        "requested": [
+          "App",
+          "CoreTests",
+          "Core"
+        ],
+        "status": "passed"
+      }
+    ],
+    "targets": [
+      "App",
+      "Core",
+      "CoreTests"
+    ]
+  }
+}

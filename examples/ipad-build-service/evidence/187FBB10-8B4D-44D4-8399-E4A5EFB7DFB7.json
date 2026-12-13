@@ -1,0 +1,54 @@
+{
+  "compile_capability": "unverified",
+  "connection_mode": "inProcessStatic",
+  "developer_path_mode": "metadata_only",
+  "diagnostics": [],
+  "elapsed_seconds": 0.43081283336505294,
+  "events": [
+    "2026-12-13T08:43:38Z  initializing",
+    "2026-12-13T08:43:38Z  ping",
+    "2026-12-13T08:43:38Z  ping_succeeded",
+    "2026-12-13T08:43:38Z  preparing_developer_directory",
+    "2026-12-13T08:43:38Z  developer_directory_ready",
+    "2026-12-13T08:43:38Z  preparing_metadata",
+    "2026-12-13T08:43:38Z  metadata_ready",
+    "2026-12-13T08:43:38Z  creating_session",
+    "2026-12-13T08:43:38Z  session_created",
+    "2026-12-13T08:43:38Z  query_platforms",
+    "2026-12-13T08:43:38Z  platforms_received",
+    "2026-12-13T08:43:38Z  query_sdks",
+    "2026-12-13T08:43:38Z  sdks_received",
+    "2026-12-13T08:43:38Z  query_toolchains",
+    "2026-12-13T08:43:38Z  toolchains_received",
+    "2026-12-13T08:43:38Z  closing_session",
+    "2026-12-13T08:43:38Z  session_closed",
+    "2026-12-13T08:43:38Z  closing",
+    "2026-12-13T08:43:38Z  closed"
+  ],
+  "fixture_id_in_dump": true,
+  "fixture_identifier": "org.openbuildnet.probe.metadata",
+  "inventory": {
+    "platforms": {
+      "output": "Platform(name: 'android', identifier: 'android', path: '/', version: 'nil')\nPlatform(name: 'freebsd', identifier: 'freebsd', path: '/', version: 'nil')\nPlatform(name: 'linux', identifier: 'linux', path: '/', version: 'nil')\nPlatform(name: 'none', identifier: 'none', path: '/', version: 'nil')\nPlatform(name: 'openbsd', identifier: 'openbsd', path: '/', version: 'nil')\nPlatform(name: 'qnx', identifier: 'qnx', path: '/', version: 'nil')\nPlatform(name: 'staticlinux', identifier: 'staticlinux', path: '/', version: 'nil')\nPlatform(name: 'webassembly', identifier: 'webassembly', path: '/', version: 'nil')",
+      "status": "received"
+    },
+    "sdks": {
+      "output": "SDK(canonicalName: 'none', path: '/')",
+      "status": "received"
+    },
+    "toolchains": {
+      "output": "Toolchain(identifier: 'org.openbuildnet.probe.metadata', path: '/var/mobile/Containers/Data/Application/<APP_CONTAINER>/Library/Caches/OpenBuildNet/187FBB10-8B4D-44D4-8399-E4A5EFB7DFB7/Developer/Toolchains/OpenBuildNet.xctoolchain')",
+      "status": "received"
+    }
+  },
+  "os_version": "Version 27.3 (Build 24C65)",
+  "probe_version": "2.2",
+  "run_id": "187FBB10-8B4D-44D4-8399-E4A5EFB7DFB7",
+  "schema": "openbuildnet.ipad-build-service-probe.v2",
+  "session_state": "closed",
+  "started_at": "2026-12-13T08:43:38Z",
+  "status": "succeeded",
+  "test_capability": "unverified",
+  "transitive_dependencies": "record Package.resolved separately",
+  "upstream_revision": "f7dc84bb5464a9bf7e8438f55d92c35a7228f330"
+}

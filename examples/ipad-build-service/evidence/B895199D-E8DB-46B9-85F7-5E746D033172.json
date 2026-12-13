@@ -1,0 +1,29 @@
+{
+  "compile_capability": "unverified",
+  "connection_mode": "inProcessStatic",
+  "diagnostics": [
+    "DiagnosticInfo(kind: SwiftBuild.SwiftBuildMessage.DiagnosticInfo.Kind.error, location: SwiftBuild.SwiftBuildMessage.DiagnosticInfo.Location.unknown, locationContext: SwiftBuild.SwiftBuildMessage.LocationContext.global, locationContext2: SwiftBuild.SwiftBuildMessage.LocationContext2(targetID: nil, taskSignature: nil), component: SwiftBuild.SwiftBuildMessage.DiagnosticInfo.Component.default, message: \"Could not determine path to developer directory because no extensions provided a fallback value\", optionName: nil, appendToOutputStream: true, childDiagnostics: [], sourceRanges: [], fixIts: [], traits: Set([]), attachments: [:])"
+  ],
+  "elapsed_seconds": 0.1141739166341722,
+  "error": "Could not initialize build system",
+  "events": [
+    "2026-12-13T08:29:34Z  initializing",
+    "2026-12-13T08:29:34Z  ping",
+    "2026-12-13T08:29:34Z  ping_succeeded",
+    "2026-12-13T08:29:34Z  creating_session",
+    "2026-12-13T08:29:34Z  failed: Could not initialize build system",
+    "2026-12-13T08:29:34Z  closing",
+    "2026-12-13T08:29:34Z  closed"
+  ],
+  "failed_stage": "creating_session",
+  "inventory": {},
+  "os_version": "Version 27.3 (Build 24C65)",
+  "run_id": "B895199D-E8DB-46B9-85F7-5E746D033172",
+  "schema": "openbuildnet.ipad-build-service-probe.v2",
+  "session_state": "creation_failed",
+  "started_at": "2026-12-13T08:29:34Z",
+  "status": "failed",
+  "test_capability": "unverified",
+  "transitive_dependencies": "record Package.resolved separately",
+  "upstream_revision": "f7dc84bb5464a9bf7e8438f55d92c35a7228f330"
+}
