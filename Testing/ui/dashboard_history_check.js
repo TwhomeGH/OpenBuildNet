@@ -71,6 +71,20 @@ const history = {
   ],
 };
 
+/** 固定本機 macOS 建構任務；讓歷史頁同時驗證 local 與 worker 兩段。 */
+const localTask = {
+  id: 'c'.repeat(32),
+  kind: 'ios.ipa',
+  case: 'BuildServiceProbe v6',
+  node: 'build-macos',
+  status: 'succeeded',
+  duration: 345.88,
+  input_bytes: 123,
+  artifact_bytes: 456,
+  log_bytes: 789,
+  recorded_at: '2026-12-13T12:32:27+00:00',
+};
+
 /** 固定 status；讓頁面不需要 SSH 或本機 Docker。 */
 const status = {
   sample_seconds: 15,
@@ -161,7 +175,7 @@ function summary({ url, output, checks, observations }) {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ tasks: [], invalid_records: 0, roots: ['data/runs'] }),
+        body: JSON.stringify({ tasks: [localTask], invalid_records: 0, roots: ['data/runs'] }),
       }),
     );
     await page.route('**/api/peers/build-arch/history*', (route) =>
@@ -177,18 +191,23 @@ function summary({ url, output, checks, observations }) {
 
     const heading = await page.textContent('#heading');
     const panels = await page.$$eval('#history-list .history-panel', (nodes) => nodes.length);
+    const localPanels = await page.$$eval('#history-list .history-local', (nodes) => nodes.length);
     const text = await page.textContent('#history-list');
     const items = await page.$$eval('#history-list .history-item', (nodes) => nodes.length);
-    const coverage = await page.textContent('#history-list .panel-heading .muted');
+    const coverage = await page.$$eval('#history-list .panel-heading .muted', (nodes) =>
+      nodes.map((node) => node.textContent),
+    );
+    const coverageText = coverage.join(' · ');
     const layout = await page.evaluate(() => ({
       horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
       railPosition: getComputedStyle(document.querySelector('.rail')).position,
     }));
     record('頁首切換到派工歷史', heading.includes('派工歷史'), heading);
-    record('每個 worker 有一個歷史面板', panels === 1, `${panels} 個`);
+    record('本機 macOS 歷史面板存在', localPanels === 1 && /本機 macOS 建構歷史/.test(text), `${localPanels} 個`);
+    record('每個 worker 有一個歷史面板', panels === 2, `${panels} 個`);
     record('顯示累計任務與用量', /任務總數/.test(text) && /p50 耗時/.test(text), text.slice(0, 120));
-    record('顯示 legacy 覆蓋範圍', /legacy/.test(coverage || ''), coverage || '');
-    record('列出最近任務', items === 2, `${items} 筆`);
+    record('顯示 legacy 覆蓋範圍', /legacy/.test(coverageText), coverageText);
+    record('列出本機與 worker 最近任務', items === 3, `${items} 筆`);
     record('頁面沒有水平溢出', !layout.horizontalOverflow, `${width}×${height}`);
     if (width <= 1100) record('窄螢幕導覽改為頂部', layout.railPosition === 'static', layout.railPosition);
     record('沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
@@ -201,6 +220,7 @@ function summary({ url, output, checks, observations }) {
       panels,
       items,
       coverage,
+      coverageText,
       errors,
       text: text.replace(/\s+/g, ' ').slice(0, 500),
     };

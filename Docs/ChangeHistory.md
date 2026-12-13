@@ -7,7 +7,8 @@
 ### 修改
 
 - 新增 `GET /api/peers/<peer>/history?limit=N`；只接受已設定的 peer，history 結果在 dashboard 快取 60 秒。
-- 新增「派工歷史」導覽：顯示任務總數、成功／失敗／逾時、24 小時／7 天、p50／p95、輸入／產物／日誌 bytes。
+- 新增「派工歷史」導覽：先顯示本機 `data/runs/macos-probe` 的 macOS 建構歷史，再顯示 worker 累計任務、成功／失敗／逾時、24 小時／7 天、p50／p95、輸入／產物／日誌 bytes。
+- 本機 macOS 歷史與 worker history 分開標示，不把本機索引當成遠端 worker 帳本。
 - 標示 `legacy` 與 `truncated`，並顯示保留起點；不以本機 `node` 猜測 SSH 別名。
 - `get()` 現在會讀取 API JSON 錯誤訊息，history 失敗可直接顯示原因。
 - 固定 fixture 的瀏覽器檢查 1200×900 與 390×844 均通過。

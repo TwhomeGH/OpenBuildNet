@@ -34,7 +34,7 @@ async function refreshStatus() {
     state.snapshot = status;
     renderNodes(status);
     renderOverview(status, state.tasks);
-    if (!$('#history-view').hidden) void renderHistoryView(status);
+    if (!$('#history-view').hidden) void renderHistoryView(status, state.tasks);
   } catch (error) {
     $('#notice').textContent = `${error.message}。設備狀態保留上次顯示，不能視為最新。`;
   }
@@ -57,7 +57,7 @@ async function refresh() {
     renderList();
     renderNodes(status);
     renderOverview(status, data.tasks);
-    if (!$('#history-view').hidden) void renderHistoryView(status);
+    if (!$('#history-view').hidden) void renderHistoryView(status, data.tasks);
     if (!state.selected && data.tasks.length)
       await selectTask(data.tasks.find((t) => t.files.video)?.id || data.tasks[0].id);
   } catch (error) {
@@ -146,7 +146,7 @@ function bindNavigation() {
       $('#nodes-view').hidden = view !== 'nodes';
       $('#history-view').hidden = view !== 'history';
       $('#previews-view').hidden = view !== 'previews';
-      if (view === 'history') void renderHistoryView(state.snapshot, true);
+      if (view === 'history') void renderHistoryView(state.snapshot, state.tasks, true);
       if (view === 'previews') void refreshPreviews();
       $('#heading').textContent = headings[view] || '任務與成果';
     });

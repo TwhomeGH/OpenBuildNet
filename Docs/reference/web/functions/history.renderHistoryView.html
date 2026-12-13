@@ -14,14 +14,17 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="renderhistoryview"><span class="tsd-kind-call-signature">renderHistoryView</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">snapshot</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/types.StatusSnapshot.html" class="tsd-signature-type tsd-kind-interface">StatusSnapshot</a><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">force</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><a href="#renderhistoryview" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="renderhistoryview"><span class="tsd-kind-call-signature">renderHistoryView</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">snapshot</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/types.StatusSnapshot.html" class="tsd-signature-type tsd-kind-interface">StatusSnapshot</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">tasks</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/types.TaskSummary.html" class="tsd-signature-type tsd-kind-interface">TaskSummary</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">force</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><a href="#renderhistoryview" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>載入並渲染每個 peer 的累計統計與最近任務。</p>
+<div class="tsd-comment tsd-typography"><p>載入並渲染本機 macOS 建構歷史與每個 peer 的累計統計。</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
 <li><span><span class="tsd-kind-parameter">snapshot</span>: <a href="../interfaces/types.StatusSnapshot.html" class="tsd-signature-type tsd-kind-interface">StatusSnapshot</a></span></li>
+<li><span><span class="tsd-kind-parameter">tasks</span>: <a href="../interfaces/types.TaskSummary.html" class="tsd-signature-type tsd-kind-interface">TaskSummary</a><span class="tsd-signature-symbol">[]</span></span>
+<div class="tsd-comment tsd-typography"><p>本機任務索引。</p>
+</div></li>
 <li><span><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">force</span>: <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol"> = false</span></span>
 <div class="tsd-comment tsd-typography"><p>是否略過前端短快取。</p>
 </div></li></ul></div>

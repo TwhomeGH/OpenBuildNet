@@ -50,7 +50,7 @@ node Testing/ui/dashboard_history_check.js --url http://127.0.0.1:18645
 node Testing/ui/dashboard_history_check.js --url http://127.0.0.1:18645 --width 390 --height 844
 ```
 
-它檢查歷史面板、累計指標、legacy 覆蓋文字、最近任務數與水平溢出；fixture 不代表真實 worker 內容。
+它檢查本機 macOS 歷史面板、worker 累計指標、legacy 覆蓋文字、本機與 worker 最近任務數與水平溢出；fixture 不代表真實 worker 內容。macOS 歷史來自本機 `data/runs/macos-probe`，與 worker `worker-history.ndjson` 分開。
 
 LAN cookie 遺失與重新解鎖用 `dashboard_login_check.js` 驗證：
 

@@ -45,6 +45,15 @@ def read_json(path):
         return None
 
 
+def file_bytes(path):
+    """回傳一般檔案大小；路徑不存在或不可讀時回傳 None。"""
+    try:
+        path = Path(path)
+        return path.stat().st_size if path.is_file() else None
+    except (OSError, TypeError):
+        return None
+
+
 class TaskIndex:
     """索引指定根目錄的任務，依 ID 去重；不接受瀏覽器提供的檔案路徑。"""
 
@@ -114,6 +123,10 @@ class TaskIndex:
                 if result.get('probe') in ('APlain', 'BuildServiceProbe'):
                     kind = 'ios.ipa'
                     case = result['probe'] + (f" v{result['version']}" if result.get('version') else '')
+                input_bytes = result.get('input_bytes')
+                if not isinstance(input_bytes, int):
+                    source_input = self.allowed(path.parent / 'input.zip')
+                    input_bytes = file_bytes(source_input) if source_input else None
                 tasks[task_id] = dict(id=task_id, status=result.get('status', 'unknown'),
                     exit_code=result.get('exit_code'), error=result.get('error'),
                     cleanup_error=result.get('cleanup_error'), copies=1,
@@ -122,6 +135,8 @@ class TaskIndex:
                     case=case, node=record.get('target') or result.get('node') or result.get('target') or '未記錄',
                     phase=result.get('phase'), started_at=result.get('started_at'),
                     duration=record.get('end_to_end_seconds', record.get('elapsed_seconds', result.get('elapsed_seconds'))),
+                    input_bytes=input_bytes, artifact_bytes=file_bytes(files.get('artifact')),
+                    log_bytes=file_bytes(files.get('log')),
                     acceptance='recorded' if record else 'unknown', report=report,
                     files=files, raw=result)
                 tasks[task_id].update(live_details(result, files))

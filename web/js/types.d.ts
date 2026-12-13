@@ -34,8 +34,16 @@ export interface TaskSummary {
   status: string;
   /** 執行秒數。 */
   duration?: number | null;
+  /** 輸入快照 bytes；未知時為 null。 */
+  input_bytes?: number | null;
+  /** 產物 bytes；無法讀取時為 null。 */
+  artifact_bytes?: number | null;
+  /** 日誌 bytes；無法讀取時為 null。 */
+  log_bytes?: number | null;
   /** 紀錄寫入時間。 */
   recorded_at?: string | null;
+  /** 紀錄來源。 */
+  source?: string;
 }
 
 /** 任務詳情；files 的鍵對應影片、日誌、報告等產物。 */
