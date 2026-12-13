@@ -53,6 +53,7 @@ v0.1 的目標是讓自治節點在沒有中央服務的情況下協商、執行
 - [x] Dashboard 啟動模式單一來源（1/1）。`host` 與 `peers` 都放進 `config/dashboard.toml`；Start／Restart 共用，移除重複的 LAN 啟動工作，重啟不再因舊 process 而回到 loopback。
 - [x] 取樣退避與維護狀態（1/1）。失敗採 30–300 秒指數退避並顯示下次重試；`[maintenance]` 可暫停指定節點探測、不計失敗，到期自動恢復。
 - [x] Web 維護切換（1/1）。已授權 LAN／iPad 可在設備卡切換維護，寫入 runtime override 並即時停止探測；不需要 SSH。
+- [x] macos-probe 產物保留（1/1）。`data/runs/macos-probe` 預設最多 30 個 task、1 GiB；建構前後清理最舊 task ID，目前任務與近六小時仍執行的任務不刪；可用環境變數調整。Mac 遠端任務預設保留最新 5 個，`--reuse-library` 指定者不刪。
 - [x] 多節點維運（5/5）。以 `config/dashboard.toml` 的 `peers` 為單一節點清單；SSH 只作傳輸，不為此新增中央服務。
   - [x] 版本包 manifest 與內容識別。新增 manifest schema、不可變 release ID、archive SHA-256、worker protocol／features、最低 bootstrap、channel、撤回／過期與同 release 略過；先供 SSH 推送使用，worker 向中央服務拉取另案評估。
   - [x] Manifest 簽章與信任根。Ed25519 canonical manifest、離線私鑰、進版控公鑰、本機與 worker trust 驗簽；首次信任後固定使用，輪替以明確信任重置流程處理。

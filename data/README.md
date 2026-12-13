@@ -88,6 +88,7 @@
 三支 `examples/accept_*.py` 驗收腳本預設建立 `runs/<UTC時間>-<類型>/`，啟動時印出絕對路徑。
 `Testing/integration/Test-SingleNodeDocker.ps1` 預設把 `input.txt`、`build.log`、`result.txt` 寫到 `data/runs/<UTC>-single-node-<案例>-<id>/`；統一測試入口以 `-OutputRoot` 指向暫存目錄，結束後清除，不留在系統暫存。
 `scripts/Send-ArchDevelopmentSnapshot.ps1` 每次上傳保留 `data/runs/<UTC>-worker-bundle/`，內含 `payload/`、`payload/version.json` 與上傳用的壓縮檔，供部署後比對版本及日後回滾。
+`scripts/macos_probe.py` 的 `data/runs/macos-probe/<task>/` 預設保留 30 個任務、總量 1 GiB；超過時清理最舊的 32 位 task ID 目錄。目前任務與近六小時內仍在執行的任務不會被刪；可用 `OPENBUILDNET_MACOS_PROBE_KEEP_RUNS`、`OPENBUILDNET_MACOS_PROBE_KEEP_BYTES` 調整。Mac 遠端 `~/OpenBuildNet/macos-probe/` 預設保留最新 5 個，可用 `OPENBUILDNET_MACOS_PROBE_KEEP_REMOTE` 調整。
 `data/dashboard-token` 是 LAN 存取的共享密鑰，首次以非 loopback 位址啟動 dashboard 時自動產生，由 Git 忽略；刪除後下次啟動會換新。也可在 loopback 的「設備監控 → LAN 存取」面板重新產生，舊 cookie 立即失效。token 檔在重啟間保留；平板 cookie 保留 365 天，cookie 遺失時可開 `/login` 重新輸入 token。
 
 `data/logs/dashboard-audit-<port>.ndjson` 是 dashboard 的安全事件紀錄，由 Git 忽略；各 dashboard 實例依連接埠分開。只記登入成功／失敗、未授權 API、Host／Origin 拒絕、token 輪替與維護切換；不記 token、cookie、query string 或 request body。單檔 1 MiB，保留 `.1` 到 `.5` 五份備份。

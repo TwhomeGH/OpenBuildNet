@@ -79,6 +79,12 @@ SwiftPM .build 快取，SwiftPM 會更新快取。預設每筆任務獨立。
 Mac 保留 `~/OpenBuildNet/macos-probe/<任務 ID>/`。Windows 在
 `data/runs/macos-probe/<任務 ID>/` 保留 input.zip、build.log、result.json，
 成功時另有經 SHA-256 核對的 IPA。側載前需要重新簽名。
+每次建構前後會清理最舊的 task ID 目錄；預設最多保留 30 個任務、總量 1 GiB，
+只處理 32 位十六進位 task ID，目前任務與近六小時內仍在執行的任務不會被刪。
+可用 `OPENBUILDNET_MACOS_PROBE_KEEP_RUNS` 與
+`OPENBUILDNET_MACOS_PROBE_KEEP_BYTES` 調整上限（bytes）。
+Mac 遠端 `~/OpenBuildNet/macos-probe/` 也在建構前後清理，預設保留最新 5 個任務；
+可用 `OPENBUILDNET_MACOS_PROBE_KEEP_REMOTE` 調整，`--reuse-library` 指定的任務會保留。
 安裝後執行一次探針，檢查報告中 ping_succeeded 和 closed 事件。
 此步僅驗證程式內服務的啟動、通訊及關閉，iPad 本機編譯與測試能力仍待另外驗收。
 

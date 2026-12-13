@@ -1,5 +1,26 @@
 # ChangeHistory
 
+## 2026.12.13 macos-probe 產物保留與 V6 探針
+
+**類型**: 功能與修正 · **檔案**: `scripts/macos_probe.py`、`examples/ipad-build-service/V6/ProbeVariant.swift`、`examples/ipad-build-service/V3/ToolchainProbe.swift`、`Testing/unit/test_macos_probe.py`、`examples/ipad-build-service/README.md`、`data/README.md`
+
+### 修改
+
+- `macos_probe.py` 建構前後清理最舊的 `data/runs/macos-probe/<32 位 task ID>/`；預設保留 30 個任務、總量 1 GiB，可用環境變數調整。
+- Mac 遠端 `~/OpenBuildNet/macos-probe/` 建構前後也清理，預設保留最新 5 個任務；`--reuse-library` 指定的任務不刪。
+- 只處理 32 位十六進位 task ID；目前任務、近六小時內仍在執行的任務與非任務目錄不刪除。
+- 新增 V6 只讀 SDK／工具鏈探測；報告列出候選路徑、可讀 SDK／toolchain／compiler 與環境，路徑以 `<APP_CONTAINER>` 遮蔽。
+- V6 找不到 SDK 或編譯器時標記限制，不宣告本地編譯能力。
+
+### 驗收
+
+- `pytest Testing/unit/test_macos_probe.py`：7 項通過，涵蓋數量上限、bytes 上限、目前任務保護、非任務目錄、執行中與過期殘留。
+- V6 Mac 建構任務 `70b976cf74354a5990bcc2ccfb42c465` 成功，IPA SHA-256 已核對；iPad sandbox 盤點仍待實機。
+
+### 邊界
+
+保留政策只管理 `data/runs/macos-probe`，不影響其他 `data/runs` 批次或 iPad 預覽收據。刪除是永久移除，不會放入回收站；需要長期保存的 IPA 應先複製到其他位置。
+
 ## 2026.12.9 Web 維護切換
 
 **類型**: 功能 · **檔案**: `scripts/dashboard.py`、`web/js/api.js`、`web/js/nodes.js`、`web/style.css`、`config/dashboard.toml`、`Testing/unit/test_dashboard.py`、`Testing/ui/dashboard_maintenance_check.js`、`Testing/ui/README.md`、`Docs/Development.md`、`data/README.md`、`.gitignore`、`TODO.md`

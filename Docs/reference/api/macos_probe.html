@@ -40,6 +40,30 @@
                     <a class="variable" href="#OPTIONS">OPTIONS</a>
             </li>
             <li>
+                    <a class="variable" href="#RUNS">RUNS</a>
+            </li>
+            <li>
+                    <a class="variable" href="#TASK_NAME">TASK_NAME</a>
+            </li>
+            <li>
+                    <a class="variable" href="#ACTIVE_SECONDS">ACTIVE_SECONDS</a>
+            </li>
+            <li>
+                    <a class="function" href="#keep_limits">keep_limits</a>
+            </li>
+            <li>
+                    <a class="function" href="#directory_size">directory_size</a>
+            </li>
+            <li>
+                    <a class="function" href="#task_is_active">task_is_active</a>
+            </li>
+            <li>
+                    <a class="function" href="#prune_runs">prune_runs</a>
+            </li>
+            <li>
+                    <a class="function" href="#prune_remote">prune_remote</a>
+            </li>
+            <li>
                     <a class="function" href="#main">main</a>
             </li>
     </ul>
@@ -100,6 +124,127 @@ macos_probe    </h1>
     <a class="headerlink" href="#OPTIONS"></a>
     
     
+
+                </section>
+                <section id="RUNS">
+                    <div class="attr variable">
+            <span class="name">RUNS</span>        =
+<span class="default_value">Path(&#39;<repo>/data/runs/macos-probe&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RUNS"></a>
+    
+    
+
+                </section>
+                <section id="TASK_NAME">
+                    <div class="attr variable">
+            <span class="name">TASK_NAME</span>        =
+<span class="default_value">re.compile(&#39;[0-9a-f]{32}&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#TASK_NAME"></a>
+    
+    
+
+                </section>
+                <section id="ACTIVE_SECONDS">
+                    <div class="attr variable">
+            <span class="name">ACTIVE_SECONDS</span>        =
+<span class="default_value">21600</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ACTIVE_SECONDS"></a>
+    
+    
+
+                </section>
+                <section id="keep_limits">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">keep_limits</span><span class="signature pdoc-code condensed">(<span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#keep_limits"></a>
+    
+            <div class="docstring"><p>回傳 macos-probe 的任務數與總 bytes 上限。</p>
+</div>
+
+
+                </section>
+                <section id="directory_size">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">directory_size</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">path</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#directory_size"></a>
+    
+            <div class="docstring"><p>遞迴計算目錄內一般檔案總大小；讀取失敗的項目略過。</p>
+</div>
+
+
+                </section>
+                <section id="task_is_active">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">task_is_active</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">path</span>, </span><span class="param"><span class="n">now</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#task_is_active"></a>
+    
+            <div class="docstring"><p>判斷 result.json 是否代表仍在執行的任務。</p>
+
+<p>只有近六小時內開始、且狀態仍為 running 的任務視為 active；超過期限
+視為中斷殘留，避免 crash 後永久佔用空間。</p>
+</div>
+
+
+                </section>
+                <section id="prune_runs">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">prune_runs</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">root</span><span class="o">=</span><span class="n">WindowsPath</span><span class="p">(</span><span class="s1">'<repo>/data/runs/macos-probe'</span><span class="p">)</span>,</span><span class="param">	<span class="n">keep_runs</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">keep_bytes</span><span class="o">=</span><span class="kc">None</span>,</span><span class="param">	<span class="n">protect</span><span class="o">=</span><span class="p">()</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#prune_runs"></a>
+    
+            <div class="docstring"><p>移除最舊的 macos-probe 任務目錄，回傳清理摘要。</p>
+
+<p>只處理 32 位十六進位 task ID 目錄；目前任務、執行中任務與非任務
+目錄一律保留。刪除失敗時記錄警告並繼續下一筆，不讓建構失敗。</p>
+</div>
+
+
+                </section>
+                <section id="prune_remote">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">prune_remote</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">ssh</span>, </span><span class="param"><span class="n">keep</span>, </span><span class="param"><span class="n">protect</span><span class="o">=</span><span class="p">()</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#prune_remote"></a>
+    
+            <div class="docstring"><p>清理 Mac 上較舊的建構任務目錄，保留最新 N 個。</p>
+
+<p>遠端任務目錄含 SwiftPM <code>.build</code> 快取，可能遠大於 Windows 下載的
+IPA。只處理 32 位十六進位名稱；<code>protect</code> 中的任務不刪除。清理失敗
+只回報警告，不影響已完成的建構。</p>
+</div>
+
 
                 </section>
                 <section id="main">
