@@ -830,3 +830,50 @@ footer {
     padding: 18px;
   }
 }
+
+.history-panel {
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.history-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.history-items {
+  border-top: 1px solid var(--line);
+}
+
+.history-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.history-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.history-item-head strong {
+  font-family: monospace;
+  font-size: 13px;
+}
+
+@media (max-width: 650px) {
+  .history-panel {
+    padding: 18px;
+  }
+
+  .history-item-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+}

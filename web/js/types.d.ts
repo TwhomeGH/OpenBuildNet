@@ -128,6 +128,76 @@ export interface PeerData {
   resource_pools?: Record<string, unknown> | null;
 }
 
+/** 單筆 worker 派工歷史。 */
+export interface WorkerHistoryItem {
+  /** 任務 ID。 */
+  task_id: string;
+  /** succeeded、failed、timed_out 或 unknown。 */
+  status: string;
+  /** 開始時間。 */
+  started_at?: string | null;
+  /** 結束時間。 */
+  ended_at?: string | null;
+  /** 精確耗時；legacy 可能缺少。 */
+  duration_seconds?: number | null;
+  /** 輸入 bytes；legacy 可能缺少。 */
+  input_bytes?: number | null;
+  /** 產物 bytes。 */
+  artifact_bytes?: number | null;
+  /** 日誌 bytes。 */
+  log_bytes?: number | null;
+  /** 失敗原因。 */
+  error?: string | null;
+  /** 清理失敗原因。 */
+  cleanup_error?: string | null;
+  /** 寫入歷史時間。 */
+  recorded_at: string;
+  /** 是否由舊 result.json 回填。 */
+  legacy: boolean;
+}
+
+/** worker 派工歷史的摘要與最近紀錄。 */
+export interface WorkerHistoryReply {
+  /** 固定 schema。 */
+  schema: string;
+  /** 產生時間。 */
+  generated_at: string;
+  /** 保留任務總數。 */
+  total: number;
+  /** 成功數。 */
+  succeeded: number;
+  /** 失敗數。 */
+  failed: number;
+  /** 逾時數。 */
+  timed_out: number;
+  /** 舊資料回填數。 */
+  legacy: number;
+  /** 最近 24 小時完成數。 */
+  last_24h: number;
+  /** 最近 7 天完成數。 */
+  last_7d: number;
+  /** p50 耗時秒數。 */
+  duration_p50_seconds?: number | null;
+  /** p95 耗時秒數。 */
+  duration_p95_seconds?: number | null;
+  /** 已知輸入 bytes 總和。 */
+  input_bytes: number;
+  /** 已知產物 bytes 總和。 */
+  artifact_bytes: number;
+  /** 已知日誌 bytes 總和。 */
+  log_bytes: number;
+  /** 最舊保留時間。 */
+  oldest_retained_at?: string | null;
+  /** 最新任務時間。 */
+  last_task_at?: string | null;
+  /** 是否已截斷。 */
+  truncated: boolean;
+  /** 最近任務。 */
+  items: WorkerHistoryItem[];
+  /** 目前執行中的任務。 */
+  active_task?: ActiveTask | null;
+}
+
 /** 單一 peer 的取樣與診斷狀態。 */
 export interface PeerStatus {
   /** 本次取樣時間。 */
@@ -240,4 +310,6 @@ export interface AppState {
   busy: boolean;
   /** LAN token 面板提示。 */
   lanNotice: string;
+  /** 最近一次設備快照。 */
+  snapshot: StatusSnapshot | null;
 }

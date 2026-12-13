@@ -14,6 +14,7 @@
       <button class="nav active" data-view="tasks">▦ 任務與成果</button
       ><button class="nav" data-view="overview">▤ 全局總覽</button
       ><button class="nav" data-view="nodes">◉ 設備監控</button>
+      <button class="nav" data-view="history">▥ 派工歷史</button>
       <button class="nav" data-view="previews">◇ 建構預覽</button>
       <div class="rail-foot">
         <span class="live-dot"></span> 本機觀測服務<br /><small
@@ -33,6 +34,12 @@
         </div>
       </header>
       <div id="notice" role="status"></div>
+      <section id="history-view" hidden>
+        <p id="history-scope" class="muted">
+          只查詢 worker 保留的派工帳本；legacy 與 truncated 會標示覆蓋範圍，不代表全部歷史。
+        </p>
+        <div id="history-list" aria-live="polite"></div>
+      </section>
       <section id="previews-view" hidden>
         <div class="panel preview-connect">
           <h2>從 iPad 提交預覽</h2>

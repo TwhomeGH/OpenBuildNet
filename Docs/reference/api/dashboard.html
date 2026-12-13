@@ -103,10 +103,16 @@
                     <a class="variable" href="#SSH_TIMEOUT_SECONDS">SSH_TIMEOUT_SECONDS</a>
             </li>
             <li>
+                    <a class="variable" href="#HISTORY_CACHE_SECONDS">HISTORY_CACHE_SECONDS</a>
+            </li>
+            <li>
                     <a class="function" href="#retry_delay">retry_delay</a>
             </li>
             <li>
                     <a class="function" href="#describe_probe_error">describe_probe_error</a>
+            </li>
+            <li>
+                    <a class="function" href="#describe_history_error">describe_history_error</a>
             </li>
             <li>
                     <a class="class" href="#PeerStatus">PeerStatus</a>
@@ -236,6 +242,9 @@
             </li>
             <li>
                     <a class="function" href="#peer_diagnostics">peer_diagnostics</a>
+            </li>
+            <li>
+                    <a class="function" href="#peer_history">peer_history</a>
             </li>
             <li>
                     <a class="function" href="#load_or_create_token">load_or_create_token</a>
@@ -376,7 +385,16 @@
                                 <a class="variable" href="#DashboardServer.maintenance_file">maintenance_file</a>
                         </li>
                         <li>
+                                <a class="variable" href="#DashboardServer.history_cache">history_cache</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#DashboardServer.history_lock">history_lock</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#DashboardServer.previews">previews</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#DashboardServer.history_snapshot">history_snapshot</a>
                         </li>
                 </ul>
 
@@ -792,6 +810,20 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
 
 
                 </section>
+                <section id="HISTORY_CACHE_SECONDS">
+                    <div class="attr variable">
+            <span class="name">HISTORY_CACHE_SECONDS</span>        =
+<span class="default_value">60</span>
+
+        
+    </div>
+    <a class="headerlink" href="#HISTORY_CACHE_SECONDS"></a>
+    
+            <div class="docstring"><p>worker 歷史查詢快取秒數；避免每次畫面刷新都啟動 SSH。</p>
+</div>
+
+
+                </section>
                 <section id="retry_delay">
                     <div class="attr function">
             
@@ -830,6 +862,21 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
 
 <p>Returns:
     不含 token 或完整命令列的錯誤說明。</p>
+</div>
+
+
+                </section>
+                <section id="describe_history_error">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">describe_history_error</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">error</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#describe_history_error"></a>
+    
+            <div class="docstring"><p>把 history 查詢例外轉成不含主機或命令列的可讀訊息。</p>
 </div>
 
 
@@ -1363,6 +1410,32 @@ Host／Origin 檢查。token 遺失時可從 /login 重新輸入。</p>
 
 <p>Raises:
     ValueError: 回覆不是含 admission 的 JSON 物件。
+    OSError, subprocess.SubprocessError: SSH 無法連線或查詢逾時。</p>
+</div>
+
+
+                </section>
+                <section id="peer_history">
+                    <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">peer_history</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">peer</span>, </span><span class="param"><span class="n">limit</span><span class="o">=</span><span class="mi">20</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#peer_history"></a>
+    
+            <div class="docstring"><p>向既有 SSH 別名查詢有界 worker 派工歷史。</p>
+
+<p>Args:
+    peer: 已設定的 SSH 管理別名。
+    limit: 最近紀錄數，1～200。</p>
+
+<p>Returns:
+    已驗證的 history 回覆。</p>
+
+<p>Raises:
+    ValueError: 回覆不是目前的 worker-history schema。
     OSError, subprocess.SubprocessError: SSH 無法連線或查詢逾時。</p>
 </div>
 
@@ -2034,6 +2107,28 @@ GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續�
     
 
                             </div>
+                            <div id="DashboardServer.history_cache" class="classattr">
+                                <div class="attr variable">
+            <span class="name">history_cache</span><span class="annotation">: dict[tuple[str, int], tuple[float, dict[str, typing.Any]]]</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.history_cache"></a>
+    
+    
+
+                            </div>
+                            <div id="DashboardServer.history_lock" class="classattr">
+                                <div class="attr variable">
+            <span class="name">history_lock</span><span class="annotation">: _thread.lock</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.history_lock"></a>
+    
+    
+
+                            </div>
                             <div id="DashboardServer.previews" class="classattr">
                                 <div class="attr variable">
             <span class="name">previews</span>
@@ -2043,6 +2138,21 @@ GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續�
     <a class="headerlink" href="#DashboardServer.previews"></a>
     
     
+
+                            </div>
+                            <div id="DashboardServer.history_snapshot" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">history_snapshot</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">peer</span>, </span><span class="param"><span class="n">limit</span><span class="o">=</span><span class="mi">20</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#DashboardServer.history_snapshot"></a>
+    
+            <div class="docstring"><p>回傳 worker history；快取內的有效資料不重複啟動 SSH。</p>
+</div>
+
 
                             </div>
                 </section>
@@ -2255,7 +2365,7 @@ GET /api/status 看到取樣中，而不是被當成失敗。失敗後依連續�
                                 <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">json_response</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">data</span></span><span class="return-annotation">):</span></span>
+        <span class="name">json_response</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="n">data</span>, </span><span class="param"><span class="n">status</span><span class="o">=</span><span class="mi">200</span></span><span class="return-annotation">):</span></span>
 
         
     </div>

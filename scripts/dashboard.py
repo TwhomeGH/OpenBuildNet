@@ -30,6 +30,7 @@ from openbuildnet_peer import RECEIVE_COMMAND
 from dashboard_data import TaskIndex
 from ipad_preview import PreviewInbox
 from macos_probe import MAC_PEER
+from worker_history import SCHEMA as HISTORY_SCHEMA
 from version_info import FEATURES, PROTOCOL_VERSION, WorkerVersion, read_version
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -209,6 +210,8 @@ RETRY_MAX_SECONDS = 300
 
 SSH_TIMEOUT_SECONDS = 12
 """單次 worker 診斷的等待上限；逾時視為本次取樣失敗。"""
+HISTORY_CACHE_SECONDS = 60
+"""worker 歷史查詢快取秒數；避免每次畫面刷新都啟動 SSH。"""
 
 
 def retry_delay(failures):
@@ -240,6 +243,19 @@ def describe_probe_error(error):
     if isinstance(error, ValueError):
         return 'worker 診斷回覆格式錯誤'
     return f'{type(error).__name__}: 取樣失敗'
+
+
+def describe_history_error(error):
+    """把 history 查詢例外轉成不含主機或命令列的可讀訊息。"""
+    if isinstance(error, subprocess.TimeoutExpired):
+        return f'歷史查詢逾時（{SSH_TIMEOUT_SECONDS} 秒）'
+    if isinstance(error, subprocess.CalledProcessError):
+        return f'歷史查詢失敗（exit {error.returncode}）'
+    if isinstance(error, OSError):
+        return f'SSH 執行失敗（{type(error).__name__}）'
+    if isinstance(error, ValueError):
+        return 'worker 歷史回覆格式錯誤或不支援 history'
+    return f'{type(error).__name__}: 歷史查詢失敗'
 
 
 class PeerStatus(TypedDict):
@@ -415,6 +431,35 @@ def peer_diagnostics(peer):
     data = json.loads(reply.stdout)
     if not isinstance(data, dict) or 'admission' not in data:
         raise ValueError('診斷回覆缺少 admission')
+    return data
+
+
+def peer_history(peer, limit=20):
+    """向既有 SSH 別名查詢有界 worker 派工歷史。
+
+    Args:
+        peer: 已設定的 SSH 管理別名。
+        limit: 最近紀錄數，1～200。
+
+    Returns:
+        已驗證的 history 回覆。
+
+    Raises:
+        ValueError: 回覆不是目前的 worker-history schema。
+        OSError, subprocess.SubprocessError: SSH 無法連線或查詢逾時。
+    """
+    if peer == MAC_PEER:
+        raise ValueError('macOS 建構主機沒有 worker history')
+    payload = json.dumps({'operation': 'history', 'limit': limit}).encode('utf-8')
+    reply = subprocess.run(
+        ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
+         '-o', 'ConnectTimeout=5', '--', peer, RECEIVE_COMMAND],
+        input=payload, capture_output=True, timeout=SSH_TIMEOUT_SECONDS, check=True,
+    )
+    data = json.loads(reply.stdout)
+    if (not isinstance(data, dict) or data.get('schema') != HISTORY_SCHEMA
+            or not isinstance(data.get('total'), int)):
+        raise ValueError('history 回覆缺少 worker-history schema')
     return data
 
 
@@ -899,10 +944,27 @@ class DashboardServer(ThreadingHTTPServer):
     trust_loopback: bool = True
     audit: AuditLog | None = None
     maintenance_file: Path = MAINTENANCE_FILE
+    history_cache: dict[tuple[str, int], tuple[float, dict[str, Any]]]
+    history_lock: threading.Lock
 
     def __init__(self, *args, **kwargs):
         self.previews = PreviewInbox(ROOT / 'data/runs/ipad-previews')
+        self.history_cache = {}
+        self.history_lock = threading.Lock()
         super().__init__(*args, **kwargs)
+
+    def history_snapshot(self, peer, limit=20):
+        """回傳 worker history；快取內的有效資料不重複啟動 SSH。"""
+        key = (peer, limit)
+        now = time.monotonic()
+        with self.history_lock:
+            cached = self.history_cache.get(key)
+            if cached and now - cached[0] < HISTORY_CACHE_SECONDS:
+                return cached[1]
+        data = peer_history(peer, limit)
+        with self.history_lock:
+            self.history_cache[key] = (time.monotonic(), data)
+        return data
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -1111,6 +1173,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 data['server']['token_managed'] = bool(loopback and self.server.token_managed)
                 data['server']['recent_logins'] = audit.recent_logins(5) if audit else None
                 self.json_response(data)
+            elif match := re.fullmatch(r'/api/peers/([A-Za-z0-9_.@-]+)/history', path):
+                peer = match.group(1)
+                if peer not in self.server.monitor.peers:
+                    self.json_response({'peer': peer, 'error': '未設定的節點'}, 404)
+                else:
+                    raw_limit = (parse_qs(parsed.query).get('limit') or ['20'])[0]
+                    try:
+                        limit = int(raw_limit)
+                    except ValueError:
+                        limit = 0
+                    if not 1 <= limit <= 200:
+                        self.json_response({'peer': peer, 'error': 'limit 必須是 1～200'}, 400)
+                    else:
+                        try:
+                            self.json_response(self.server.history_snapshot(peer, limit))
+                        except (OSError, ValueError, subprocess.SubprocessError) as error:
+                            self.json_response({'peer': peer, 'error': describe_history_error(error)}, 502)
             elif match := re.fullmatch(r'/api/tasks/([0-9a-f]{32})(?:/files/([a-z]+))?', path):
                 task_id, key = match.groups()
                 with self.server.index_lock:
@@ -1245,10 +1324,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self'; img-src 'self' data:; frame-ancestors 'none'")
 
-    def json_response(self, data):
+    def json_response(self, data, status=200):
         """序列化 API 回覆，不向任務資料插入 HTML。"""
         body = json.dumps(data, ensure_ascii=False).encode('utf-8')
-        self.headers_for(200, 'application/json; charset=utf-8', len(body))
+        self.headers_for(status, 'application/json; charset=utf-8', len(body))
         self.end_headers()
         self.wfile.write(body)
 

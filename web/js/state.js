@@ -1,7 +1,7 @@
 /** 共享的瀏覽器端狀態與顯示常數。 */
 
 /** @type {import('./types.js').AppState} */
-export const state = { tasks: [], selected: null, detail: null, busy: false, lanNotice: '' };
+export const state = { tasks: [], selected: null, detail: null, busy: false, lanNotice: '', snapshot: null };
 
 /** @type {Record<string, [string, string]>} */
 export const statuses = {

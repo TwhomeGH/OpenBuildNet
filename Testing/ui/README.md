@@ -42,6 +42,16 @@ node Testing/ui/dashboard_maintenance_check.js --url http://127.0.0.1:18650 --wi
 
 腳本會按「設為維護」確認卡片進入維護，再按「恢復取樣」確認回到失敗／重試狀態；證據含前後截圖，不寫入 token。測試後可刪除 `data/peer-maintenance.json`，恢復正式 runtime 狀態。
 
+派工歷史頁用 `dashboard_history_check.js`。它用 Playwright route 注入固定 status／tasks／history，不需要真實 worker：
+
+```powershell
+python -m http.server 18645 --directory web
+node Testing/ui/dashboard_history_check.js --url http://127.0.0.1:18645
+node Testing/ui/dashboard_history_check.js --url http://127.0.0.1:18645 --width 390 --height 844
+```
+
+它檢查歷史面板、累計指標、legacy 覆蓋文字、最近任務數與水平溢出；fixture 不代表真實 worker 內容。
+
 LAN cookie 遺失與重新解鎖用 `dashboard_login_check.js` 驗證：
 
 ```powershell

@@ -294,7 +294,27 @@ class DashboardTests(unittest.TestCase):
         connection.close()
         return result
 
-    def test_ipad_preview_lan_roundtrip(self):
+    def test_worker_history_endpoint_caches_and_reports_errors(self):
+        """history 端點只查已設定 peer，成功結果快取並回傳格式錯誤。"""
+        server = self.start_token_server(managed=False, trust_loopback=True)
+        server.monitor = SimpleNamespace(peers=['build-arch'])
+        payload = {'schema': dashboard.HISTORY_SCHEMA, 'total': 1, 'items': []}
+        with patch.object(dashboard, 'peer_history', return_value=payload) as fetch:
+            status, _, body = self.request(server, 'GET', '/api/peers/build-arch/history?limit=5')
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body), payload)
+            self.request(server, 'GET', '/api/peers/build-arch/history?limit=5')
+        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(self.request(server, 'GET', '/api/peers/other/history')[0], 404)
+        self.assertEqual(self.request(server, 'GET', '/api/peers/build-arch/history?limit=0')[0], 400)
+
+        server.history_cache.clear()
+        with patch.object(dashboard, 'peer_history', side_effect=ValueError('old worker')):
+            status, _, body = self.request(server, 'GET', '/api/peers/build-arch/history')
+        self.assertEqual(status, 502)
+        self.assertIn('history', json.loads(body)['error'])
+
+
         server = self.start_token_server()
         server.previews.directory = self.root / 'previews'
         url = '/api/build-previews'

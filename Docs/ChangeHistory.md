@@ -1,5 +1,23 @@
 # ChangeHistory
 
+## 2026.12.13 Web 派工歷史與用量
+
+**類型**: 功能 · **檔案**: `scripts/dashboard.py`、`web/index.html`、`web/app.js`、`web/js/history.js`、`web/js/api.js`、`web/js/format.js`、`web/js/types.d.ts`、`web/style.css`、`Testing/unit/test_dashboard.py`、`Testing/ui/dashboard_history_check.js`、`Testing/ui/README.md`
+
+### 修改
+
+- 新增 `GET /api/peers/<peer>/history?limit=N`；只接受已設定的 peer，history 結果在 dashboard 快取 60 秒。
+- 新增「派工歷史」導覽：顯示任務總數、成功／失敗／逾時、24 小時／7 天、p50／p95、輸入／產物／日誌 bytes。
+- 標示 `legacy` 與 `truncated`，並顯示保留起點；不以本機 `node` 猜測 SSH 別名。
+- `get()` 現在會讀取 API JSON 錯誤訊息，history 失敗可直接顯示原因。
+- 固定 fixture 的瀏覽器檢查 1200×900 與 390×844 均通過。
+
+### 驗收
+
+- `pytest Testing/unit/test_dashboard.py`：32 passed、9 subtests；history 端點快取、未知 peer、limit 與格式錯誤有測試。
+- `dashboard_history_check.js`：fixture 下 2 個視窗均通過，無水平溢出、無 JavaScript 錯誤。
+- 尚未以真實 worker 驗收：build-arch 目前是同機 macOS。
+
 ## 2026.12.13 Worker 派工歷史契約
 
 **類型**: 功能 · **檔案**: `scripts/worker_history.py`、`scripts/openbuildnet.py`、`scripts/openbuildnet_peer.py`、`scripts/version_info.py`、`Testing/unit/test_worker_history.py`、`Docs/reference/worker-history.md`、`Docs/reference/README.md`、`Docs/development/README.md`、`TODO.md`

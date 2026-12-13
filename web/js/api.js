@@ -9,7 +9,10 @@ export async function get(url) {
     window.location.assign('/login');
     throw Error('需要重新解鎖');
   }
-  if (!response.ok) throw Error(`讀取失敗（HTTP ${response.status}）`);
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw Error(data?.error || `讀取失敗（HTTP ${response.status}）`);
+  }
   return response.json();
 }
 

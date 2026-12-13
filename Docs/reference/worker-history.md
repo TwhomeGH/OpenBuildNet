@@ -40,4 +40,6 @@ Windows 本機使用 `LOCALAPPDATA` 下的 `OpenBuildNet/tasks`；Linux worker �
 
 ## 限制
 
-這是 Phase 1 的 worker 契約；Dashboard 尚未接上這份 history。`history` 目前走 SSH 的既有 `receive` 入口，尚未擴充授權政策的 operations 枚舉，因此不等同已授權的服務操作。
+Dashboard 已接上 `/api/peers/<peer>/history` 與「派工歷史」頁；查詢仍走既有 SSH `receive` 入口，並在 Dashboard 快取 60 秒。`history` 目前尚未擴充授權政策的 operations 枚舉，因此不等同已授權的服務操作。
+
+本次沒有可用的 Arch worker：`build-arch` 與 `build-macos` 是同一台機器，目前跑 macOS；遠端實機 history 要等切回 Arch 或使用另一台 Linux worker。

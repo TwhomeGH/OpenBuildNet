@@ -1,6 +1,7 @@
 import { get, postJson } from './js/api.js';
 import { $, el, tickCountdowns } from './js/dom.js';
 import { clock, timezoneLabel } from './js/format.js';
+import { renderHistoryView } from './js/history.js';
 import { renderNodes } from './js/nodes.js';
 import { renderOverview } from './js/overview.js';
 import { state, STATUS_MS } from './js/state.js';
@@ -30,8 +31,10 @@ function renderStats(tasks) {
 async function refreshStatus() {
   try {
     const status = await get('/api/status');
+    state.snapshot = status;
     renderNodes(status);
     renderOverview(status, state.tasks);
+    if (!$('#history-view').hidden) void renderHistoryView(status);
   } catch (error) {
     $('#notice').textContent = `${error.message}。設備狀態保留上次顯示，不能視為最新。`;
   }
@@ -45,6 +48,7 @@ async function refresh() {
   try {
     const [data, status] = await Promise.all([get('/api/tasks'), get('/api/status')]);
     state.tasks = data.tasks;
+    state.snapshot = status;
     $('#notice').textContent = '';
     $('#updated').textContent = `畫面讀取 ${clock(new Date().toISOString())}`;
     renderStats(data.tasks);
@@ -53,6 +57,7 @@ async function refresh() {
     renderList();
     renderNodes(status);
     renderOverview(status, data.tasks);
+    if (!$('#history-view').hidden) void renderHistoryView(status);
     if (!state.selected && data.tasks.length)
       await selectTask(data.tasks.find((t) => t.files.video)?.id || data.tasks[0].id);
   } catch (error) {
@@ -124,7 +129,13 @@ $('#pair-preview').addEventListener('click', async () => {
 });
 
 function bindNavigation() {
-  const headings = { tasks: '任務與成果', overview: '全局總覽', nodes: '設備監控', previews: '建構預覽' };
+  const headings = {
+    tasks: '任務與成果',
+    overview: '全局總覽',
+    nodes: '設備監控',
+    history: '派工歷史',
+    previews: '建構預覽',
+  };
   for (const button of document.querySelectorAll('[data-view]'))
     button.addEventListener('click', () => {
       const view = button.dataset.view;
@@ -133,7 +144,9 @@ function bindNavigation() {
       $('#tasks-view').hidden = view !== 'tasks';
       $('#overview-view').hidden = view !== 'overview';
       $('#nodes-view').hidden = view !== 'nodes';
+      $('#history-view').hidden = view !== 'history';
       $('#previews-view').hidden = view !== 'previews';
+      if (view === 'history') void renderHistoryView(state.snapshot, true);
       if (view === 'previews') void refreshPreviews();
       $('#heading').textContent = headings[view] || '任務與成果';
     });
