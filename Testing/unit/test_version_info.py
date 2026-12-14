@@ -29,13 +29,16 @@ class VersionInfoTests(unittest.TestCase):
                                    'protocol_version': None, 'features': []})
 
     def test_git_fallback_marks_dirty_scripts(self):
-        """沒有 version.json 時由 git 推導，並只看 scripts／schemas 的變更。"""
+        """只檢查打包的 worker 程式與 schemas，排除 Dashboard 等工具。"""
         def fake_git(root, *arguments, **_):
             if arguments[:2] == ('rev-parse', '--show-toplevel'):
                 return 'C:/repo'
             if arguments == ('rev-parse', 'HEAD'):
                 return COMMIT
             if arguments[:2] == ('status', '--porcelain'):
+                self.assertEqual(arguments[2:4], ('--untracked-files=all', '--'))
+                self.assertEqual(set(arguments[4:]),
+                                 {'schemas', *(f'scripts/{n}' for n in version_info.WORKER_FILES)})
                 return ' M scripts/version_info.py'
             return None
 

@@ -28,7 +28,7 @@ class WorkerVersion(TypedDict):
     """完整 git commit；無法判定時為 None。"""
 
     dirty: bool | None
-    """scripts 或 schemas 是否含未提交變更；無法判定時為 None。"""
+    """worker 打包的程式或 schemas 是否含未提交變更；無法判定時為 None。"""
 
     built_at: str | None
     """打包時間（UTC ISO 8601）；直接讀 git 的開發目錄為 None。"""
@@ -84,7 +84,7 @@ def source_digest(root) -> str:
 
 
 def git_version(root) -> WorkerVersion | None:
-    """以 git 查詢 commit 與 scripts／schemas 的未提交變更。
+    """以 git 查詢 commit 與 worker 打包範圍內的未提交變更。
 
     Args:
         root: git 工作樹內的任一目錄。
@@ -97,7 +97,10 @@ def git_version(root) -> WorkerVersion | None:
     commit = _git(top, 'rev-parse', 'HEAD')
     if not commit:
         return None
-    status = _git(top, 'status', '--porcelain', '--', 'scripts', 'schemas')
+    paths = [f'scripts/{name}' for name in WORKER_FILES]
+    status = _git(top, 'status', '--porcelain', '--untracked-files=all', '--', *paths, 'schemas')
+    if status is None:
+        return None
     try:
         content = source_digest(top)
     except OSError:

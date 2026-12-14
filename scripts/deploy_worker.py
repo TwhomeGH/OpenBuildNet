@@ -272,7 +272,7 @@ def _prepare_release(root=ROOT, allow_dirty=False, now=None):
     """檢查工作樹並封裝一次，供單節點與批次共用。"""
     version = version_info.read_version(root / 'scripts')
     if version.get('dirty') and not allow_dirty:
-        raise SystemExit('本機 scripts／schemas 有未提交變更；先提交或加 --allow-dirty。')
+        raise SystemExit('本機 worker 程式或 schemas 有未提交變更；先提交或加 --allow-dirty。')
     return package_release(root, now)
 
 

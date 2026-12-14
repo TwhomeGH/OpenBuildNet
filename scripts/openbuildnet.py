@@ -88,6 +88,7 @@ def run(task, *, task_id=None, execution_deadline=None):
     if len(inputs) > MAX_INPUT_FILES or sum(map(len, inputs.values())) > MAX_INPUT_BYTES:
         raise ValueError("input snapshot exceeds 64 files or 4 MiB")
 
+    local_run = task_id is None
     task_id = task_id or uuid.uuid4().hex
     container = f"openbuildnet-{task_id}"
     directory = STATE / task_id
@@ -100,6 +101,8 @@ def run(task, *, task_id=None, execution_deadline=None):
               "log": str(log_path), "artifact": None,
               "started_at": started.isoformat(), "input_bytes": input_bytes}
     result_path = directory / "result.json"
+    if local_run:
+        result.update(node="local", runner_pid=os.getpid())
 
     def save():
         """原子保存結果，讓 show 查詢能讀到完整狀態。"""
@@ -190,6 +193,7 @@ def run(task, *, task_id=None, execution_deadline=None):
                 result["cleanup_error"] = str(error)
         result["ended_at"] = datetime.now(timezone.utc).isoformat()
         result["elapsed_seconds"] = round(time.monotonic() - started_monotonic, 3)
+        result.pop("runner_pid", None)
         save()
         try:
             worker_history.record(STATE, result)
